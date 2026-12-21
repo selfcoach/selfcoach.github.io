@@ -1747,18 +1747,59 @@
     });
   </script>
 <dialog id="account-dialog" style="color:#f4f4f5;background:#141417;border:1px solid #444;border-radius:16px;padding:24px;width:min(92vw,480px);max-height:85vh;overflow:auto;box-shadow:0 24px 80px #0009">
-  <style>#account-dialog::backdrop{background:#000b} #account-dialog button{border:1px solid #444;border-radius:8px;padding:10px 12px;font-size:13px;font-weight:600;background:#242428;color:#fff} #account-dialog button:disabled{opacity:.45} #account-dialog p{font-size:13px;color:#b1b1b8;line-height:1.55;margin:9px 0} #account-dialog [hidden]{display:none!important}</style>
+  <style>#account-dialog::backdrop{background:#000b} #account-dialog button{border:1px solid #444;border-radius:8px;padding:10px 12px;font-size:13px;font-weight:600;background:#242428;color:#fff} #account-dialog button:disabled{opacity:.45} #account-dialog p{font-size:13px;color:#b1b1b8;line-height:1.55;margin:9px 0} #account-dialog [hidden]{display:none!important}
+  #account-dialog .auth-field{display:block;width:100%;margin:5px 0 11px;background:#0d0d10;border:1px solid #494950;border-radius:8px;color:#fff;padding:11px;font-size:16px;box-sizing:border-box}
+  #account-dialog label{display:block;font-size:13px;font-weight:600;color:#e4e4e7}
+  #account-dialog .auth-modes{display:flex;gap:8px;margin:12px 0}
+  #account-dialog .auth-modes button{flex:1}
+  #account-dialog .auth-modes [aria-pressed="true"],#account-dialog .auth-primary{background:#b91c1c;border-color:#ef4444;font-weight:700}
+  #account-dialog .auth-primary{width:100%;margin-top:5px}
+  #account-dialog .auth-link{background:transparent;border:0;padding:8px 0;color:#ff9797}
+  #account-dialog .auth-info{padding:10px 12px;border:1px solid #494950;background:#1f1f24;border-radius:8px}
+  #account-dialog .auth-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}</style>
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><strong style="font-size:20px">Účet a synchronizace</strong><button id="account-close" aria-label="Zavřít">×</button></div>
   <p id="account-status" role="status" aria-live="polite">Načítám přihlášení…</p>
+  <section id="account-guest-controls">
+    <div class="auth-modes" aria-label="Typ účtu">
+      <button id="account-mode-login" type="button" aria-pressed="true" disabled>Přihlásit se</button>
+      <button id="account-mode-register" type="button" aria-pressed="false" disabled>Vytvořit účet</button>
+    </div>
+    <form id="account-email-form">
+      <fieldset id="account-email-fields" disabled style="border:0;min-width:0;margin:0;padding:0">
+        <label for="account-email">E-mail</label>
+        <input id="account-email" class="auth-field" type="email" autocomplete="email" inputmode="email" required placeholder="vas@email.cz" autocapitalize="none" spellcheck="false">
+        <label for="account-password">Heslo</label>
+        <input id="account-password" class="auth-field" type="password" autocomplete="current-password" required placeholder="Zadej heslo">
+        <div id="account-confirm-wrap" hidden>
+          <label for="account-password-confirm">Heslo znovu</label>
+          <input id="account-password-confirm" class="auth-field" type="password" autocomplete="new-password" placeholder="Potvrď heslo" disabled>
+          <p>Nejméně 8 znaků. Po registraci potvrď odkaz v e-mailu.</p>
+        </div>
+        <button id="account-email-submit" class="auth-primary" type="submit">Přihlásit se</button>
+        <button id="account-reset-password" class="auth-link" type="button">Zapomenuté heslo?</button>
+      </fieldset>
+    </form>
+    <p style="text-align:center;margin:10px 0">nebo</p>
+    <button id="account-login" type="button" style="width:100%" disabled>Přihlásit se přes Google</button>
+  </section>
+  <section id="account-verify" hidden class="auth-info">
+    <strong>Ověř e-mailovou adresu</strong>
+    <p>Otevři potvrzovací odkaz v e-mailu. Pokud zpráva nedorazila, zkontroluj spam nebo ji odešli znovu. Potom klikni na „E-mail je ověřený“.</p>
+    <div class="auth-actions">
+      <button id="account-check-verify" type="button">E-mail je ověřený</button>
+      <button id="account-send-verify" type="button">Poslat odkaz znovu</button>
+    </div>
+  </section>
+  <p id="account-auth-message" role="status" aria-live="polite" hidden class="auth-info"></p>
   <div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0">
-    <button id="account-login" disabled>Přihlásit se přes Google</button><button id="account-logout" hidden>Odhlásit se / změnit účet</button>
+    <button id="account-logout" hidden>Odhlásit se / změnit účet</button>
     <button id="account-retry" hidden>Zkusit synchronizovat znovu</button>
     <button id="account-cloud" hidden>Načíst verzi z cloudu</button>
     <button id="account-local" hidden>Uložit moji verzi do cloudu</button>
   </div>
   <hr style="border-color:#444;margin:16px 0">
   <strong>Jak pokračovat na mobilu nebo jiném účtu</strong>
-  <p>Na mobilu otevři <a href="https://selfcoach.github.io/" style="color:#ff6969">selfcoach.github.io</a> a přihlas se stejným Google účtem. Po úspěšné synchronizaci se načtou tvoje splněné i přesunuté tréninky.</p>
+  <p>Na mobilu otevři <a href="https://selfcoach.github.io/" style="color:#ff6969">selfcoach.github.io</a> a přihlas se stejným účtem (e-mailem a heslem nebo přes Google). Po úspěšné synchronizaci se načtou tvoje splněné i přesunuté tréninky.</p>
   <p>Přecházíš z původního webu? Otevři <a href="https://selfcoach.ai.studio/" target="_blank" rel="noopener" style="color:#ff6969">původní Selfcoach</a>, exportuj JSON a importuj jej sem po přihlášení.</p>
   <p>Jiný účet má samostatný plán. Chceš-li jej přenést, exportuj JSON, přihlas se druhým účtem a soubor importuj. Import nahradí plán právě přihlášeného účtu.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="account-export">Export zálohy JSON</button><button id="account-import">Import zálohy JSON</button></div>
@@ -1768,13 +1809,52 @@ const el = id => document.getElementById(id);
 const dlg = el('account-dialog'), status = el('account-status'), open = el('account-open');
 const login = el('account-login'), logout = el('account-logout'), retry = el('account-retry'), cloud = el('account-cloud'), local = el('account-local');
 let user = null, ref = null, unsubscribe = null, ready = false, writing = false, pending = null, revision = 0, conflict = false, timer, epoch = 0, authSettled = false;
-let auth, api, db, authApi;
+let auth, api, db, authApi, authBusy=false, registerMode=false;
+const authMessage = el('account-auth-message'), emailInput = el('account-email'), passwordInput = el('account-password'), confirmInput = el('account-password-confirm');
+const loginMode = el('account-mode-login'), registerButton = el('account-mode-register'), form = el('account-email-form'), verifyPanel=el('account-verify');
+function notice(message=''){authMessage.textContent=message;authMessage.hidden=!message;}
+function setMode(reg){registerMode=reg;loginMode.setAttribute('aria-pressed',String(!reg));registerButton.setAttribute('aria-pressed',String(reg));el('account-confirm-wrap').hidden=!reg;confirmInput.disabled=!reg;confirmInput.required=reg;passwordInput.autocomplete=reg?'new-password':'current-password';passwordInput.minLength=reg?8:0;el('account-email-submit').textContent=reg?'Vytvořit účet':'Přihlásit se';el('account-reset-password').hidden=reg;passwordInput.value='';confirmInput.value='';notice();}
+function emailError(e){const code=e?.code;return ({
+ 'auth/email-already-in-use':'Tento e-mail už má účet. Přihlas se, použij Google, nebo obnov heslo.',
+ 'auth/invalid-email':'Zadej platnou e-mailovou adresu.',
+ 'auth/invalid-credential':'Nesprávný e-mail nebo heslo.',
+ 'auth/wrong-password':'Nesprávný e-mail nebo heslo.',
+ 'auth/user-not-found':'Nesprávný e-mail nebo heslo.',
+ 'auth/user-disabled':'Účet je deaktivován.',
+ 'auth/weak-password':'Zvol silnější heslo, nejméně 8 znaků.',
+ 'auth/password-does-not-meet-requirements':'Heslo nesplňuje bezpečnostní požadavky.',
+ 'auth/too-many-requests':'Příliš mnoho pokusů. Počkej a zkus to znovu.',
+ 'auth/network-request-failed':'Nepodařilo se připojit. Zkontroluj připojení k internetu.',
+ 'auth/account-exists-with-different-credential':'Přihlas se původním způsobem, který jsi u tohoto e-mailu použil.',
+ 'auth/popup-blocked':'Povol vyskakovací okna pro Google přihlášení.',
+ 'auth/popup-closed-by-user':'Přihlášení bylo zrušeno.'
+ })[code]||'Akce se nezdařila. Zkus to znovu za chvíli.';}
+const actionSettings={url:'https://selfcoach.github.io/',handleCodeInApp:false};
+async function sendVerification(u){await authApi.sendEmailVerification(u,actionSettings);notice('Ověřovací odkaz byl odeslán na '+u.email+'. Otevři ho a pak se vrať do Selfcoach.');}
+async function authAction(fn){if(authBusy||!authSettled||!auth)return;authBusy=true;controls();notice();try{await fn();}catch(e){notice(emailError(e));}finally{authBusy=false;controls();}}
+loginMode.onclick=()=>setMode(false);registerButton.onclick=()=>setMode(true);
+form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;const email=emailInput.value.trim(),password=passwordInput.value,reg=registerMode; if(reg&&(password.length<8||password!==confirmInput.value)){notice(password.length<8?'Heslo musí mít nejméně 8 znaků.':'Hesla se neshodují.');return;}
+ authAction(async()=>{if(reg){const cred=await authApi.createUserWithEmailAndPassword(auth,email,password);passwordInput.value='';confirmInput.value='';await sendVerification(cred.user);}else{await authApi.signInWithEmailAndPassword(auth,email,password);passwordInput.value='';confirmInput.value='';}});});
+el('account-reset-password').onclick=()=>{if(!emailInput.reportValidity())return;const address=emailInput.value.trim();authAction(async()=>{try{await authApi.sendPasswordResetEmail(auth,address,actionSettings);}catch(e){if(e.code!=='auth/user-not-found')throw e;}notice('Pokud pro tento e-mail existuje účet, dorazí odkaz pro obnovu hesla. Zkontroluj i spam.');});};
+el('account-send-verify').onclick=()=>authAction(async()=>{if(user&&!user.emailVerified)await sendVerification(user);});
+el('account-check-verify').onclick=()=>authAction(async()=>{const u=auth.currentUser;if(!u)return;await authApi.reload(u);if(!u.emailVerified){notice('E-mail zatím není ověřený. Otevři odkaz ve zprávě a zkus to znovu.');return;}await authApi.getIdToken(u,true);notice();await loadAccount(u);});
 const current = () => ({plan:state.plan,activePhaseId:state.activePhaseId});
 const defaultState = () => ({plan:createDefaultPlan(),activePhaseId:'p1'});
 const snap = () => JSON.stringify(current());
 const cacheKey = uid => STORAGE_KEY+':account:'+uid;
 function tell(message, label) { status.textContent = message; open.textContent = label || (user?'Účet a synchronizace':'Účet a synchronizace'); }
-function controls(){ login.hidden=!!user; logout.hidden=!user; retry.hidden=!user || conflict || (ready&&!pending); cloud.hidden=!conflict; local.hidden=!conflict; el('account-import').disabled = !!user&&!ready; }
+function controls(){
+ const unverified=!!user&&!user.emailVerified;
+ el('account-guest-controls').hidden=!!user;
+ verifyPanel.hidden=!unverified;
+ login.disabled=authBusy||!authSettled;
+ loginMode.disabled=registerButton.disabled=el('account-email-fields').disabled=authBusy||!authSettled;
+ el('account-check-verify').disabled=el('account-send-verify').disabled=authBusy;
+ logout.hidden=!user;logout.disabled=authBusy;
+ retry.hidden=!user || unverified || conflict || (ready&&!pending);
+ cloud.hidden=!conflict;local.hidden=!conflict;
+ el('account-import').disabled=!!user&&!ready;
+}
 function apply(value){ const v=normalizeAccountPlan(value); closeModal(); state.plan=v.plan;state.activePhaseId=v.activePhaseId;state.activeFilter='all';renderAll(); }
 function cache(){try{if(user)localStorage.setItem(cacheKey(user.uid), JSON.stringify({payload:pending??snap(),revision,pending:!!pending}));}catch(e){tell('Místní záloha selhala. Nezavírej stránku před synchronizací.','Účet • chyba zálohy');}}
 function readCache(uid){try{return JSON.parse(localStorage.getItem(cacheKey(uid))||'null');}catch{return null;}}
@@ -1787,11 +1867,12 @@ el('account-import').onclick=()=>el('input-import').click();
 window.selfcoachAccountIdentity=()=>epoch;
 window.selfcoachSave=()=>{
  if(!user)return false;
+ if(!ready||!user.emailVerified)return true;
  pending=snap();cache();tell('Změny čekají na uložení…','Účet • ukládám'); controls();
  clearTimeout(timer); if(ready&&!conflict)timer=setTimeout(flush,250);return true;
 };
 async function flush(){
- if(!user||!ready||!pending||writing||conflict)return;
+ if(!user||!user.emailVerified||!ready||!pending||writing||conflict)return;
  const token=epoch, payload=pending, base=revision, target=ref;writing=true;
  try{
   const next=await api.runTransaction(db,async tx=>{
@@ -1808,6 +1889,13 @@ async function flush(){
 async function loadAccount(u){
  const token=++epoch;clearTimeout(timer);unsubscribe?.();unsubscribe=null;writing=false;ready=false;pending=null;conflict=false;revision=0;user=u;controls();
  if(!u){try{guest();}catch{apply(defaultState());}ready=true;tell('Režim hosta – změny zůstávají v tomto prohlížeči.');controls();return;}
+ if(!u.emailVerified){
+  tell('Ověřuji e-mail účtu…','Účet • ověření');if(!dlg.open)dlg.showModal();
+  try{await authApi.reload(u);if(token!==epoch)return;if(u.emailVerified)await authApi.getIdToken(u,true);}catch(e){}
+  if(token!==epoch)return;
+  if(!u.emailVerified){tell('Přihlášený účet '+u.email+' ještě nemá ověřený e-mail.','Účet • ověření');controls();return;}
+  controls();
+ }
  const backup=readCache(u.uid);ref=api.doc(db,'plans',u.uid);
  tell('Načítám plán účtu '+u.email+'…','Účet • načítám');if(!dlg.open)dlg.showModal();
  try{
@@ -1836,16 +1924,16 @@ async function loadAccount(u){
 retry.onclick=()=>ready?flush():loadAccount(user);
 cloud.onclick=async()=>{if(!confirm('Nahradit neuložené změny verzí v cloudu?'))return;localStorage.removeItem(cacheKey(user.uid));await loadAccount(user);};
 local.onclick=async()=>{if(!confirm('Nahradit novější cloudovou verzi touto místní verzí?'))return;try{const token=epoch,target=ref;const d=await api.getDocFromServer(target);if(token!==epoch)return;revision=d.exists()?d.data().revision:0;conflict=false;controls();await flush();}catch{tell('Cloud není dostupný. Změny zůstávají místně.','Účet • neuloženo');}};
-logout.onclick=async()=>{if(writing){tell('Počkej na dokončení ukládání.');return;}if(pending&&!confirm('Změny ještě nejsou v cloudu. Odhlásit se a ponechat je v tomto prohlížeči?'))return;await authApi.signOut(auth);};
+logout.onclick=async()=>{if(writing){tell('Počkej na dokončení ukládání.');return;}if(pending&&!confirm('Změny ještě nejsou v cloudu. Odhlásit se a ponechat je v tomto prohlížeči?'))return;notice();try{await authApi.signOut(auth);}catch(e){notice(emailError(e));}};
 window.addEventListener('online',()=>{if(user&&ready&&pending)flush();});
 window.addEventListener('beforeunload',e=>{if(user&&pending){e.preventDefault();e.returnValue='';}});
 try{
  const root='https://www.gstatic.com/firebasejs/12.6.0/';
  const [appApi,a,f]=await Promise.all([import(root+'firebase-app.js'),import(root+'firebase-auth.js'),import(root+'firebase-firestore.js')]);authApi=a;api=f;
  const app=appApi.initializeApp({apiKey:"AIzaSyAJyvYhKKEBriizq0UIyTzVOMsDNEfzoJY",authDomain:"selfcoach-b0622.firebaseapp.com",projectId:"selfcoach-b0622",storageBucket:"selfcoach-b0622.firebasestorage.app",messagingSenderId:"526911539482",appId:"1:526911539482:web:38ebcd7ed03b30dd0c44a3"});
- auth=a.getAuth(app);db=f.getFirestore(app);
- login.onclick=async()=>{login.disabled=true;try{const p=new a.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await a.signInWithPopup(auth,p);}catch(e){tell('Přihlášení se nezdařilo. Povol vyskakovací okna a zkus znovu. ('+ (e.code||'chyba') +')');}finally{login.disabled=false;}};
- a.onAuthStateChanged(auth,u=>{authSettled=true;login.disabled=false;loadAccount(u);},()=>{tell('Přihlášení není dostupné. Lokální plán funguje dál.');});
+ auth=a.getAuth(app);auth.languageCode='cs';db=f.getFirestore(app);
+ login.onclick=()=>authAction(async()=>{const p=new a.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await a.signInWithPopup(auth,p);});
+ a.onAuthStateChanged(auth,u=>{authSettled=true;loadAccount(u);},()=>{tell('Přihlášení není dostupné. Lokální plán funguje dál.');controls();});
 }catch(e){tell('Přihlášení není dostupné. Lokální plán funguje dál.');console.warn('Selfcoach sync',e);}
 </script>
 </body>
