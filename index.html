@@ -1818,8 +1818,8 @@
         }
         ref.workout.completed = !ref.workout.completed;
         saveState();
+        closeModal();
         renderAll();
-        openModal(activeModalWorkoutId);
       });
       document.getElementById('modal-hours-form').addEventListener('submit', (e) => {
         e.preventDefault();
