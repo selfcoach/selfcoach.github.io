@@ -1,0 +1,1852 @@
+<!DOCTYPE html>
+<html lang="cs" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>selfcoach – Triatlon 2027 | Doksy Race</title>
+
+  <!-- Google Fonts: Barlow Condensed (sportovní nadpisy/čísla) & Inter (čitelnost) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS CDN (bez nutnosti build nástrojů, ideální pro GitHub Pages) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Barlow Condensed"', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            doksy: {
+              bg: '#070708',
+              panel: '#0F0F13',
+              card: '#17171D',
+              cardZ1: '#141418',
+              cardZ3: '#1E0B0B',
+              red: '#E10600',
+              redBright: '#FF1F19',
+              muted: '#6E6E77',
+              secondary: '#A1A1AA',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* =========================================================
+       DOKSY RACE DESIGN SYSTEM & CUSTOM STYLES
+       ========================================================= */
+    :root {
+      --bg: #070708;
+      --panel: #0f0f13;
+      --card: #17171d;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --red: #e10600;
+      --red-bright: #ff1f19;
+      --red-glow: rgba(225, 6, 0, 0.18);
+      --text: #ffffff;
+      --text-sec: #a1a1aa;
+      --text-muted: #6e6e77;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 12% 0%, rgba(225, 6, 0, 0.08) 0%, transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(255, 255, 255, 0.03) 0%, transparent 30%);
+    }
+
+    .font-display {
+      font-family: 'Barlow Condensed', system-ui, sans-serif;
+      letter-spacing: 0.02em;
+    }
+
+    /* Jemný vlastní scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0a0a0d;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #272730;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f4d;
+    }
+
+    /* Aktivní glow prvky */
+    .red-glow {
+      box-shadow: 0 0 0 1px rgba(225, 6, 0, 0.45), 0 8px 28px var(--red-glow);
+    }
+
+    /* Karty tréninků podle zóny / typu (černo-bílo-červená paleta) */
+    .workout-card {
+      position: relative;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: #17171d;
+      padding: 8px 9px;
+      cursor: grab;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, opacity 0.18s ease;
+      user-select: none;
+      touch-action: manipulation;
+    }
+    .workout-card:hover {
+      transform: translateY(-1px);
+      border-color: rgba(255, 255, 255, 0.24);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+    .workout-card:active {
+      cursor: grabbing;
+    }
+    .workout-card.dragging {
+      opacity: 0.4;
+      transform: scale(0.97);
+    }
+    .workout-card.completed {
+      opacity: 0.55;
+    }
+    .workout-card.completed .card-title {
+      text-decoration: line-through;
+      text-decoration-color: rgba(255, 255, 255, 0.45);
+    }
+
+    /* Z1 – Vytrvalost */
+    .card-z1 {
+      background: #141418;
+      border-left: 3px solid #3f3f46;
+    }
+
+    /* Z2 – FTP / Práh / CSS */
+    .card-z2 {
+      background: #16161d;
+      border-left: 3px solid #ffffff;
+    }
+
+    /* Z3 – VO2max (3–5 min) */
+    .card-z3 {
+      background: #1e0b0b;
+      border-color: rgba(225, 6, 0, 0.28);
+      border-left: 3px solid #e10600;
+    }
+
+    /* Brick / Openers */
+    .card-brick {
+      background: #1b0d0d;
+      border: 1px solid rgba(225, 6, 0, 0.55);
+      border-left: 3px solid #ff1f19;
+    }
+
+    /* Závod DEN D */
+    .card-race {
+      background: linear-gradient(135deg, #e10600 0%, #8f0400 100%);
+      border: 1px solid #ff3b35;
+      color: #ffffff;
+      box-shadow: 0 6px 24px rgba(225, 6, 0, 0.32);
+    }
+
+    /* Silový trénink */
+    .card-strength {
+      background: #111115;
+      border: 1px dashed rgba(255, 255, 255, 0.28);
+    }
+    .card-strength.light-strength {
+      border-color: rgba(255, 255, 255, 0.16);
+      background: #121216;
+    }
+
+    /* Filtrovaná (ztlumená) karta */
+    .workout-card.dimmed {
+      opacity: 0.14;
+      filter: grayscale(1);
+    }
+
+    /* Drop zone – dny v týdnu */
+    .day-cell {
+      min-height: 112px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: #0c0c10;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .day-cell.valid-week-target {
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+    .day-cell.drag-over {
+      background: rgba(225, 6, 0, 0.12);
+      border: 1px dashed #e10600 !important;
+      box-shadow: inset 0 0 18px rgba(225, 6, 0, 0.14);
+    }
+    .day-cell.locked-cell {
+      background: repeating-linear-gradient(
+        -45deg,
+        #0b0b0e,
+        #0b0b0e 8px,
+        #111115 8px,
+        #111115 16px
+      );
+      border: 1px dashed rgba(255, 255, 255, 0.07);
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Prázdný den VOLNO */
+    .rest-placeholder {
+      flex: 1;
+      min-height: 68px;
+      border-radius: 8px;
+      border: 1px dashed rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #6e6e77;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+
+    /* Sticky levý sloupec na desktopu */
+    @media (min-width: 1024px) {
+      .sticky-week-col {
+        position: sticky;
+        left: 0;
+        z-index: 10;
+      }
+    }
+
+    /* Modal animace */
+    .modal-backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-panel {
+      transform: translateY(16px) scale(0.98);
+      transition: transform 0.2s ease;
+    }
+    .modal-backdrop.open .modal-panel {
+      transform: translateY(0) scale(1);
+    }
+
+    /* Toast notifikace */
+    #toast {
+      transform: translateY(20px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+    }
+    #toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    /* Validátor tooltip */
+    .validator-popover {
+      display: none;
+    }
+    .validator-wrap:hover .validator-popover,
+    .validator-wrap.open .validator-popover {
+      display: block;
+    }
+  </style>
+</head>
+<body class="selection:bg-doksy-red selection:text-white">
+
+  <!-- =========================================================
+       1. HORNÍ LIŠTA / HEADER
+       ========================================================= -->
+  <header class="sticky top-0 z-40 border-b border-white/10 bg-[#070708]/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <!-- Logo -->
+      <div class="flex items-center gap-3">
+        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-doksy-red font-display text-xl font-extrabold text-white shadow-lg shadow-doksy-red/30">
+          27
+        </div>
+        <div class="leading-none">
+          <div class="flex items-baseline gap-2">
+            <span class="font-display text-2xl font-extrabold tracking-wide text-white">selfcoach</span>
+            <span class="hidden font-display text-sm font-bold tracking-widest text-doksy-red sm:inline">// DOKSY RACE PLAN</span>
+          </div>
+          <p class="mt-0.5 text-[11px] font-medium text-doksy-secondary">1. 1. 2027 – 15. 5. 2027 · 20 týdnů</p>
+        </div>
+      </div>
+
+      <!-- Pravá část: Odpočet + Akce -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="flex items-center gap-2 rounded-lg border border-doksy-red/40 bg-doksy-red/10 px-3 py-1.5">
+          <span class="h-2 w-2 rounded-full bg-doksy-redBright animate-pulse"></span>
+          <span class="text-xs font-medium text-doksy-secondary">Do závodu:</span>
+          <span id="countdown-text" class="font-display text-lg font-bold leading-none text-white">-- dní</span>
+        </div>
+
+        <button id="account-open" type="button" class="rounded-lg border border-doksy-red/50 bg-doksy-red/15 px-3 py-1.5 text-xs font-bold text-white">Účet a synchronizace</button>
+        <button
+          id="btn-export"
+          type="button"
+          class="rounded-lg border border-white/12 bg-doksy-panel px-2.5 py-1.5 text-xs font-medium text-doksy-secondary transition hover:border-white/30 hover:text-white"
+          title="Exportovat celý plán a splnění do JSON souboru"
+        >
+          Export JSON
+        </button>
+        <label
+          class="cursor-pointer rounded-lg border border-white/12 bg-doksy-panel px-2.5 py-1.5 text-xs font-medium text-doksy-secondary transition hover:border-white/30 hover:text-white"
+          title="Importovat dříve uložený JSON"
+        >
+          Import JSON
+          <input id="input-import" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <button
+          id="btn-reset-all"
+          type="button"
+          class="rounded-lg border border-white/12 bg-doksy-panel px-2.5 py-1.5 text-xs font-medium text-red-400 transition hover:border-doksy-red/60 hover:bg-doksy-red/15 hover:text-white"
+          title="Obnovit výchozí rozložení všech 20 týdnů"
+        >
+          Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-[1440px] px-4 pb-16 pt-6 sm:px-6">
+
+    <!-- =========================================================
+         2. HERO SEKCE + KPI KARTY + INTERAKTIVNÍ GRAF OBJEMU
+         ========================================================= -->
+    <section class="mb-7">
+      <div class="mb-5 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+        <div>
+          <p class="mb-1 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-doksy-red">
+            <span class="inline-block h-[2px] w-6 bg-doksy-red"></span>
+            Moderní periodizace pro hobby triatlonistu
+          </p>
+          <h1 class="font-display text-4xl font-extrabold uppercase tracking-wide text-white sm:text-5xl">
+            Tréninkový plán – Triatlon 2027
+          </h1>
+          <p class="mt-2 max-w-3xl text-sm leading-relaxed text-doksy-secondary">
+            Postaveno na <strong class="text-white">3-zónovém Seilerově modelu</strong> (polarizovaný základ → pyramidální specifika, rytmus 3:1).
+            Všechny tréninky v rámci týdne můžeš <strong class="text-white">libovolně přesouvat metodou táhni a pusť</strong> (na mobilu kliknutím na kartu) — živý profi validátor ti hned ohlídá rozestupy těžkých jednotek i volné dny.
+          </p>
+        </div>
+      </div>
+
+      <!-- 4 KPI karty -->
+      <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div class="rounded-xl border border-white/10 bg-doksy-panel p-4">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-doksy-muted">Cílový závod</div>
+          <div class="mt-1 font-display text-2xl font-bold text-white sm:text-3xl">15. 5. 2027 <span class="text-base font-semibold text-doksy-red">(SO)</span></div>
+          <div class="mt-0.5 text-xs text-doksy-secondary">20 týdnů · 135 dní přípravy</div>
+        </div>
+        <div class="rounded-xl border border-white/10 bg-doksy-panel p-4">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-doksy-muted">Průměrný objem</div>
+          <div class="mt-1 font-display text-2xl font-bold text-white sm:text-3xl">10,1 h <span class="text-base font-normal text-doksy-secondary">/ týden</span></div>
+          <div class="mt-0.5 text-xs text-doksy-secondary">Včetně silového tréninku</div>
+        </div>
+        <div class="rounded-xl border border-doksy-red/35 bg-doksy-panel p-4">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-doksy-red">Vrchol (PEAK)</div>
+          <div class="mt-1 font-display text-2xl font-bold text-white sm:text-3xl">15,0 h <span class="text-base font-semibold text-doksy-secondary">(T13)</span></div>
+          <div class="mt-0.5 text-xs text-doksy-secondary">22. 3. – 28. 3. 2027</div>
+        </div>
+        <div class="rounded-xl border border-white/10 bg-doksy-panel p-4">
+          <div class="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-doksy-muted">
+            <span>Splněno celkem</span>
+            <span id="kpi-completed-count" class="text-doksy-secondary">0 / 0</span>
+          </div>
+          <div id="kpi-completed-pct" class="mt-1 font-display text-2xl font-bold text-white sm:text-3xl">0 %</div>
+          <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+            <div id="kpi-completed-bar" class="h-full rounded-full bg-doksy-red transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interaktivní sloupcový graf objemu všech 20 týdnů -->
+      <div class="rounded-2xl border border-white/10 bg-doksy-panel p-4">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h2 class="font-display text-lg font-bold uppercase tracking-wider text-white">Objem všech 20 týdnů (h)</h2>
+            <span class="text-xs text-doksy-muted">· Kliknutím na sloupec přepneš fázi</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-[11px] text-doksy-secondary">
+            <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-white"></span>Aktivní fáze</span>
+            <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-doksy-red"></span>PEAK / ZÁVOD</span>
+            <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-zinc-700"></span>Deload / ostatní</span>
+          </div>
+        </div>
+        <div id="volume-chart" class="grid h-28 grid-cols-[repeat(20,minmax(0,1fr))] items-end gap-1 sm:gap-1.5">
+          <!-- Vygenerováno přes JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         3. PŘEPÍNAČ FÁZÍ (VŽDY POUZE 1 FÁZE) + FILTRY
+         ========================================================= -->
+    <section class="mb-4">
+      <div id="phase-tabs" class="flex gap-2 overflow-x-auto pb-2">
+        <!-- Vygenerováno přes JS -->
+      </div>
+
+      <!-- Hlavička aktivní fáze + filtry disciplín -->
+      <div class="mt-2 flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-doksy-panel p-4 lg:flex-row lg:items-center">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="phase-badge" class="rounded bg-doksy-red px-2 py-0.5 font-display text-xs font-bold uppercase tracking-wider text-white">FÁZE 1</span>
+            <span id="phase-dates" class="text-xs font-semibold text-doksy-secondary">1. 1. – 31. 1. 2027</span>
+          </div>
+          <h2 id="phase-title" class="mt-1 font-display text-2xl font-bold uppercase tracking-wide text-white sm:text-3xl">
+            Vstup do sezóny & Aerobní báze
+          </h2>
+          <p id="phase-desc" class="mt-0.5 text-sm text-doksy-secondary"></p>
+        </div>
+
+        <!-- Filtry disciplín + Reset fáze -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button data-filter="all" class="filter-btn rounded-lg border border-white/25 bg-white px-3 py-1.5 text-xs font-semibold text-black transition">Vše</button>
+          <button data-filter="swim" class="filter-btn rounded-lg border border-white/12 bg-doksy-card px-3 py-1.5 text-xs font-medium text-doksy-secondary transition hover:text-white">Plavání</button>
+          <button data-filter="bike" class="filter-btn rounded-lg border border-white/12 bg-doksy-card px-3 py-1.5 text-xs font-medium text-doksy-secondary transition hover:text-white">Kolo</button>
+          <button data-filter="run" class="filter-btn rounded-lg border border-white/12 bg-doksy-card px-3 py-1.5 text-xs font-medium text-doksy-secondary transition hover:text-white">Běh</button>
+          <button data-filter="strength" class="filter-btn rounded-lg border border-white/12 bg-doksy-card px-3 py-1.5 text-xs font-medium text-doksy-secondary transition hover:text-white">Síla</button>
+          <button data-filter="key" class="filter-btn rounded-lg border border-doksy-red/40 bg-doksy-red/10 px-3 py-1.5 text-xs font-semibold text-red-300 transition hover:bg-doksy-red/20 hover:text-white">Jen intervaly Z2/Z3</button>
+          <button id="btn-reset-phase" type="button" class="ml-1 rounded-lg border border-white/12 bg-transparent px-3 py-1.5 text-xs font-medium text-doksy-muted transition hover:border-doksy-red/60 hover:text-white">
+            Resetovat tuto fázi
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         4. HLAVNÍ INTERAKTIVNÍ TABULKA (POUZE ŘÁDKY AKTIVNÍ FÁZE)
+         ========================================================= -->
+    <section class="mb-10 rounded-2xl border border-white/10 bg-doksy-panel p-2 sm:p-4">
+      <div class="mb-2 flex items-center justify-between px-2 text-[11px] text-doksy-muted">
+        <span>Tip: Tréninkovou kartu přetáhni na jiný den v rámci stejného týdne. Kliknutím otevřeš detail, splnění a rychlý přesun.</span>
+        <span class="hidden sm:inline">← Na menších obrazovkách posouvej tabulku vodorovně →</span>
+      </div>
+
+      <div class="overflow-x-auto pb-2">
+        <div class="min-w-[1080px]">
+          <!-- Záhlaví dnů -->
+          <div class="mb-2 grid grid-cols-[235px_repeat(7,minmax(0,1fr))] gap-2 px-1">
+            <div class="sticky-week-col rounded-lg bg-doksy-panel px-3 py-2 text-[11px] font-bold uppercase tracking-widest text-doksy-muted">
+              Týden / Souhrn
+            </div>
+            <div class="rounded-lg bg-[#121217] py-2 text-center text-xs font-bold uppercase tracking-widest text-doksy-secondary">PO</div>
+            <div class="rounded-lg bg-[#121217] py-2 text-center text-xs font-bold uppercase tracking-widest text-doksy-secondary">ÚT</div>
+            <div class="rounded-lg bg-[#121217] py-2 text-center text-xs font-bold uppercase tracking-widest text-doksy-secondary">ST</div>
+            <div class="rounded-lg bg-[#121217] py-2 text-center text-xs font-bold uppercase tracking-widest text-doksy-secondary">ČT</div>
+            <div class="rounded-lg bg-[#121217] py-2 text-center text-xs font-bold uppercase tracking-widest text-doksy-secondary">PÁ</div>
+            <div class="rounded-lg bg-[#18181f] py-2 text-center text-xs font-bold uppercase tracking-widest text-white">SO</div>
+            <div class="rounded-lg bg-[#18181f] py-2 text-center text-xs font-bold uppercase tracking-widest text-white">NE</div>
+          </div>
+
+          <!-- Řádky týdnů aktivní fáze -->
+          <div id="weeks-container" class="flex flex-col gap-3">
+            <!-- Vygenerováno přes JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         5. TAHÁKY POD TABULKOU (3 ČISTÉ KARTY)
+         ========================================================= -->
+    <section class="grid gap-4 lg:grid-cols-3">
+      <!-- Karta A: Pravidla pro poskládání týdne -->
+      <article class="rounded-2xl border border-white/10 bg-doksy-panel p-5">
+        <div class="mb-3 flex items-center gap-2">
+          <span class="flex h-7 w-7 items-center justify-center rounded-md bg-doksy-red font-display text-sm font-bold text-white">A</span>
+          <h3 class="font-display text-xl font-bold uppercase tracking-wide text-white">Pravidla pro poskládání týdne</h3>
+        </div>
+        <ul class="space-y-2.5 text-sm leading-relaxed text-doksy-secondary">
+          <li class="flex gap-2.5">
+            <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-doksy-red"></span>
+            <span><strong class="text-white">Zbytek hodin = Zóna 1:</strong> Veškerý čas mimo klíčové intervaly (včetně rozehřátí a vyjetí) absolvuj čistě v konverzačním tempu.</span>
+          </li>
+          <li class="flex gap-2.5">
+            <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-doksy-red"></span>
+            <span><strong class="text-white">Odstup těžkých jednotek:</strong> Těžkou sílu nohou nedávej den před VO2max ani den před dlouhým víkendovým tréninkem. Ideálně ji spoj s kratším/lehčím dnem (např. plavání).</span>
+          </li>
+          <li class="flex gap-2.5">
+            <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-doksy-red"></span>
+            <span><strong class="text-white">Víkendové bloky:</strong> Nejdelší Z1 tréninky směřuj na sobotu a neděli; v týdnu drž alespoň 1 celý den volna (standardně pondělí).</span>
+          </li>
+          <li class="flex gap-2.5">
+            <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-doksy-red"></span>
+            <span><strong class="text-white">Flexibilita:</strong> Když nestihneš lehkou Z1 jednotku, nedoháněj ji na úkor regenerace – zachovej hlavně klíčové intervaly (<span class="text-white">VO2max</span>, <span class="text-white">FTP/práh</span>).</span>
+          </li>
+        </ul>
+      </article>
+
+      <!-- Karta B: 3-zónový model & Periodizace -->
+      <article class="rounded-2xl border border-white/10 bg-doksy-panel p-5">
+        <div class="mb-3 flex items-center gap-2">
+          <span class="flex h-7 w-7 items-center justify-center rounded-md bg-white font-display text-sm font-bold text-black">B</span>
+          <h3 class="font-display text-xl font-bold uppercase tracking-wide text-white">3-zónový model & Periodizace</h3>
+        </div>
+        <div class="space-y-2.5 text-sm text-doksy-secondary">
+          <div class="rounded-lg border-l-2 border-zinc-500 bg-doksy-cardZ1 px-3 py-2">
+            <div class="flex items-center justify-between">
+              <strong class="text-white">Z1 · Vytrvalost (&lt; LT1)</strong>
+              <span class="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-white">~80 % objemu</span>
+            </div>
+            <p class="mt-0.5 text-xs">Pohodové tempo pod aerobním prahem. Buduje mitochondrie a tukový metabolismus bez přetížení.</p>
+          </div>
+          <div class="rounded-lg border-l-2 border-white bg-[#16161d] px-3 py-2">
+            <strong class="text-white">Z2 · Práh / FTP (mezi LT1 a LT2)</strong>
+            <p class="mt-0.5 text-xs">Delší intervaly okolo FTP na kole, tempa na 10 km–HM v běhu a kritického tempa CSS v plavání.</p>
+          </div>
+          <div class="rounded-lg border-l-2 border-doksy-red bg-doksy-cardZ3 px-3 py-2">
+            <strong class="text-white">Z3 · VO2max (&gt; LT2)</strong>
+            <p class="mt-0.5 text-xs">Ostré intervaly v délce <strong class="text-white">3–5 minut</strong> s vysokým srdečním výdejem. Zvyšují aerobní strop.</p>
+          </div>
+          <p class="pt-1 text-xs leading-relaxed text-doksy-secondary">
+            <strong class="text-white">Přechod:</strong> Leden–únor <span class="text-white">polarizovaný model</span> → březen–květen <span class="text-white">pyramidální model</span> · <strong class="text-white">Rytmus 3:1</strong> (3 týdny progrese : 1 deload) · závěrečný dvoutýdenní taper bez posilovny.
+          </p>
+        </div>
+      </article>
+
+      <!-- Karta C: Tahák cviků pro silový trénink -->
+      <article class="rounded-2xl border border-white/10 bg-doksy-panel p-5">
+        <div class="mb-3 flex items-center gap-2">
+          <span class="flex h-7 w-7 items-center justify-center rounded-md border border-white/40 bg-doksy-card font-display text-sm font-bold text-white">C</span>
+          <h3 class="font-display text-xl font-bold uppercase tracking-wide text-white">Tahák cviků pro silový trénink</h3>
+        </div>
+        <div class="space-y-3 text-sm leading-relaxed text-doksy-secondary">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-white">Nohy (vyber 1–4 cviky dle týdne)</div>
+            <p class="mt-0.5 text-xs">Dřep s činkou / goblet dřep, rumunský mrtvý tah (RDL), bulharský dřep na jedné noze, výpony na lýtka ve stoje.</p>
+          </div>
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-white">Ruce a střed těla (vyber 2–4 cviky dle týdne)</div>
+            <p class="mt-0.5 text-xs">Shyby nebo stahování horní kladky, tlaky s jednoručkami na šikmé lavici / kliky na bradlech, přítahy jednoručky v předklonu, tlaky nad hlavou vstoje (stabilita core).</p>
+          </div>
+          <div class="rounded-lg border border-dashed border-white/20 bg-doksy-bg/60 p-3 text-xs">
+            <strong class="text-white">Jak číst intenzitu:</strong> Vždy <span class="text-white">3 pracovní série na cvik</span>, pauza <span class="text-white">2–3 min</span>.
+            <ul class="mt-1.5 space-y-1 text-doksy-secondary">
+              <li>• <strong class="text-white">Hodně (10–12 op.):</strong> svalová vytrvalost & šlachy.</li>
+              <li>• <strong class="text-white">Málo (8 op.):</strong> neurální/maximální síla bez zbytečné hmoty.</li>
+              <li>• <strong class="text-white">1–2 op. před selháním</strong> v běžných týdnech, <strong class="text-white">lehká váha</strong> v deloadu a udržovacích týdnech (T17 rezerva 2–3 op., T18 dynamicky bez únavy).</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="border-t border-white/10 py-6 text-center text-xs text-doksy-muted">
+    selfcoach · Triatlon 2027 · Doksy Race Tréninkový Plán · Bez přihlášení se data ukládají lokálně do tvého prohlížeče (<code class="text-doksy-secondary">localStorage</code>).
+  </footer>
+
+  <!-- =========================================================
+       DETAILNÍ MODAL (KLIKNUTÍ NA KARTU)
+       ========================================================= -->
+  <div id="workout-modal" class="modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-panel w-full max-w-lg overflow-hidden rounded-t-2xl border border-white/15 bg-[#101015] shadow-2xl sm:rounded-2xl">
+      <!-- Horní lišta modalu -->
+      <div class="flex items-start justify-between gap-3 border-b border-white/10 p-5">
+        <div>
+          <div id="modal-badges" class="mb-2 flex flex-wrap items-center gap-1.5"></div>
+          <h3 id="modal-title" class="font-display text-2xl font-bold uppercase tracking-wide text-white sm:text-3xl"></h3>
+          <p id="modal-subtitle" class="mt-0.5 text-xs font-medium text-doksy-secondary"></p>
+        </div>
+        <button id="modal-close" type="button" class="rounded-lg border border-white/10 p-2 text-doksy-secondary transition hover:border-white/30 hover:text-white" aria-label="Zavřít detail">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Obsah modalu -->
+      <div class="space-y-4 p-5">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-xl border border-white/10 bg-doksy-bg p-3">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-doksy-muted">Délka tréninku</div>
+            <div id="modal-duration" class="mt-0.5 font-display text-2xl font-bold text-white"></div>
+          </div>
+          <div class="rounded-xl border border-white/10 bg-doksy-bg p-3">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-doksy-muted">Zařazení</div>
+            <div id="modal-day-label" class="mt-0.5 font-display text-2xl font-bold text-white"></div>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-white/10 bg-[#16161d] p-4">
+          <div class="mb-1 text-[11px] font-bold uppercase tracking-wider text-doksy-red">Rozpis tréninku</div>
+          <p id="modal-detail" class="text-sm leading-relaxed text-white"></p>
+        </div>
+
+        <div id="modal-note-wrap" class="rounded-xl border border-white/10 bg-doksy-bg/80 p-3 text-xs leading-relaxed text-doksy-secondary"></div>
+
+        <!-- Splněno přepínač -->
+        <button id="modal-toggle-done" type="button" class="flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition"></button>
+
+        <!-- Přesun na jiný den -->
+        <div id="modal-move-section">
+          <div class="mb-2 text-[11px] font-bold uppercase tracking-wider text-doksy-muted">Přesunout na jiný den v tomto týdnu</div>
+          <div id="modal-move-days" class="grid grid-cols-7 gap-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notifikace -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 rounded-xl border border-white/15 bg-[#16161d] px-4 py-2.5 text-xs font-semibold text-white shadow-2xl"></div>
+
+  <!-- =========================================================
+       JAVASCRIPT APLIKACE
+       Sekce: DATA -> STATE / LOCALSTORAGE -> VALIDÁTOR -> RENDER -> DRAG & DROP -> MODAL
+       ========================================================= -->
+  <script>
+    'use strict';
+
+    /* ---------------------------------------------------------
+       1. KONSTANTY A IKONY (Čisté inline SVG, bez externích závislostí)
+       --------------------------------------------------------- */
+    const STORAGE_KEY = 'triatlon_2027_doksy_race_v1';
+    const DAY_LABELS = ['PO', 'ÚT', 'ST', 'ČT', 'PÁ', 'SO', 'NE'];
+    const DAY_FULL = ['Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota', 'Neděle'];
+
+    const ICONS = {
+      swim: `<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16c1.5 1.2 3.5 1.2 5 0s3.5-1.2 5 0 3.5 1.2 5 0 3.5-1.2 5 0"/><path d="M2 20c1.5 1.2 3.5 1.2 5 0s3.5-1.2 5 0 3.5 1.2 5 0 3.5-1.2 5 0"/><circle cx="16.5" cy="7.5" r="2"/><path d="M7 13l4-4 3 3 3-2"/></svg>`,
+      bike: `<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm-3 11.5V14l-3-3 4-3 2 3h2"/></svg>`,
+      run: `<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="4.5" r="2"/><path d="M6 19l3-5 3 2 2-5-3-2-3 2"/><path d="M14 11l3 2 2-3"/><path d="M12 16l3 4"/></svg>`,
+      strength: `<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>`,
+      race: `<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>`,
+    };
+
+    const DISC_NAME = {
+      swim: 'Plavání',
+      bike: 'Kolo',
+      run: 'Běh',
+      strength: 'Síla',
+      race: 'Závod',
+    };
+
+    /* ---------------------------------------------------------
+       2. DATA: VŠECH 5 FÁZÍ A 20 TÝDNŮ (PŘESNĚ PODLE DOKUMENTU)
+       --------------------------------------------------------- */
+    let _uid = 1;
+    function w(day, discipline, zone, title, duration, detail, opts = {}) {
+      return {
+        id: `w_${_uid++}`,
+        day, // 0=PO .. 6=NE
+        discipline, // swim | bike | run | strength | race
+        zone, // Z1 | Z2 | Z3 | STRENGTH | RACE
+        title,
+        duration, // v minutách
+        detail,
+        isHardKey: Boolean(opts.isHardKey),
+        isLegStrength: Boolean(opts.isLegStrength),
+        isLightStrength: Boolean(opts.isLightStrength),
+        isBrick: Boolean(opts.isBrick),
+        isOpener: Boolean(opts.isOpener),
+        isRace: Boolean(opts.isRace),
+        note: opts.note || '',
+        completed: false,
+      };
+    }
+
+    function createDefaultPlan() {
+      _uid = 1;
+      return [
+        /* ==================== FÁZE 1 ==================== */
+        {
+          id: 'p1',
+          code: 'FÁZE 1',
+          shortName: 'Aerobní báze',
+          title: 'Vstup do sezóny & Aerobní báze',
+          dates: '1. 1. – 31. 1. 2027',
+          shortDates: '1. 1. – 31. 1.',
+          desc: 'Vybudování aerobního základu v Z1, úvodní stimulace VO2max (Z3) a rozvoj základní síly.',
+          weeks: [
+            {
+              num: 1, label: 'Týden 1', dates: '1. 1. – 3. 1.', tag: 'START', targetHours: 4.0,
+              lockedDays: [0, 1, 2, 3], lockedLabel: 'Mimo plán',
+              workouts: [
+                w(4, 'swim', 'Z1', 'Plavání Z1', 45, 'Klidné aerobní plavání v Z1, důraz na techniku záběru a plynulost dýchání.'),
+                w(4, 'strength', 'STRENGTH', 'Síla – Celé tělo', 45, '4 cviky (2 nohy + 2 ruce) × 3 série = 12 sérií, 10–12 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: true }),
+                w(5, 'bike', 'Z1', 'Kolo Z1', 90, 'Pohodová vytrvalostní jízda pod aerobním prahem LT1.'),
+                w(6, 'run', 'Z1', 'Běh Z1', 60, 'Lehký konverzační běh v Z1 pro nastartování sezóny.'),
+              ],
+            },
+            {
+              num: 2, label: 'Týden 2', dates: '4. 1. – 10. 1.', tag: '', targetHours: 8.5,
+              workouts: [
+                w(1, 'bike', 'Z3', 'Kolo VO2max', 60, 'např. 4 × 3 min na 108–115 % FTP (pauza 3 min lehce). Zbytek času lehké rozjetí a vyjetí v Z1.', { isHardKey: true }),
+                w(2, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní vytrvalost v Z1.'),
+                w(2, 'strength', 'STRENGTH', 'Síla A – Nohy', 45, '4 cviky × 3 série = 12 sérií, 10–12 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: true }),
+                w(3, 'run', 'Z1', 'Běh Z1', 30, 'Lehký uvolňovací běh v Z1.'),
+                w(4, 'run', 'Z1', 'Běh Z1', 30, 'Krátký aerobní běh v Z1.'),
+                w(4, 'strength', 'STRENGTH', 'Síla B – Ruce', 45, '4 cviky × 3 série = 12 sérií, 10–12 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: false }),
+                w(5, 'bike', 'Z1', 'Kolo Z1', 150, 'Dlouhá víkendová vytrvalostní jízda v Z1.'),
+                w(6, 'run', 'Z1', 'Běh Z1', 60, 'Víkendový aerobní běh v Z1.'),
+                w(6, 'swim', 'Z1', 'Plavání Z1', 45, 'Lehké vytrvalostní plavání v Z1.'),
+              ],
+            },
+            {
+              num: 3, label: 'Týden 3', dates: '11. 1. – 17. 1.', tag: '', targetHours: 9.5,
+              workouts: [
+                w(1, 'run', 'Z3', 'Běh VO2max', 45, 'např. 4 × 3 min v tempu na 5 km (pauza 2,5 min meziklus). Zbytek rozklus a výklus v Z1.', { isHardKey: true }),
+                w(1, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní vytrvalost v Z1.'),
+                w(2, 'bike', 'Z1', 'Kolo Z1', 45, 'Lehká jízda v Z1 pro aktivní regeneraci.'),
+                w(2, 'strength', 'STRENGTH', 'Síla A – Nohy', 45, '4 cviky × 3 série = 12 sérií, 10–12 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: true }),
+                w(3, 'run', 'Z1', 'Běh Z1', 45, 'Klidný běh v Z1.'),
+                w(4, 'bike', 'Z1', 'Kolo Z1', 60, 'Aerobní jízda v Z1.'),
+                w(4, 'strength', 'STRENGTH', 'Síla B – Ruce', 45, '4 cviky × 3 série = 12 sérií, 10–12 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: false }),
+                w(5, 'bike', 'Z1', 'Kolo Z1', 135, 'Dlouhá víkendová jízda v Z1.'),
+                w(6, 'run', 'Z1', 'Běh Z1', 60, 'Aerobní běh v Z1.'),
+                w(6, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+              ],
+            },
+            {
+              num: 4, label: 'Týden 4', dates: '18. 1. – 24. 1.', tag: '', targetHours: 10.5,
+              workouts: [
+                w(1, 'run', 'Z3', 'Běh VO2max', 45, 'např. 4 × 3 min v tempu na 5 km (pauza 2,5 min meziklus). Zbytek Z1.', { isHardKey: true }),
+                w(2, 'swim', 'Z1', 'Plavání Z1', 60, 'Vytrvalostní plavání v Z1.'),
+                w(2, 'strength', 'STRENGTH', 'Síla A – Nohy', 45, '4 cviky × 3 série = 12 sérií, 8 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: true }),
+                w(3, 'run', 'Z1', 'Běh Z1', 45, 'Lehký běh v Z1.'),
+                w(3, 'bike', 'Z1', 'Kolo Z1', 60, 'Pohodová jízda v Z1.'),
+                w(4, 'bike', 'Z3', 'Kolo VO2max', 60, 'např. 4 × 4 min na 106–112 % FTP (pauza 3 min lehce). Zbytek Z1.', { isHardKey: true }),
+                w(4, 'strength', 'STRENGTH', 'Síla B – Ruce', 45, '4 cviky × 3 série = 12 sérií, 8 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: false }),
+                w(5, 'bike', 'Z1', 'Kolo Z1', 150, 'Dlouhá vytrvalostní jízda v Z1.'),
+                w(6, 'run', 'Z1', 'Běh Z1', 60, 'Víkendový běh v Z1.'),
+                w(6, 'swim', 'Z1', 'Plavání Z1', 60, 'Vytrvalostní plavání v Z1.'),
+              ],
+            },
+            {
+              num: 5, label: 'Týden 5 – Deload 1', dates: '25. 1. – 31. 1.', tag: 'DELOAD', targetHours: 7.5,
+              workouts: [
+                w(1, 'bike', 'Z3', 'Kolo VO2max udržovací', 60, 'např. 3 × 3 min na 106–110 % FTP (pauza 3 min lehce). Zbytek Z1.', { isHardKey: true }),
+                w(2, 'swim', 'Z1', 'Plavání Z1', 45, 'Lehké plavání v Z1.'),
+                w(2, 'strength', 'STRENGTH', 'Síla – Celé tělo (lehká)', 45, '4 cviky (2 nohy + 2 ruce) × 3 série = 12 sérií, 8 op., lehká váha, pauza 2–3 min.', { isLegStrength: false, isLightStrength: true }),
+                w(3, 'run', 'Z1', 'Běh Z1', 60, 'Volný běh v Z1.'),
+                w(4, 'swim', 'Z1', 'Plavání Z1', 45, 'Uvolňovací plavání v Z1.'),
+                w(5, 'bike', 'Z1', 'Kolo Z1', 135, 'Pohodová víkendová vytrvalost v Z1.'),
+                w(6, 'run', 'Z1', 'Běh Z1', 60, 'Klidný regenerační běh v Z1.'),
+              ],
+            },
+          ],
+        },
+
+        /* ==================== FÁZE 2 ==================== */
+        {
+          id: 'p2',
+          code: 'FÁZE 2',
+          shortName: 'VO2max & Práh',
+          title: 'Rozvojová fáze 1 – VO2max & Zavádění prahu Z2',
+          dates: '1. 2. – 28. 2. 2027',
+          shortDates: '1. 2. – 28. 2.',
+          desc: 'Zvýšení stropu VO2max, postupné zařazování delších intervalů okolo FTP / prahu (Z2) a budování maximální síly.',
+          weeks: [
+            {
+              num: 6, label: 'Týden 6', dates: '1. 2. – 7. 2.', tag: '', targetHours: 10.5,
+              workouts: [
+                w(1, 'run', 'Z3', 'Běh VO2max', 45, 'např. 5 × 3 min v tempu na 5 km (pauza 2,5 min). Zbytek Z1.', { isHardKey: true }),
+                w(1, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+                w(2, 'bike', 'Z1', 'Kolo Z1', 60, 'Lehká jízda v Z1.'),
+                w(2, 'strength', 'STRENGTH', 'Síla A – Nohy', 45, '3 cviky × 3 série = 9 sérií, 8 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: true }),
+                w(3, 'swim', 'Z1', 'Plavání Z1', 45, 'Vytrvalostní plavání v Z1.'),
+                w(3, 'run', 'Z1', 'Běh Z1', 45, 'Lehký běh v Z1.'),
+                w(4, 'bike', 'Z2', 'Kolo FTP', 60, 'např. 3 × 10 min na 95–100 % FTP (pauza 3 min). Zbytek Z1.', { isHardKey: true }),
+                w(4, 'strength', 'STRENGTH', 'Síla B – Ruce', 45, '3 cviky × 3 série = 9 sérií, 8 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: false }),
+                w(5, 'bike', 'Z1', 'Kolo Z1', 150, 'Dlouhá vytrvalostní jízda v Z1.'),
+                w(6, 'run', 'Z1', 'Běh Z1', 60, 'Víkendový aerobní běh v Z1.'),
+                w(6, 'swim', 'Z1', 'Plavání Z1', 30, 'Krátké uvolňovací plavání v Z1.'),
+              ],
+            },
+            {
+              num: 7, label: 'Týden 7', dates: '8. 2. – 14. 2.', tag: '', targetHours: 11.5,
+              workouts: [
+                w(1, 'bike', 'Z3', 'Kolo VO2max', 60, 'např. 4 × 4 min na 108–112 % FTP (pauza 3 min). Zbytek Z1.', { isHardKey: true }),
+                w(1, 'swim', 'Z1', 'Plavání Z1', 40, 'Aerobní plavání v Z1.'),
+                w(2, 'run', 'Z1', 'Běh Z1', 45, 'Lehký běh v Z1.'),
+                w(2, 'strength', 'STRENGTH', 'Síla A – Nohy', 45, '3 cviky × 3 série = 9 sérií, 8 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: true }),
+                w(3, 'bike', 'Z1', 'Kolo Z1', 60, 'Vytrvalostní jízda v Z1.'),
+                w(3, 'swim', 'Z1', 'Plavání Z1', 40, 'Aerobní plavání v Z1.'),
+                w(4, 'run', 'Z2', 'Běh práh LT2', 60, 'např. 3 × 8 min v tempu na 10 km / LT2 (pauza 2 min). Zbytek Z1.', { isHardKey: true }),
+                w(4, 'strength', 'STRENGTH', 'Síla B – Ruce', 45, '3 cviky × 3 série = 9 sérií, 8 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: false }),
+                w(5, 'bike', 'Z1', 'Kolo Z1', 180, 'Dlouhá vytrvalostní jízda v Z1.'),
+                w(6, 'run', 'Z1', 'Běh Z1', 75, 'Dlouhý aerobní běh v Z1.'),
+                w(6, 'swim', 'Z1', 'Plavání Z1', 40, 'Klidné plavání v Z1.'),
+              ],
+            },
+            {
+              num: 8, label: 'Týden 8', dates: '15. 2. – 21. 2.', tag: '', targetHours: 12.5,
+              workouts: [
+                w(1, 'run', 'Z3', 'Běh VO2max', 60, 'např. 4 × 4 min v tempu na 5 km (pauza 3 min). Zbytek Z1.', { isHardKey: true }),
+                w(1, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+                w(2, 'bike', 'Z1', 'Kolo Z1', 90, 'Vytrvalostní jízda v Z1.'),
+                w(2, 'strength', 'STRENGTH', 'Síla A – Nohy', 45, '3 cviky × 3 série = 9 sérií, 8 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: true }),
+                w(3, 'swim', 'Z2', 'Plavání CSS', 60, 'např. 4 × 400 m v kritickém tempu CSS (pauza 30 s). Zbytek rozplavání/vyplavání v Z1.', { isHardKey: false }),
+                w(3, 'run', 'Z1', 'Běh Z1', 45, 'Lehký běh v Z1.'),
+                w(4, 'bike', 'Z3', 'Kolo VO2max', 60, 'např. 5 × 4 min na 106–112 % FTP (pauza 3 min). Zbytek Z1.', { isHardKey: true }),
+                w(4, 'strength', 'STRENGTH', 'Síla B – Ruce', 45, '3 cviky × 3 série = 9 sérií, 8 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: false }),
+                w(5, 'bike', 'Z1', 'Kolo Z1', 180, 'Dlouhá vytrvalostní jízda v Z1.'),
+                w(6, 'run', 'Z1', 'Běh Z1', 75, 'Dlouhý aerobní běh v Z1.'),
+                w(6, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+              ],
+            },
+            {
+              num: 9, label: 'Týden 9 – Deload 2', dates: '22. 2. – 28. 2.', tag: 'DELOAD', targetHours: 8.5,
+              workouts: [
+                w(1, 'bike', 'Z2', 'Kolo FTP udržovací', 60, 'např. 2 × 10 min na 95 % FTP (pauza 3 min). Zbytek Z1.', { isHardKey: true }),
+                w(2, 'swim', 'Z1', 'Plavání Z1', 45, 'Lehké plavání v Z1.'),
+                w(2, 'strength', 'STRENGTH', 'Síla – Celé tělo (lehká)', 45, '4 cviky (2 nohy + 2 ruce) × 3 série = 12 sérií, 8 op., lehká váha, pauza 2–3 min.', { isLegStrength: false, isLightStrength: true }),
+                w(3, 'run', 'Z1', 'Běh Z1', 45, 'Lehký regenerační běh v Z1.'),
+                w(4, 'swim', 'Z1', 'Plavání Z1', 60, 'Aerobní plavání v Z1.'),
+                w(4, 'run', 'Z1', 'Běh Z1', 45, 'Lehký běh v Z1.'),
+                w(5, 'bike', 'Z1', 'Kolo Z1', 165, 'Klidná víkendová vytrvalost v Z1.'),
+                w(6, 'run', 'Z1', 'Běh Z1', 45, 'Pohodový běh v Z1.'),
+              ],
+            },
+          ],
+        },
+
+        /* ==================== FÁZE 3 ==================== */
+        {
+          id: 'p3',
+          code: 'FÁZE 3',
+          shortName: 'Specifika & PEAK',
+          title: 'Specifická příprava & Objemový vrchol – PEAK',
+          dates: '1. 3. – 4. 4. 2027',
+          shortDates: '1. 3. – 4. 4.',
+          desc: 'Přechod k pyramidálnímu rozložení, prodlužování prahových intervalů v Z2, zařazení přechodů (kolo → běh) a dosažení objemového vrcholu (15 h ve 13. týdnu).',
+          weeks: [
+            {
+              num: 10, label: 'Týden 10', dates: '1. 3. – 7. 3.', tag: '', targetHours: 12.0,
+              workouts: [
+                w(1, 'run', 'Z3', 'Běh VO2max', 60, 'např. 4 × 4 min v tempu na 5 km (pauza 3 min). Zbytek Z1.', { isHardKey: true }),
+                w(1, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+                w(2, 'bike', 'Z1', 'Kolo Z1', 75, 'Vytrvalostní jízda v Z1.'),
+                w(2, 'strength', 'STRENGTH', 'Síla – Celé tělo', 60, '5 cviků (3 nohy + 2 ruce) × 3 série = 15 sérií, 8 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: true }),
+                w(3, 'swim', 'Z1', 'Plavání Z1', 45, 'Lehké plavání v Z1.'),
+                w(3, 'run', 'Z1', 'Běh Z1', 60, 'Aerobní běh v Z1.'),
+                w(4, 'bike', 'Z2', 'Kolo FTP', 75, 'např. 3 × 12 min na 95–100 % FTP (pauza 3 min). Zbytek Z1.', { isHardKey: true }),
+                w(5, 'bike', 'Z1', 'Kolo Z1', 180, 'Dlouhá vytrvalostní jízda v Z1.'),
+                w(6, 'run', 'Z1', 'Běh Z1', 75, 'Dlouhý aerobní běh v Z1.'),
+                w(6, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+              ],
+            },
+            {
+              num: 11, label: 'Týden 11', dates: '8. 3. – 14. 3.', tag: '', targetHours: 13.0,
+              workouts: [
+                w(1, 'bike', 'Z3', 'Kolo VO2max', 75, 'např. 4 × 5 min na 105–110 % FTP (pauza 3,5 min). Zbytek Z1.', { isHardKey: true }),
+                w(1, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+                w(2, 'run', 'Z1', 'Běh Z1', 45, 'Lehký běh v Z1.'),
+                w(2, 'strength', 'STRENGTH', 'Síla – Celé tělo', 60, '5 cviků (3 nohy + 2 ruce) × 3 série = 15 sérií, 8 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: true }),
+                w(3, 'swim', 'Z2', 'Plavání CSS', 60, 'např. 5 × 300 m na CSS (pauza 25 s). Zbytek Z1.', { isHardKey: false }),
+                w(3, 'bike', 'Z1', 'Kolo Z1', 90, 'Vytrvalostní jízda v Z1.'),
+                w(4, 'run', 'Z2', 'Běh práh LT2', 60, 'např. 3 × 10 min na LT2 (pauza 2,5 min). Zbytek Z1.', { isHardKey: true }),
+                w(5, 'bike', 'Z1', 'Kolo Z1', 195, 'Dlouhá víkendová jízda v Z1.'),
+                w(5, 'run', 'Z1', 'Běh Z1', 45, 'Krátký přechodový běh v Z1.'),
+                w(6, 'run', 'Z1', 'Běh Z1', 60, 'Aerobní běh v Z1.'),
+                w(6, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+              ],
+            },
+            {
+              num: 12, label: 'Týden 12', dates: '15. 3. – 21. 3.', tag: '', targetHours: 14.0,
+              workouts: [
+                w(1, 'run', 'Z3', 'Běh VO2max', 45, 'např. 5 × 3 min v tempu na 5 km (pauza 2,5 min). Zbytek Z1.', { isHardKey: true }),
+                w(1, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+                w(2, 'bike', 'Z1', 'Kolo Z1', 90, 'Vytrvalostní jízda v Z1.'),
+                w(2, 'strength', 'STRENGTH', 'Síla – Celé tělo', 60, '5 cviků (2 nohy + 3 ruce) × 3 série = 15 sérií, 10–12 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: true }),
+                w(3, 'swim', 'Z1', 'Plavání Z1', 60, 'Vytrvalostní plavání v Z1.'),
+                w(3, 'run', 'Z1', 'Běh Z1', 45, 'Lehký běh v Z1.'),
+                w(4, 'bike', 'Z2', 'Kolo FTP', 90, 'např. 2 × 20 min na 92–98 % FTP (pauza 4 min). Zbytek Z1.', { isHardKey: true }),
+                w(4, 'run', 'Z2', 'Běh LT2 po kole', 45, 'ihned po kole: 2 × 12 min na LT2 (pauza 3 min).', { isHardKey: true, isBrick: true }),
+                w(5, 'bike', 'Z1', 'Kolo Z1', 225, 'Dlouhá vytrvalostní jízda v Z1.'),
+                w(6, 'run', 'Z1', 'Běh Z1', 90, 'Dlouhý aerobní běh v Z1.'),
+                w(6, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+              ],
+            },
+            {
+              num: 13, label: 'Týden 13 – PEAK', dates: '22. 3. – 28. 3.', tag: 'PEAK', targetHours: 15.0,
+              workouts: [
+                w(1, 'bike', 'Z3', 'Kolo VO2max', 75, 'např. 4 × 4 min na 106–112 % FTP (pauza 3 min). Zbytek Z1.', { isHardKey: true }),
+                w(1, 'swim', 'Z1', 'Plavání Z1', 60, 'Vytrvalostní plavání v Z1.'),
+                w(2, 'bike', 'Z1', 'Kolo Z1', 90, 'Vytrvalostní jízda v Z1.'),
+                w(2, 'strength', 'STRENGTH', 'Síla – Celé tělo (udržovací)', 45, '4 cviky (2 nohy + 2 ruce) × 3 série = 12 sérií, 10–12 op., lehká váha, pauza 2–3 min.', { isLegStrength: false, isLightStrength: true }),
+                w(3, 'run', 'Z2', 'Běh práh LT2', 60, 'např. 3 × 10 min na LT2 (pauza 2,5 min). Zbytek Z1.', { isHardKey: true }),
+                w(3, 'swim', 'Z1', 'Plavání Z1', 60, 'Aerobní plavání v Z1.'),
+                w(4, 'bike', 'Z1', 'Kolo Z1', 45, 'Lehké uvolňovací kolo v Z1.'),
+                w(4, 'run', 'Z1', 'Běh Z1', 45, 'Lehký běh v Z1.'),
+                w(5, 'bike', 'Z2', 'Kolo dlouhé + FTP blok', 240, 'vloženo: 3 × 15 min na 95–100 % FTP (pauza 4 min), zbytek Z1.', { isHardKey: true }),
+                w(5, 'run', 'Z1', 'Běh Z1', 45, 'Vyklusání v Z1 po dlouhém kole.'),
+                w(6, 'run', 'Z1', 'Běh dlouhý Z1', 90, 'Dlouhý aerobní běh v Z1.'),
+                w(6, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+              ],
+            },
+            {
+              num: 14, label: 'Týden 14 – Deload 3', dates: '29. 3. – 4. 4.', tag: 'DELOAD', targetHours: 9.0,
+              workouts: [
+                w(1, 'bike', 'Z2', 'Kolo FTP udržovací', 60, 'např. 2 × 12 min na 92–95 % FTP (pauza 3 min). Zbytek Z1.', { isHardKey: true }),
+                w(2, 'swim', 'Z1', 'Plavání Z1', 60, 'Regenerační plavání v Z1.'),
+                w(2, 'strength', 'STRENGTH', 'Síla – Celé tělo (lehká)', 45, '4 cviky (2 nohy + 2 ruce) × 3 série = 12 sérií, 8 op., lehká váha, pauza 2–3 min.', { isLegStrength: false, isLightStrength: true }),
+                w(3, 'run', 'Z1', 'Běh Z1', 45, 'Lehký běh v Z1.'),
+                w(4, 'swim', 'Z1', 'Plavání Z1', 60, 'Aerobní plavání v Z1.'),
+                w(4, 'run', 'Z1', 'Běh Z1', 45, 'Lehký běh v Z1.'),
+                w(5, 'bike', 'Z1', 'Kolo Z1', 180, 'Pohodová víkendová jízda v Z1.'),
+                w(6, 'run', 'Z1', 'Běh Z1', 45, 'Klidný regenerační běh v Z1.'),
+              ],
+            },
+          ],
+        },
+
+        /* ==================== FÁZE 4 ==================== */
+        {
+          id: 'p4',
+          code: 'FÁZE 4',
+          shortName: 'Závodní specifika',
+          title: 'Závodní specifika & Ladění prahové odolnosti',
+          dates: '5. 4. – 2. 5. 2027',
+          shortDates: '5. 4. – 2. 5.',
+          desc: 'Stabilizace závodního tempa v Z2, udržení VO2max krátkými dávkami a poslední velký specifický blok před závodem.',
+          weeks: [
+            {
+              num: 15, label: 'Týden 15', dates: '5. 4. – 11. 4.', tag: '', targetHours: 11.5,
+              workouts: [
+                w(1, 'run', 'Z3', 'Běh VO2max', 60, 'např. 4 × 3,5 min v tempu na 5 km (pauza 2,5 min). Zbytek Z1.', { isHardKey: true }),
+                w(1, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+                w(2, 'bike', 'Z1', 'Kolo Z1', 60, 'Lehká jízda v Z1.'),
+                w(2, 'strength', 'STRENGTH', 'Síla – Celé tělo', 45, '4 cviky (2 nohy + 2 ruce) × 3 série = 12 sérií, 8 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: true }),
+                w(3, 'swim', 'Z2', 'Plavání CSS', 45, 'např. 4 × 400 m na CSS (pauza 30 s). Zbytek Z1.', { isHardKey: false }),
+                w(3, 'run', 'Z1', 'Běh Z1', 60, 'Aerobní běh v Z1.'),
+                w(4, 'bike', 'Z2', 'Kolo FTP', 75, 'např. 3 × 15 min na 95–100 % FTP (pauza 3 min). Zbytek Z1.', { isHardKey: true }),
+                w(5, 'bike', 'Z1', 'Kolo Z1', 180, 'Dlouhá vytrvalostní jízda v Z1.'),
+                w(6, 'run', 'Z1', 'Běh Z1', 75, 'Dlouhý aerobní běh v Z1.'),
+                w(6, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+              ],
+            },
+            {
+              num: 16, label: 'Týden 16', dates: '12. 4. – 18. 4.', tag: '', targetHours: 12.5,
+              workouts: [
+                w(1, 'bike', 'Z3', 'Kolo VO2max', 75, 'např. 4 × 4 min na 106–110 % FTP (pauza 3 min). Zbytek Z1.', { isHardKey: true }),
+                w(1, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+                w(2, 'run', 'Z1', 'Běh Z1', 45, 'Lehký běh v Z1.'),
+                w(2, 'strength', 'STRENGTH', 'Síla – Celé tělo', 45, '4 cviky (2 nohy + 2 ruce) × 3 série = 12 sérií, 8 op., 1–2 op. před selháním, pauza 2–3 min.', { isLegStrength: true }),
+                w(3, 'run', 'Z2', 'Běh práh LT2', 60, 'např. 2 × 15 min na LT2 (pauza 3 min). Zbytek Z1.', { isHardKey: true }),
+                w(3, 'swim', 'Z1', 'Plavání Z1', 60, 'Vytrvalostní plavání v Z1.'),
+                w(4, 'bike', 'Z1', 'Kolo Z1', 90, 'Aerobní jízda v Z1.'),
+                w(5, 'bike', 'Z2', 'Kolo dlouhé + FTP', 180, 'vloženo: 2 × 20 min na 95–100 % FTP (pauza 4 min), zbytek Z1.', { isHardKey: true }),
+                w(5, 'run', 'Z1', 'Běh Z1', 30, 'Krátký přechodový běh v Z1.'),
+                w(6, 'run', 'Z1', 'Běh dlouhý Z1', 75, 'Dlouhý aerobní běh v Z1.'),
+                w(6, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+              ],
+            },
+            {
+              num: 17, label: 'Týden 17 – Simulace', dates: '19. 4. – 25. 4.', tag: 'SIMULACE', targetHours: 13.5,
+              workouts: [
+                w(1, 'run', 'Z3', 'Běh VO2max', 45, 'např. 4 × 3 min v tempu na 5 km (pauza 2,5 min). Zbytek Z1.', { isHardKey: true }),
+                w(1, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+                w(2, 'bike', 'Z1', 'Kolo Z1', 90, 'Vytrvalostní jízda v Z1.'),
+                w(2, 'strength', 'STRENGTH', 'Síla – Celé tělo (udržovací)', 45, '4 cviky (2 nohy + 2 ruce) × 3 série = 12 sérií, 10–12 op., lehká váha (rezerva 2–3 op.), pauza 2–3 min.', { isLegStrength: false, isLightStrength: true }),
+                w(3, 'swim', 'Z2', 'Plavání závodní tempo', 60, 'např. 3 × 500 m závodně (pauza 30 s). Zbytek Z1.', { isHardKey: false }),
+                w(3, 'run', 'Z1', 'Běh Z1', 45, 'Lehký běh v Z1.'),
+                w(4, 'bike', 'Z1', 'Kolo Z1', 90, 'Vytrvalostní jízda v Z1.'),
+                w(5, 'bike', 'Z2', 'Kolo – Brick simulace', 210, 'součást simulace: 3 × (15 min kolo 95 % FTP + ihned 15 min běh LT2). Zbytek Z1.', { isHardKey: true, isBrick: true }),
+                w(5, 'run', 'Z2', 'Běh – Brick simulace', 60, 'ihned po kole: 3 × 15 min v tempu LT2.', { isHardKey: true, isBrick: true }),
+                w(6, 'run', 'Z1', 'Běh dlouhý Z1', 75, 'Volnější aerobní běh v Z1.'),
+                w(6, 'swim', 'Z1', 'Plavání Z1', 45, 'Aerobní plavání v Z1.'),
+              ],
+            },
+            {
+              num: 18, label: 'Týden 18 – Deload 4', dates: '26. 4. – 2. 5.', tag: 'DELOAD', targetHours: 8.5,
+              workouts: [
+                w(1, 'bike', 'Z2', 'Kolo FTP udržovací', 60, 'např. 2 × 10 min na 95 % FTP (pauza 3 min). Zbytek Z1.', { isHardKey: true }),
+                w(2, 'swim', 'Z1', 'Plavání Z1', 45, 'Lehké plavání v Z1.'),
+                w(2, 'strength', 'STRENGTH', 'Síla – Poslední posilovna', 30, '3 cviky (1 nohy + 2 ruce) × 3 série = 9 sérií, 8 op., lehká váha (dynamicky, bez únavy), pauza 2–3 min.', { isLegStrength: false, isLightStrength: true }),
+                w(3, 'run', 'Z1', 'Běh Z1', 45, 'Lehký běh v Z1.'),
+                w(4, 'swim', 'Z1', 'Plavání Z1', 60, 'Aerobní plavání v Z1.'),
+                w(4, 'run', 'Z1', 'Běh Z1', 45, 'Lehký běh v Z1.'),
+                w(5, 'bike', 'Z1', 'Kolo Z1', 165, 'Klidná víkendová vytrvalost v Z1.'),
+                w(6, 'run', 'Z1', 'Běh Z1', 60, 'Aerobní běh v Z1.'),
+              ],
+            },
+          ],
+        },
+
+        /* ==================== FÁZE 5 ==================== */
+        {
+          id: 'p5',
+          code: 'FÁZE 5',
+          shortName: 'Taper & Závod',
+          title: 'Taper / Ladění formy & Závod',
+          dates: '3. 5. – 15. 5. 2027',
+          shortDates: '3. 5. – 15. 5.',
+          desc: 'Exponenciální snížení celkového objemu při zachování krátkých intenzivních podnětů pro maximální svěžest v den závodu.',
+          weeks: [
+            {
+              num: 19, label: 'Týden 19 – Taper 1', dates: '3. 5. – 9. 5.', tag: 'TAPER', targetHours: 6.5,
+              workouts: [
+                w(1, 'bike', 'Z3', 'Kolo VO2max probuzení', 60, 'např. 3 × 3 min na 106–110 % FTP (pauza 3 min). Zbytek Z1.', { isHardKey: true }),
+                w(2, 'swim', 'Z1', 'Plavání Z1', 45, 'Technické a uvolňovací plavání v Z1.'),
+                w(3, 'run', 'Z2', 'Běh ladění LT2', 40, 'např. 2 × 6 min v tempu LT2 (pauza 2,5 min). Zbytek Z1.', { isHardKey: true }),
+                w(4, 'swim', 'Z1', 'Plavání Z1', 45, 'Lehké plavání v Z1.'),
+                w(4, 'run', 'Z1', 'Běh Z1', 35, 'Lehký uvolňovací běh v Z1.'),
+                w(5, 'bike', 'Z1', 'Kolo Z1', 120, 'Poslední delší pohodové kolo v Z1.'),
+                w(6, 'run', 'Z1', 'Běh Z1', 45, 'Lehký běh v Z1.'),
+              ],
+            },
+            {
+              num: 20, label: 'Týden 20 – Závodní týden', dates: '10. 5. – 15. 5.', tag: 'ZÁVOD', targetHours: 3.5,
+              lockedDays: [6], lockedLabel: 'Po závodě',
+              workouts: [
+                w(1, 'swim', 'Z1', 'Plavání Z1', 30, 'Krátké uvolnění ve vodě, cit pro záběr.'),
+                w(1, 'bike', 'Z1', 'Kolo Z1', 45, 'Lehké rozjetí v Z1, kontrola kola.'),
+                w(2, 'run', 'Z1', 'Běh Z1', 30, 'Krátký lehký běh v Z1.'),
+                w(2, 'swim', 'Z1', 'Plavání Z1', 30, 'Krátké plavání v Z1.'),
+                w(3, 'bike', 'Z2', 'Kolo Openers', 45, '2 dny před závodem: 2 × 4 min na 95 % FTP (pauza 3 min).', { isHardKey: true, isOpener: true }),
+                w(3, 'run', 'Z2', 'Běh Openers', 30, 'ihned po kole: 2 × 3 min na LT2 (pauza 2 min).', { isHardKey: true, isOpener: true }),
+                w(5, 'race', 'RACE', 'TRIATLON 15. 5. 2027', 0, 'DEN D – Cílový závod! Užij si to, drž hlavu v klidu, rozvrhni síly a naplň všechnu práci od ledna.', { isRace: true, note: 'Pátek před závodem je volno (příprava depa, sacharidy, spánek).' }),
+              ],
+            },
+          ],
+        },
+      ];
+    }
+
+    /* ---------------------------------------------------------
+       3. STATE & LOCALSTORAGE
+       --------------------------------------------------------- */
+    let state = {
+      plan: createDefaultPlan(),
+      activePhaseId: 'p1',
+      activeFilter: 'all',
+    };
+
+    function normalizeAccountPlan(input) {
+      const plan = createDefaultPlan();
+      if (!input || !Array.isArray(input.plan) || input.plan.length !== plan.length) throw Error('Neplatný plán');
+      for (const phase of plan) {
+        const original = input.plan.find(p => p.id === phase.id);
+        if (!original || !Array.isArray(original.weeks) || original.weeks.length !== phase.weeks.length) throw Error('Neplatná fáze');
+        for (const week of phase.weeks) {
+          const supplied = original.weeks.find(w => w.num === week.num);
+          if (!supplied || !Array.isArray(supplied.workouts) || supplied.workouts.length !== week.workouts.length) throw Error('Neplatný týden');
+          const canonical = new Map(week.workouts.map(w => [w.id, w]));
+          week.workouts = supplied.workouts.map(w => {
+            const item = canonical.get(w.id);
+            if (!item || !Number.isInteger(w.day) || w.day < 0 || w.day > 6 || (week.lockedDays || []).includes(w.day) || typeof w.completed !== 'boolean') throw Error('Neplatný trénink');
+            canonical.delete(w.id);
+            return {...item, day:w.day, completed:w.completed};
+          });
+        }
+      }
+      return {plan, activePhaseId:plan.some(p => p.id === input.activePhaseId) ? input.activePhaseId : 'p1'};
+    }
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.plan) && parsed.plan.length === 5) {
+          const normalized = normalizeAccountPlan(parsed);
+          state.plan = normalized.plan;
+          state.activePhaseId = normalized.activePhaseId;
+        }
+      } catch (err) {
+        console.warn('Nepodařilo se načíst localStorage:', err);
+      }
+    }
+
+    function saveState() {
+      if (window.selfcoachSave?.()) return;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          plan: state.plan,
+          activePhaseId: state.activePhaseId,
+        }));
+      } catch (err) {
+        console.warn('Nepodařilo se uložit do localStorage:', err);
+      }
+    }
+
+    function findWeekRef(weekNum) {
+      for (const phase of state.plan) {
+        const week = phase.weeks.find((wk) => wk.num === weekNum);
+        if (week) return { phase, week };
+      }
+      return null;
+    }
+
+    function findWorkoutRef(workoutId) {
+      for (const phase of state.plan) {
+        for (const week of phase.weeks) {
+          const idx = week.workouts.findIndex((item) => item.id === workoutId);
+          if (idx !== -1) return { phase, week, workout: week.workouts[idx], index: idx };
+        }
+      }
+      return null;
+    }
+
+    function formatMinutes(min) {
+      if (!min) return 'DEN D';
+      const h = Math.floor(min / 60);
+      const m = min % 60;
+      if (h === 0) return `${m} min`;
+      if (m === 0) return `${h} h`;
+      return `${h}h ${m}m`;
+    }
+
+    function formatHoursDecimal(totalMin) {
+      const val = totalMin / 60;
+      return val.toFixed(1).replace('.', ',') + ' h';
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    /* ---------------------------------------------------------
+       4. ŽIVÝ PROFI VALIDÁTOR ROZLOŽENÍ TÝDNE
+       --------------------------------------------------------- */
+    function validateWeek(week) {
+      const issues = [];
+      const locked = week.lockedDays || [];
+
+      // Seskuptit tréninky po dnech
+      const byDay = Array.from({ length: 7 }, () => []);
+      for (const item of week.workouts) {
+        byDay[item.day].push(item);
+      }
+
+      // (1) Alespoň 1 celý den VOLNO (vyjma částečného T1 a závodního T20)
+      if (week.num !== 1 && week.num !== 20) {
+        let restDays = 0;
+        for (let d = 0; d < 7; d++) {
+          if (!locked.includes(d) && byDay[d].length === 0) restDays++;
+        }
+        if (restDays === 0) {
+          issues.push('Chybí alespoň 1 celý den VOLNO v týdnu.');
+        }
+      }
+
+      // (2) Těžká síla nohou nesmí být den před VO2max nebo dlouhým tréninkem (120+ min kolo nebo 75+ min běh)
+      for (let d = 0; d < 6; d++) {
+        const hasHeavyLeg = byDay[d].some((x) => x.discipline === 'strength' && x.isLegStrength && !x.isLightStrength);
+        if (!hasHeavyLeg) continue;
+
+        const nextDay = byDay[d + 1];
+        const nextHasVo2 = nextDay.some((x) => x.zone === 'Z3');
+        const nextHasLong = nextDay.some(
+          (x) => (x.discipline === 'bike' && x.duration >= 120) || (x.discipline === 'run' && x.duration >= 75)
+        );
+        if (nextHasVo2) {
+          issues.push(`Těžká síla nohou (${DAY_LABELS[d]}) je den před VO2max (${DAY_LABELS[d + 1]}).`);
+        }
+        if (nextHasLong) {
+          issues.push(`Těžká síla nohou (${DAY_LABELS[d]}) je den před dlouhým tréninkem (${DAY_LABELS[d + 1]}).`);
+        }
+      }
+
+      // (3) Dva různé dny s těžkým klíčovým tréninkem (isHardKey) nesmí být bezprostředně vedle sebe
+      for (let d = 0; d < 6; d++) {
+        const todayHard = byDay[d].some((x) => x.isHardKey);
+        const nextHard = byDay[d + 1].some((x) => x.isHardKey);
+        if (todayHard && nextHard) {
+          issues.push(`Dva těžké intervalové dny za sebou (${DAY_LABELS[d]} → ${DAY_LABELS[d + 1]}).`);
+        }
+      }
+
+      return { ok: issues.length === 0, issues };
+    }
+
+    /* ---------------------------------------------------------
+       5. RENDEROVACÍ FUNKCE
+       --------------------------------------------------------- */
+    function renderCountdown() {
+      const raceDate = new Date(2027, 4, 15); // 15. května 2027
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diffMs = raceDate - today;
+      const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      const el = document.getElementById('countdown-text');
+      if (diffDays > 0) {
+        el.textContent = `${diffDays} dní`;
+      } else if (diffDays === 0) {
+        el.textContent = 'DNES!';
+      } else {
+        el.textContent = 'ODZÁVODĚNO';
+      }
+    }
+
+    function renderKPIs() {
+      let total = 0;
+      let done = 0;
+      for (const phase of state.plan) {
+        for (const week of phase.weeks) {
+          for (const item of week.workouts) {
+            total++;
+            if (item.completed) done++;
+          }
+        }
+      }
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      document.getElementById('kpi-completed-count').textContent = `${done} / ${total}`;
+      document.getElementById('kpi-completed-pct').textContent = `${pct} %`;
+      document.getElementById('kpi-completed-bar').style.width = `${pct}%`;
+    }
+
+    function renderVolumeChart() {
+      const container = document.getElementById('volume-chart');
+      container.innerHTML = '';
+      const maxHours = 15.5;
+
+      for (const phase of state.plan) {
+        const isActivePhase = phase.id === state.activePhaseId;
+        for (const week of phase.weeks) {
+          const totalMin = week.workouts.reduce((sum, x) => sum + (x.duration || 0), 0);
+          const hours = totalMin / 60;
+          const heightPct = Math.max(18, Math.round((hours / maxHours) * 100));
+
+          const isPeakOrRace = week.tag === 'PEAK' || week.tag === 'ZÁVOD';
+          const isDeload = week.tag === 'DELOAD';
+
+          let barColor = 'bg-zinc-700/80 hover:bg-zinc-500';
+          if (isPeakOrRace) {
+            barColor = isActivePhase ? 'bg-doksy-red shadow-[0_0_12px_rgba(225,6,0,0.45)]' : 'bg-doksy-red/65 hover:bg-doksy-red';
+          } else if (isActivePhase) {
+            barColor = isDeload ? 'bg-zinc-400' : 'bg-white';
+          }
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'group flex h-full flex-col items-center justify-end gap-1 focus:outline-none';
+          btn.title = `T${week.num} (${week.dates}): ${hours.toFixed(1).replace('.', ',')} h${week.tag ? ' · ' + week.tag : ''}`;
+          btn.innerHTML = `
+            <span class="hidden text-[9px] font-bold text-doksy-muted transition group-hover:text-white sm:inline">${hours.toFixed(0)}</span>
+            <div class="w-full rounded-t-[4px] transition-all duration-200 ${barColor}" style="height: ${heightPct}%"></div>
+            <span class="text-[9px] font-semibold ${isActivePhase ? 'text-white' : 'text-doksy-muted'}">T${week.num}</span>
+          `;
+          btn.addEventListener('click', () => {
+            state.activePhaseId = phase.id;
+            saveState();
+            renderAll();
+          });
+          container.appendChild(btn);
+        }
+      }
+    }
+
+    function renderPhaseTabs() {
+      const container = document.getElementById('phase-tabs');
+      container.innerHTML = '';
+
+      for (const phase of state.plan) {
+        const active = phase.id === state.activePhaseId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `shrink-0 rounded-xl border px-4 py-2.5 text-left transition ${
+          active
+            ? 'border-doksy-red bg-doksy-red/15 text-white red-glow'
+            : 'border-white/10 bg-doksy-panel text-doksy-secondary hover:border-white/25 hover:text-white'
+        }`;
+        btn.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="font-display text-sm font-bold uppercase tracking-wider ${active ? 'text-doksy-redBright' : 'text-doksy-muted'}">${phase.code}</span>
+            <span class="text-[11px] font-medium ${active ? 'text-white/80' : 'text-doksy-muted'}">${phase.shortDates}</span>
+          </div>
+          <div class="font-display text-lg font-bold leading-tight">${phase.shortName}</div>
+        `;
+        btn.addEventListener('click', () => {
+          state.activePhaseId = phase.id;
+          saveState();
+          renderAll();
+        });
+        container.appendChild(btn);
+      }
+    }
+
+    function matchesFilter(item, filter) {
+      if (filter === 'all') return true;
+      if (filter === 'key') return item.zone === 'Z2' || item.zone === 'Z3' || item.isRace;
+      return item.discipline === filter;
+    }
+
+    function getCardClasses(item) {
+      if (item.isRace) return 'card-race';
+      if (item.isBrick) return 'card-brick';
+      if (item.zone === 'Z3') return 'card-z3';
+      if (item.zone === 'Z2') return 'card-z2';
+      if (item.discipline === 'strength') {
+        return item.isLightStrength ? 'card-strength light-strength' : 'card-strength';
+      }
+      return 'card-z1';
+    }
+
+    function getBadgeHTML(item) {
+      if (item.isRace) return `<span class="rounded bg-white px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-doksy-red">DEN D</span>`;
+      if (item.isBrick) return `<span class="rounded bg-doksy-red px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-white">Z2 BRICK</span>`;
+      if (item.isOpener) return `<span class="rounded bg-doksy-red px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-white">OPENER</span>`;
+      if (item.zone === 'Z3') return `<span class="rounded bg-doksy-red px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-white">Z3 VO2MAX</span>`;
+      if (item.zone === 'Z2') return `<span class="rounded bg-white px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-black">Z2 PRÁH</span>`;
+      if (item.discipline === 'strength') return `<span class="rounded border border-white/30 bg-white/10 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-white">SÍLA</span>`;
+      return `<span class="rounded bg-white/10 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-zinc-300">Z1</span>`;
+    }
+
+    function renderActivePhase() {
+      const phase = state.plan.find((p) => p.id === state.activePhaseId) || state.plan[0];
+      document.getElementById('phase-badge').textContent = phase.code;
+      document.getElementById('phase-dates').textContent = phase.dates;
+      document.getElementById('phase-title').textContent = phase.title;
+      document.getElementById('phase-desc').textContent = phase.desc;
+
+      // Filtry
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        const active = btn.dataset.filter === state.activeFilter;
+        if (active) {
+          btn.className = 'filter-btn rounded-lg border border-white bg-white px-3 py-1.5 text-xs font-semibold text-black transition';
+        } else if (btn.dataset.filter === 'key') {
+          btn.className = 'filter-btn rounded-lg border border-doksy-red/40 bg-doksy-red/10 px-3 py-1.5 text-xs font-semibold text-red-300 transition hover:bg-doksy-red/20 hover:text-white';
+        } else {
+          btn.className = 'filter-btn rounded-lg border border-white/12 bg-doksy-card px-3 py-1.5 text-xs font-medium text-doksy-secondary transition hover:text-white';
+        }
+      });
+
+      // Řádky týdnů
+      const container = document.getElementById('weeks-container');
+      container.innerHTML = '';
+
+      for (const week of phase.weeks) {
+        const totalMin = week.workouts.reduce((sum, x) => sum + (x.duration || 0), 0);
+        const doneCount = week.workouts.filter((x) => x.completed).length;
+        const pct = week.workouts.length ? Math.round((doneCount / week.workouts.length) * 100) : 0;
+
+        // Počty disciplín
+        const cSwim = week.workouts.filter((x) => x.discipline === 'swim').length;
+        const cBike = week.workouts.filter((x) => x.discipline === 'bike').length;
+        const cRun = week.workouts.filter((x) => x.discipline === 'run').length;
+        const cStr = week.workouts.filter((x) => x.discipline === 'strength').length;
+
+        const val = validateWeek(week);
+
+        // Tag badge pro týden
+        let tagHTML = '';
+        if (week.tag === 'PEAK' || week.tag === 'ZÁVOD') {
+          tagHTML = `<span class="rounded bg-doksy-red px-1.5 py-0.5 font-display text-[10px] font-bold tracking-wider text-white">${week.tag}</span>`;
+        } else if (week.tag) {
+          tagHTML = `<span class="rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-display text-[10px] font-bold tracking-wider text-white">${week.tag}</span>`;
+        }
+
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-[235px_repeat(7,minmax(0,1fr))] gap-2 rounded-xl border border-white/[0.06] bg-[#0a0a0e] p-1';
+        row.dataset.weekNum = week.num;
+
+        // Levý sloupec týdne
+        const summary = document.createElement('div');
+        summary.className = 'sticky-week-col flex flex-col justify-between rounded-xl border border-white/10 bg-[#111116] p-3';
+        summary.innerHTML = `
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span class="font-display text-xl font-bold leading-none text-white">Týden ${week.num}</span>
+              ${tagHTML}
+            </div>
+            <div class="mt-1 text-xs font-medium text-doksy-secondary">${week.dates}</div>
+            <div class="mt-2.5 flex items-baseline justify-between">
+              <span class="font-display text-2xl font-bold leading-none text-white">${formatHoursDecimal(totalMin)}</span>
+              <span class="text-[11px] font-semibold text-doksy-secondary">${pct} % splněno</span>
+            </div>
+            <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div class="h-full rounded-full bg-doksy-red transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+            <div class="mt-2 text-[10px] font-semibold tracking-wide text-doksy-muted">
+              PL ${cSwim}× · KO ${cBike}× · BĚ ${cRun}× · SÍ ${cStr}×
+            </div>
+          </div>
+
+          <!-- Živý profi validátor -->
+          <div class="validator-wrap relative mt-3">
+            <button type="button" class="validator-btn flex w-full items-center justify-between rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+              val.ok
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                : 'border-doksy-red/60 bg-doksy-red/15 text-white'
+            }">
+              <span>${val.ok ? '✓ Profi rozložení OK' : `⚠ ${val.issues.length} ${val.issues.length === 1 ? 'kolize' : 'kolize'}`}</span>
+              ${val.ok ? '' : '<span class="text-[10px] opacity-80">info</span>'}
+            </button>
+            <div class="validator-popover absolute bottom-full left-0 z-30 mb-1.5 w-64 rounded-xl border border-white/15 bg-[#17171f] p-3 text-xs shadow-2xl">
+              ${
+                val.ok
+                  ? '<p class="font-semibold text-emerald-300">Rozložení splňuje profi standardy:</p><p class="mt-1 text-doksy-secondary">Máš volný den, správný odstup těžké síly nohou i intervalů.</p>'
+                  : `<p class="font-semibold text-red-300">Zjištěné kolize:</p><ul class="mt-1.5 space-y-1 text-white/90">${val.issues.map((m) => `<li>• ${m}</li>`).join('')}</ul>`
+              }
+            </div>
+          </div>
+        `;
+        summary.querySelector('.validator-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          e.currentTarget.closest('.validator-wrap').classList.toggle('open');
+        });
+        row.appendChild(summary);
+
+        // 7 dnů v týdnu
+        const locked = week.lockedDays || [];
+        for (let d = 0; d < 7; d++) {
+          const cell = document.createElement('div');
+          cell.dataset.weekNum = week.num;
+          cell.dataset.day = d;
+
+          if (locked.includes(d)) {
+            cell.className = 'day-cell locked-cell';
+            cell.innerHTML = `<span class="text-[10px] font-bold uppercase tracking-widest text-doksy-muted">${week.lockedLabel || 'Mimo plán'}</span>`;
+            row.appendChild(cell);
+            continue;
+          }
+
+          cell.className = 'day-cell';
+          const dayWorkouts = week.workouts.filter((x) => x.day === d);
+
+          if (dayWorkouts.length === 0) {
+            const rest = document.createElement('div');
+            rest.className = 'rest-placeholder';
+            rest.innerHTML = `<span>VOLNO</span>`;
+            cell.appendChild(rest);
+          } else {
+            for (const item of dayWorkouts) {
+              const card = document.createElement('div');
+              const isDim = !matchesFilter(item, state.activeFilter);
+              card.className = `workout-card ${getCardClasses(item)} ${item.completed ? 'completed' : ''} ${isDim ? 'dimmed' : ''}`;
+              card.draggable = true;
+              card.dataset.workoutId = item.id;
+              card.dataset.weekNum = week.num;
+
+              card.innerHTML = `
+                <div class="mb-1 flex items-center justify-between gap-1">
+                  ${getBadgeHTML(item)}
+                  <span class="text-[10px] font-semibold ${item.isRace ? 'text-white' : 'text-doksy-secondary'}">${formatMinutes(item.duration)}</span>
+                </div>
+                <div class="card-title flex items-start gap-1.5 text-[12px] font-semibold leading-snug text-white">
+                  <span class="mt-0.5 ${item.isRace ? 'text-white' : 'text-doksy-secondary'}">${ICONS[item.discipline] || ''}</span>
+                  <span class="flex-1">${item.title}</span>
+                </div>
+                ${
+                  item.completed
+                    ? `<div class="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-white text-black shadow">
+                        <svg class="h-2.5 w-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M20 6L9 17l-5-5"/></svg>
+                      </div>`
+                    : ''
+                }
+              `;
+
+              // Drag events
+              card.addEventListener('dragstart', onDragStart);
+              card.addEventListener('dragend', onDragEnd);
+              // Click -> otevřít modal
+              card.addEventListener('click', () => openModal(item.id));
+
+              cell.appendChild(card);
+            }
+          }
+
+          // Drop events na buňce dne
+          cell.addEventListener('dragover', onDragOver);
+          cell.addEventListener('dragleave', onDragLeave);
+          cell.addEventListener('drop', onDrop);
+
+          row.appendChild(cell);
+        }
+
+        container.appendChild(row);
+      }
+    }
+
+    function renderAll() {
+      renderCountdown();
+      renderKPIs();
+      renderVolumeChart();
+      renderPhaseTabs();
+      renderActivePhase();
+    }
+
+    /* ---------------------------------------------------------
+       6. DRAG & DROP (OMEZENO NA STEJNÝ TÝDEN)
+       --------------------------------------------------------- */
+    let draggedWorkoutId = null;
+    let draggedWeekNum = null;
+
+    function onDragStart(e) {
+      draggedWorkoutId = e.currentTarget.dataset.workoutId;
+      draggedWeekNum = Number(e.currentTarget.dataset.weekNum);
+      e.currentTarget.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', draggedWorkoutId);
+
+      // Zvýraznit povolené buňky pouze ve stejném týdnu
+      document.querySelectorAll(`.day-cell:not(.locked-cell)[data-week-num="${draggedWeekNum}"]`).forEach((c) => {
+        c.classList.add('valid-week-target');
+      });
+    }
+
+    function onDragEnd(e) {
+      e.currentTarget.classList.remove('dragging');
+      document.querySelectorAll('.day-cell').forEach((c) => {
+        c.classList.remove('drag-over', 'valid-week-target');
+      });
+      draggedWorkoutId = null;
+      draggedWeekNum = null;
+    }
+
+    function onDragOver(e) {
+      const targetWeekNum = Number(e.currentTarget.dataset.weekNum);
+      if (targetWeekNum !== draggedWeekNum) return; // Zablokovat přesun do jiného týdne
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      e.currentTarget.classList.add('drag-over');
+    }
+
+    function onDragLeave(e) {
+      e.currentTarget.classList.remove('drag-over');
+    }
+
+    function onDrop(e) {
+      e.preventDefault();
+      const cell = e.currentTarget;
+      cell.classList.remove('drag-over');
+
+      const targetWeekNum = Number(cell.dataset.weekNum);
+      const targetDay = Number(cell.dataset.day);
+      if (!draggedWorkoutId || targetWeekNum !== draggedWeekNum) return;
+
+      moveWorkoutToDay(draggedWorkoutId, targetDay);
+    }
+
+    function moveWorkoutToDay(workoutId, targetDay) {
+      const ref = findWorkoutRef(workoutId);
+      if (!ref) return;
+      const locked = ref.week.lockedDays || [];
+      if (locked.includes(targetDay)) {
+        showToast('Na tento den nelze trénink přesunout.');
+        return;
+      }
+      ref.workout.day = targetDay;
+      // Posunout na konec cílového dne pro přirozené řazení
+      ref.week.workouts.splice(ref.index, 1);
+      ref.week.workouts.push(ref.workout);
+      saveState();
+      renderAll();
+      showToast(`Přesunuto na ${DAY_FULL[targetDay]}.`);
+    }
+
+    /* ---------------------------------------------------------
+       7. DETAILNÍ MODAL
+       --------------------------------------------------------- */
+    let activeModalWorkoutId = null;
+
+    function openModal(workoutId) {
+      const ref = findWorkoutRef(workoutId);
+      if (!ref) return;
+      activeModalWorkoutId = workoutId;
+      const { week, workout } = ref;
+
+      document.getElementById('modal-badges').innerHTML = `
+        ${getBadgeHTML(workout)}
+        <span class="rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-doksy-secondary">${DISC_NAME[workout.discipline] || ''}</span>
+        <span class="rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-doksy-secondary">Týden ${week.num}</span>
+      `;
+      document.getElementById('modal-title').textContent = workout.title;
+      document.getElementById('modal-subtitle').textContent = `${week.label} · ${week.dates}`;
+      document.getElementById('modal-duration').textContent = formatMinutes(workout.duration);
+      document.getElementById('modal-day-label').textContent = DAY_FULL[workout.day];
+      document.getElementById('modal-detail').textContent = workout.detail;
+
+      const noteWrap = document.getElementById('modal-note-wrap');
+      if (workout.note) {
+        noteWrap.style.display = 'block';
+        noteWrap.innerHTML = `<strong class="text-white">Poznámka trenéra:</strong> ${workout.note}`;
+      } else if (workout.discipline === 'strength') {
+        noteWrap.style.display = 'block';
+        noteWrap.innerHTML = `<strong class="text-white">Tip:</strong> Těžkou sílu nohou nedávej den před VO2max ani před dlouhým víkendovým tréninkem.`;
+      } else if (workout.zone === 'Z1') {
+        noteWrap.style.display = 'block';
+        noteWrap.innerHTML = `<strong class="text-white">Tempo:</strong> Konverzační tempo pod LT1. Nemá bolet – buduje základ a šetří nervový systém.`;
+      } else {
+        noteWrap.style.display = 'none';
+      }
+
+      // Tlačítko Splněno
+      const doneBtn = document.getElementById('modal-toggle-done');
+      if (workout.completed) {
+        doneBtn.className = 'flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-500/15 px-4 py-3 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-500/25';
+        doneBtn.textContent = '✓ Splněno (kliknutím zrušit)';
+      } else {
+        doneBtn.className = 'flex w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white px-4 py-3 text-sm font-bold text-black transition hover:bg-zinc-200';
+        doneBtn.textContent = 'Označit jako splněno ✓';
+      }
+
+      // Tlačítka pro přesun na jiný den
+      const moveDays = document.getElementById('modal-move-days');
+      moveDays.innerHTML = '';
+      const locked = week.lockedDays || [];
+      for (let d = 0; d < 7; d++) {
+        const isCurrent = workout.day === d;
+        const isLocked = locked.includes(d);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = DAY_LABELS[d];
+        btn.disabled = isLocked || isCurrent;
+        if (isCurrent) {
+          btn.className = 'rounded-lg bg-doksy-red py-2 text-xs font-bold text-white shadow';
+        } else if (isLocked) {
+          btn.className = 'cursor-not-allowed rounded-lg border border-white/5 bg-white/[0.02] py-2 text-xs font-semibold text-zinc-700';
+        } else {
+          btn.className = 'rounded-lg border border-white/15 bg-doksy-card py-2 text-xs font-semibold text-doksy-secondary transition hover:border-doksy-red hover:bg-doksy-red/15 hover:text-white';
+          btn.addEventListener('click', () => {
+            moveWorkoutToDay(workout.id, d);
+            openModal(workout.id);
+          });
+        }
+        moveDays.appendChild(btn);
+      }
+
+      document.getElementById('workout-modal').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('workout-modal').classList.remove('open');
+      activeModalWorkoutId = null;
+    }
+
+    /* ---------------------------------------------------------
+       8. EVENTY & INIT
+       --------------------------------------------------------- */
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderAll();
+
+      // Filtry disciplín
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeFilter = btn.dataset.filter;
+          renderActivePhase();
+        });
+      });
+
+      // Modal ovládání
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      document.getElementById('workout-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'workout-modal') closeModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeModal();
+      });
+      document.getElementById('modal-toggle-done').addEventListener('click', () => {
+        if (!activeModalWorkoutId) return;
+        const ref = findWorkoutRef(activeModalWorkoutId);
+        if (!ref) return;
+        ref.workout.completed = !ref.workout.completed;
+        saveState();
+        renderAll();
+        openModal(activeModalWorkoutId);
+      });
+
+      // Zavřít otevřený popover validátoru kliknutím mimo
+      document.addEventListener('click', () => {
+        document.querySelectorAll('.validator-wrap.open').forEach((el) => el.classList.remove('open'));
+      });
+
+      // Reset aktivní fáze
+      document.getElementById('btn-reset-phase').addEventListener('click', () => {
+        const fresh = createDefaultPlan();
+        const idx = state.plan.findIndex((p) => p.id === state.activePhaseId);
+        if (idx !== -1) {
+          state.plan[idx] = fresh[idx];
+          saveState();
+          renderAll();
+          showToast(`${state.plan[idx].code} byla obnovena do výchozího rozložení.`);
+        }
+      });
+
+      // Reset celého plánu
+      document.getElementById('btn-reset-all').addEventListener('click', () => {
+        state.plan = createDefaultPlan();
+        state.activePhaseId = 'p1';
+        state.activeFilter = 'all';
+        saveState();
+        renderAll();
+        showToast('Celý 20týdenní plán byl obnoven.');
+      });
+
+      // Export JSON
+      document.getElementById('btn-export').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify({ plan: state.plan, activePhaseId: state.activePhaseId }, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'triatlon-2027-doksy-race-plan.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Plán exportován do JSON.');
+      });
+
+      // Import JSON
+      document.getElementById('input-import').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const accountAtImport = window.selfcoachAccountIdentity?.();
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            if (accountAtImport !== window.selfcoachAccountIdentity?.()) { showToast('Účet se změnil. Import spusť znovu.'); return; }
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed || !Array.isArray(parsed.plan) || parsed.plan.length !== 5) {
+              showToast('Neplatný formát JSON souboru.');
+              return;
+            }
+            const normalized = normalizeAccountPlan(parsed);
+            if (!confirm('Nahradit aktuální plán a jeho splnění importovanou zálohou?')) return;
+            state.plan = normalized.plan;
+            state.activePhaseId = normalized.activePhaseId;
+            saveState();
+            renderAll();
+            showToast('Plán úspěšně importován.');
+          } catch (err) {
+            showToast('Chyba při čtení JSON souboru.');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+    });
+  </script>
+<dialog id="account-dialog" style="color:#f4f4f5;background:#141417;border:1px solid #444;border-radius:16px;padding:24px;width:min(92vw,480px);max-height:85vh;overflow:auto;box-shadow:0 24px 80px #0009">
+  <style>#account-dialog::backdrop{background:#000b} #account-dialog button{border:1px solid #444;border-radius:8px;padding:10px 12px;font-size:13px;font-weight:600;background:#242428;color:#fff} #account-dialog button:disabled{opacity:.45} #account-dialog p{font-size:13px;color:#b1b1b8;line-height:1.55;margin:9px 0} #account-dialog [hidden]{display:none!important}</style>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><strong style="font-size:20px">Účet a synchronizace</strong><button id="account-close" aria-label="Zavřít">×</button></div>
+  <p id="account-status" role="status" aria-live="polite">Načítám přihlášení…</p>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0">
+    <button id="account-login" disabled>Přihlásit se přes Google</button><button id="account-logout" hidden>Odhlásit se / změnit účet</button>
+    <button id="account-retry" hidden>Zkusit synchronizovat znovu</button>
+    <button id="account-cloud" hidden>Načíst verzi z cloudu</button>
+    <button id="account-local" hidden>Uložit moji verzi do cloudu</button>
+  </div>
+  <hr style="border-color:#444;margin:16px 0">
+  <strong>Jak pokračovat na mobilu nebo jiném účtu</strong>
+  <p>Na mobilu otevři <a href="https://selfcoach.github.io/" style="color:#ff6969">selfcoach.github.io</a> a přihlas se stejným Google účtem. Po úspěšné synchronizaci se načtou tvoje splněné i přesunuté tréninky.</p>
+  <p>Přecházíš z původního webu? Otevři <a href="https://selfcoach.ai.studio/" target="_blank" rel="noopener" style="color:#ff6969">původní Selfcoach</a>, exportuj JSON a importuj jej sem po přihlášení.</p>
+  <p>Jiný účet má samostatný plán. Chceš-li jej přenést, exportuj JSON, přihlas se druhým účtem a soubor importuj. Import nahradí plán právě přihlášeného účtu.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="account-export">Export zálohy JSON</button><button id="account-import">Import zálohy JSON</button></div>
+  <p>Bez přihlášení se změny ukládají jen v tomto prohlížeči. Počkej na stav „Uloženo v cloudu“, než zavřeš stránku nebo přejdeš na jiné zařízení.</p>
+</dialog><script type="module">
+const el = id => document.getElementById(id);
+const dlg = el('account-dialog'), status = el('account-status'), open = el('account-open');
+const login = el('account-login'), logout = el('account-logout'), retry = el('account-retry'), cloud = el('account-cloud'), local = el('account-local');
+let user = null, ref = null, unsubscribe = null, ready = false, writing = false, pending = null, revision = 0, conflict = false, timer, epoch = 0, authSettled = false;
+let auth, api, db, authApi;
+const current = () => ({plan:state.plan,activePhaseId:state.activePhaseId});
+const defaultState = () => ({plan:createDefaultPlan(),activePhaseId:'p1'});
+const snap = () => JSON.stringify(current());
+const cacheKey = uid => STORAGE_KEY+':account:'+uid;
+function tell(message, label) { status.textContent = message; open.textContent = label || (user?'Účet a synchronizace':'Účet a synchronizace'); }
+function controls(){ login.hidden=!!user; logout.hidden=!user; retry.hidden=!user || conflict || (ready&&!pending); cloud.hidden=!conflict; local.hidden=!conflict; el('account-import').disabled = !!user&&!ready; }
+function apply(value){ const v=normalizeAccountPlan(value); closeModal(); state.plan=v.plan;state.activePhaseId=v.activePhaseId;state.activeFilter='all';renderAll(); }
+function cache(){try{if(user)localStorage.setItem(cacheKey(user.uid), JSON.stringify({payload:pending??snap(),revision,pending:!!pending}));}catch(e){tell('Místní záloha selhala. Nezavírej stránku před synchronizací.','Účet • chyba zálohy');}}
+function readCache(uid){try{return JSON.parse(localStorage.getItem(cacheKey(uid))||'null');}catch{return null;}}
+function guest(){apply(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')||defaultState());}
+open.onclick=()=>dlg.showModal();
+el('account-close').onclick=()=>{if(!user||ready)dlg.close();};
+dlg.addEventListener('cancel',e=>{if(user&&!ready)e.preventDefault();});
+el('account-export').onclick=()=>el('btn-export').click();
+el('account-import').onclick=()=>el('input-import').click();
+window.selfcoachAccountIdentity=()=>epoch;
+window.selfcoachSave=()=>{
+ if(!user)return false;
+ pending=snap();cache();tell('Změny čekají na uložení…','Účet • ukládám'); controls();
+ clearTimeout(timer); if(ready&&!conflict)timer=setTimeout(flush,250);return true;
+};
+async function flush(){
+ if(!user||!ready||!pending||writing||conflict)return;
+ const token=epoch, payload=pending, base=revision, target=ref;writing=true;
+ try{
+  const next=await api.runTransaction(db,async tx=>{
+   const doc=await tx.get(target);const actual=doc.exists()?doc.data().revision:0;
+   if(actual!==base)throw new Error('conflict');
+   tx.set(target,{payload,revision:base+1,updatedAt:api.serverTimestamp()});return base+1;
+  });
+  if(token!==epoch)return;
+  revision=next;if(pending===payload)pending=null;cache();
+  tell(pending?'Ukládám další změny…':'Uloženo v cloudu • '+user.email,pending?'Účet • ukládám':'Účet • uloženo');
+ }catch(e){if(token!==epoch)return; if(e.message==='conflict'){conflict=true;tell('Na jiném zařízení vznikla novější verze. Vyber, kterou zachovat. Místní změny jsou zálohované.','Účet • konflikt'); if(!dlg.open)dlg.showModal();}else tell('Uložení se nezdařilo. Změny zůstávají místně, zkus synchronizaci znovu.','Účet • neuloženo');}
+ finally{if(token===epoch){writing=false;controls();if(pending&&revision>base&&!conflict)timer=setTimeout(flush,100);}}
+}
+async function loadAccount(u){
+ const token=++epoch;clearTimeout(timer);unsubscribe?.();unsubscribe=null;writing=false;ready=false;pending=null;conflict=false;revision=0;user=u;controls();
+ if(!u){try{guest();}catch{apply(defaultState());}ready=true;tell('Režim hosta – změny zůstávají v tomto prohlížeči.');controls();return;}
+ const backup=readCache(u.uid);ref=api.doc(db,'plans',u.uid);
+ tell('Načítám plán účtu '+u.email+'…','Účet • načítám');if(!dlg.open)dlg.showModal();
+ try{
+  const remote=await api.getDocFromServer(ref);if(token!==epoch)return;
+  if(remote.exists()){
+   const d=remote.data();revision=d.revision;apply(JSON.parse(d.payload));
+   if(backup?.pending){apply(JSON.parse(backup.payload));pending=snap();if(backup.revision!==revision)conflict=true;}
+  }else{
+   const g=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');
+   if(backup?.pending)apply(JSON.parse(backup.payload));
+   else if(g&&confirm('Do nového účtu převést tréninky uložené v tomto prohlížeči?'))apply(g);
+   else apply(defaultState());
+   pending=snap();
+  }
+  ready=true;cache();controls();
+  if(conflict)tell('Existuje novější cloudová verze. Vyber, kterou zachovat.','Účet • konflikt');
+  else if(pending){tell('Ukládám plán…','Účet • ukládám');flush();}
+  else tell('Uloženo v cloudu • '+u.email,'Účet • uloženo');
+  unsubscribe=api.onSnapshot(ref,{includeMetadataChanges:true},doc=>{
+   if(token!==epoch||doc.metadata.fromCache||doc.metadata.hasPendingWrites||!doc.exists()||writing||doc.data().revision<=revision)return;
+   if(pending){conflict=true;controls();tell('Novější verze z jiného zařízení. Vyber verzi, kterou zachovat.','Účet • konflikt');if(!dlg.open)dlg.showModal();return;}
+   revision=doc.data().revision;try{apply(JSON.parse(doc.data().payload));cache();tell('Aktualizováno z cloudu • '+u.email,'Účet • uloženo');}catch{tell('Cloudový plán se nepodařilo načíst.','Účet • chyba');}
+  },()=>tell('Živé spojení s cloudem není dostupné. Zkus obnovit stránku.','Účet • bez spojení'));
+ }catch(e){if(token!==epoch)return;apply(defaultState());tell('Plán účtu nelze načíst. Zkus to znovu nebo se odhlas. Původní data účtu nebyla změněna.','Účet • chyba');controls();}
+}
+retry.onclick=()=>ready?flush():loadAccount(user);
+cloud.onclick=async()=>{if(!confirm('Nahradit neuložené změny verzí v cloudu?'))return;localStorage.removeItem(cacheKey(user.uid));await loadAccount(user);};
+local.onclick=async()=>{if(!confirm('Nahradit novější cloudovou verzi touto místní verzí?'))return;try{const token=epoch,target=ref;const d=await api.getDocFromServer(target);if(token!==epoch)return;revision=d.exists()?d.data().revision:0;conflict=false;controls();await flush();}catch{tell('Cloud není dostupný. Změny zůstávají místně.','Účet • neuloženo');}};
+logout.onclick=async()=>{if(writing){tell('Počkej na dokončení ukládání.');return;}if(pending&&!confirm('Změny ještě nejsou v cloudu. Odhlásit se a ponechat je v tomto prohlížeči?'))return;await authApi.signOut(auth);};
+window.addEventListener('online',()=>{if(user&&ready&&pending)flush();});
+window.addEventListener('beforeunload',e=>{if(user&&pending){e.preventDefault();e.returnValue='';}});
+try{
+ const root='https://www.gstatic.com/firebasejs/12.6.0/';
+ const [appApi,a,f]=await Promise.all([import(root+'firebase-app.js'),import(root+'firebase-auth.js'),import(root+'firebase-firestore.js')]);authApi=a;api=f;
+ const app=appApi.initializeApp({apiKey:"AIzaSyAJyvYhKKEBriizq0UIyTzVOMsDNEfzoJY",authDomain:"selfcoach-b0622.firebaseapp.com",projectId:"selfcoach-b0622",storageBucket:"selfcoach-b0622.firebasestorage.app",messagingSenderId:"526911539482",appId:"1:526911539482:web:38ebcd7ed03b30dd0c44a3"});
+ auth=a.getAuth(app);db=f.getFirestore(app);
+ login.onclick=async()=>{login.disabled=true;try{const p=new a.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await a.signInWithPopup(auth,p);}catch(e){tell('Přihlášení se nezdařilo. Povol vyskakovací okna a zkus znovu. ('+ (e.code||'chyba') +')');}finally{login.disabled=false;}};
+ a.onAuthStateChanged(auth,u=>{authSettled=true;login.disabled=false;loadAccount(u);},()=>{tell('Přihlášení není dostupné. Lokální plán funguje dál.');});
+}catch(e){tell('Přihlášení není dostupné. Lokální plán funguje dál.');console.warn('Selfcoach sync',e);}
+</script>
+</body>
+</html>
