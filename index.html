@@ -457,6 +457,18 @@
       </div>
     </section>
 
+    <details id="validator-settings" class="mb-4 rounded-xl border border-white/10 bg-doksy-panel">
+      <summary class="cursor-pointer rounded-xl px-4 py-3 text-sm font-bold text-white">
+        Nastavení validátoru týdenního rozložení
+        <span id="validator-rule-count" class="ml-2 text-xs font-medium text-doksy-secondary"></span>
+      </summary>
+      <div class="border-t border-white/10 px-4 pb-4 pt-3">
+        <p class="mb-3 text-xs text-doksy-secondary">Pravidla platí pro všechny týdny. Vyhodnocení je orientační a pracuje s plánovanými jednotkami, nikoli se skutečnou regenerací.</p>
+        <div id="validator-rules-grid" class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"></div>
+        <button id="validator-reset-rules" type="button" class="mt-3 rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-doksy-secondary hover:text-white">Zapnout všechna pravidla</button>
+      </div>
+    </details>
+
     <!-- =========================================================
          4. HLAVNÍ INTERAKTIVNÍ TABULKA (POUZE ŘÁDKY AKTIVNÍ FÁZE)
          ========================================================= -->
@@ -1059,7 +1071,26 @@
     /* ---------------------------------------------------------
        3. STATE & LOCALSTORAGE
        --------------------------------------------------------- */
+    const VALIDATOR_RULES = [
+      {id:'dayLegVo2',severity:'warn',title:'Těžká síla nohou + VO2max (Z3)',desc:'Těžké nohy a Z3 ve stejný den.'},
+      {id:'dayLegLong',severity:'warn',title:'Těžká síla nohou + dlouhý blok',desc:'Dlouhé kolo, běh nebo brick a těžké nohy ve stejný den.'},
+      {id:'dayArmSwim',severity:'tip',title:'Síla ruce/střed + plavání',desc:'Síla horní části těla a plavání ve stejný den.'},
+      {id:'dayTwoHard',severity:'warn',title:'Dvě tvrdé intervalové jednotky v jeden den',desc:'Dvě nebo více Z2/Z3 jednotek, včetně plánovaného bricku.'},
+      {id:'dayLoad',severity:'tip',title:'3+ jednotky nebo více než 4,25 h za den',desc:'Vyšší denní počet jednotek nebo plánovaný objem.'},
+      {id:'nextLegHard',severity:'warn',title:'Těžké nohy před klíčovým dnem',desc:'Těžká síla nohou den před Z2/Z3, dlouhým kolem, během nebo brickem.'},
+      {id:'nextVo2Vo2',severity:'warn',title:'VO2max (Z3) dva dny po sobě',desc:'Dvě po sobě jdoucí tréninkové dny se Z3.'},
+      {id:'nextLongLoad',severity:'warn',title:'Dlouhý blok → těžké nohy / Z3 běh',desc:'Těžké nohy nebo Z3 běh den po dlouhém bloku.'},
+      {id:'streakHard',severity:'tip',title:'2+ tvrdé dny za sebou',desc:'Po sobě jdoucí dny s intervaly nebo těžkou silou nohou, bez čistého Z1 či volna.'},
+      {id:'weekNoRest',severity:'warn',title:'Chybí volný den (7/7)',desc:'V celém týdnu není žádný den bez tréninku nebo závodu.'},
+      {id:'weekDisciplineConc',severity:'tip',title:'Koncentrace kola nebo plavání',desc:'Alespoň tři jednotky jedné disciplíny rozložené jen do jednoho či dvou dnů.'},
+    ];
+    const DEFAULT_RULES = Object.fromEntries(VALIDATOR_RULES.map(rule => [rule.id,true]));
+    function normalizeRules(raw) {
+      return Object.fromEntries(VALIDATOR_RULES.map(rule => [rule.id, typeof raw?.[rule.id] === 'boolean' ? raw[rule.id] : true]));
+    }
+
     let state = {
+      validatorRules: {...DEFAULT_RULES},
       plan: createDefaultPlan(),
       activePhaseId: 'p1',
       activeFilter: 'all',
@@ -1085,7 +1116,7 @@
           });
         }
       }
-      return {plan, activePhaseId:plan.some(p => p.id === input.activePhaseId) ? input.activePhaseId : 'p1'};
+      return {plan, activePhaseId:plan.some(p => p.id === input.activePhaseId) ? input.activePhaseId : 'p1', validatorRules:normalizeRules(input.validatorRules)};
     }
     function loadState() {
       try {
@@ -1096,6 +1127,7 @@
           const normalized = normalizeAccountPlan(parsed);
           state.plan = normalized.plan;
           state.activePhaseId = normalized.activePhaseId;
+          state.validatorRules = normalized.validatorRules;
         }
       } catch (err) {
         console.warn('Nepodařilo se načíst localStorage:', err);
@@ -1108,6 +1140,7 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           plan: state.plan,
           activePhaseId: state.activePhaseId,
+          validatorRules: state.validatorRules,
         }));
       } catch (err) {
         console.warn('Nepodařilo se uložit do localStorage:', err);
@@ -1157,55 +1190,88 @@
     /* ---------------------------------------------------------
        4. ŽIVÝ PROFI VALIDÁTOR ROZLOŽENÍ TÝDNE
        --------------------------------------------------------- */
-    function validateWeek(week) {
+    function validateWeek(week, rules = state.validatorRules) {
+      const flags = normalizeRules(rules);
       const issues = [];
-      const locked = week.lockedDays || [];
-
-      // Seskuptit tréninky po dnech
-      const byDay = Array.from({ length: 7 }, () => []);
-      for (const item of week.workouts) {
-        byDay[item.day].push(item);
-      }
-
-      // (1) Alespoň 1 celý den VOLNO (vyjma částečného T1 a závodního T20)
-      if (week.num !== 1 && week.num !== 20) {
-        let restDays = 0;
-        for (let d = 0; d < 7; d++) {
-          if (!locked.includes(d) && byDay[d].length === 0) restDays++;
+      const add = (id,text) => {
+        if (flags[id]) issues.push({id,kind:VALIDATOR_RULES.find(r => r.id === id).severity,text});
+      };
+      const byDay = Array.from({length:7},()=>[]);
+      for (const item of week.workouts) byDay[item.day].push(item);
+      const dayName = i => DAY_LABELS[i];
+      const isRace = x => x.isRace || x.discipline === 'race';
+      const heavyLeg = x => x.discipline === 'strength' && x.isLegStrength && !x.isLightStrength;
+      const armStrength = x => x.discipline === 'strength' && (!x.isLegStrength || /celé tělo|ruce|střed/i.test(x.title));
+      const interval = x => !isRace(x) && (x.zone === 'Z2' || x.zone === 'Z3' || x.isHardKey);
+      const longBlock = x => !isRace(x) && (x.isBrick || (x.discipline === 'bike' && (x.duration >= 120 || /dlouh/i.test(x.title))) || (x.discipline === 'run' && x.duration >= 75));
+      const day = byDay.map(items => {
+        const workouts = items.filter(x => !isRace(x));
+        return {
+          items:workouts, leg:workouts.some(heavyLeg), arm:workouts.some(armStrength),
+          vo2:workouts.some(x => x.zone === 'Z3'), long:workouts.some(longBlock),
+          swim:workouts.some(x => x.discipline === 'swim'), hard:workouts.filter(interval).length,
+          runVo2:workouts.some(x => x.discipline === 'run' && x.zone === 'Z3'),
+          minutes:workouts.reduce((sum,x)=>sum+x.duration,0),
+        };
+      });
+      let streakStart = -1;
+      for(let d=0; d<7; d++){
+        const x=day[d], label=dayName(d);
+        if(x.leg && x.vo2) add('dayLegVo2', label+': těžká síla nohou + VO2max (Z3).');
+        if(x.leg && x.long) add('dayLegLong', label+': těžká síla nohou + dlouhý blok.');
+        if(x.arm && x.swim) add('dayArmSwim', label+': síla ruce/střed + plavání.');
+        if(x.hard>=2) add('dayTwoHard', label+': '+x.hard+' tvrdé intervalové jednotky ve stejný den.');
+        if(x.items.length>=3 || x.minutes>255) add('dayLoad', label+': vyšší denní zátěž ('+x.items.length+'× / '+hoursLabel(x.minutes)+' h).');
+        const hardDay = x.hard>0 || x.leg;
+        if(hardDay && streakStart<0) streakStart=d;
+        if(streakStart>=0 && (!hardDay || d===6)){
+          const end=hardDay?d:d-1, length=end-streakStart+1;
+          if(length>=2) add('streakHard', dayName(streakStart)+'–'+dayName(end)+': '+length+' tvrdé dny za sebou, bez čistého Z1/volna.');
+          streakStart=-1;
         }
-        if (restDays === 0) {
-          issues.push('Chybí alespoň 1 celý den VOLNO v týdnu.');
-        }
-      }
-
-      // (2) Těžká síla nohou nesmí být den před VO2max nebo dlouhým tréninkem (120+ min kolo nebo 75+ min běh)
-      for (let d = 0; d < 6; d++) {
-        const hasHeavyLeg = byDay[d].some((x) => x.discipline === 'strength' && x.isLegStrength && !x.isLightStrength);
-        if (!hasHeavyLeg) continue;
-
-        const nextDay = byDay[d + 1];
-        const nextHasVo2 = nextDay.some((x) => x.zone === 'Z3');
-        const nextHasLong = nextDay.some(
-          (x) => (x.discipline === 'bike' && x.duration >= 120) || (x.discipline === 'run' && x.duration >= 75)
-        );
-        if (nextHasVo2) {
-          issues.push(`Těžká síla nohou (${DAY_LABELS[d]}) je den před VO2max (${DAY_LABELS[d + 1]}).`);
-        }
-        if (nextHasLong) {
-          issues.push(`Těžká síla nohou (${DAY_LABELS[d]}) je den před dlouhým tréninkem (${DAY_LABELS[d + 1]}).`);
-        }
-      }
-
-      // (3) Dva různé dny s těžkým klíčovým tréninkem (isHardKey) nesmí být bezprostředně vedle sebe
-      for (let d = 0; d < 6; d++) {
-        const todayHard = byDay[d].some((x) => x.isHardKey);
-        const nextHard = byDay[d + 1].some((x) => x.isHardKey);
-        if (todayHard && nextHard) {
-          issues.push(`Dva těžké intervalové dny za sebou (${DAY_LABELS[d]} → ${DAY_LABELS[d + 1]}).`);
+        if(d<6) {
+          const y=day[d+1], pair=label+' → '+dayName(d+1);
+          if(x.leg && (y.hard>0 || y.long || y.leg)) add('nextLegHard', pair+': těžké nohy před klíčovým nebo dlouhým dnem.');
+          if(x.vo2 && y.vo2) add('nextVo2Vo2', pair+': VO2max (Z3) dva dny po sobě.');
+          if(x.long && (y.leg || y.runVo2)) add('nextLongLoad', pair+': těžká zátěž po dlouhém bloku.');
         }
       }
+      // Částečný první týden není sedmidenní; samotný závod není den volna.
+      if(!(week.lockedDays||[]).length && byDay.every(items=>items.length>0)) add('weekNoRest','Chybí volný den (7/7 dnů v zátěži).');
+      for(const [discipline,label] of [['bike','Kolo'],['swim','Plavání']]){
+        const count=day.reduce((sum,x)=>sum+x.items.filter(w=>w.discipline===discipline).length,0);
+        const days=day.filter(x=>x.items.some(w=>w.discipline===discipline)).length;
+        if(count>=3 && days<=2) add('weekDisciplineConc',label+': '+count+' jednotky pouze v '+days+' '+(days===1?'dni':'dnech')+'.');
+      }
+      const warnings=issues.filter(x=>x.kind==='warn').length, tips=issues.length-warnings;
+      const enabled=VALIDATOR_RULES.filter(r=>flags[r.id]).length;
+      return {ok:issues.length===0,warnings,tips,enabled,issues};
+    }
 
-      return { ok: issues.length === 0, issues };
+    function renderValidatorSettings(){
+      const grid=document.getElementById('validator-rules-grid');
+      grid.innerHTML='';
+      const enabled=VALIDATOR_RULES.filter(r=>state.validatorRules[r.id]).length;
+      document.getElementById('validator-rule-count').textContent=enabled+' / '+VALIDATOR_RULES.length+' aktivních';
+      for(const rule of VALIDATOR_RULES){
+        const label=document.createElement('label');
+        label.className='flex cursor-pointer items-start gap-2 rounded-lg border border-white/10 bg-doksy-bg p-3';
+        label.innerHTML='<input type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-red-600" '+(state.validatorRules[rule.id]?'checked':'')+'><span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-1.5"><span class="text-xs font-semibold text-white">'+rule.title+'</span><span class="rounded px-1.5 py-0.5 text-[10px] font-bold '+(rule.severity==='warn'?'bg-red-500/15 text-red-300':'bg-amber-500/15 text-amber-300')+'">'+(rule.severity==='warn'?'Varování':'Tip')+'</span></span><span class="mt-1 block text-[11px] leading-relaxed text-doksy-secondary">'+rule.desc+'</span></span>';
+        label.querySelector('input').addEventListener('change',e=>{
+          state.validatorRules[rule.id]=e.currentTarget.checked;
+          saveState();
+          // Neznovuvytváříme ovládací prvky, aby zůstal fokus a otevřené nastavení.
+          document.getElementById('validator-rule-count').textContent=VALIDATOR_RULES.filter(r=>state.validatorRules[r.id]).length+' / '+VALIDATOR_RULES.length+' aktivních';
+          renderVolumeChart();renderPhaseTabs();renderActivePhase();
+        });
+        grid.appendChild(label);
+      }
+    }
+
+    function validationLabel(val){
+      if(!val.enabled)return 'Kontrola vypnutá';
+      if(val.ok)return '✓ Rozložení OK';
+      return (val.warnings ? '⚠ Varování: '+val.warnings:'')+(val.warnings&&val.tips?' · ':'')+(val.tips?'Tipy: '+val.tips:'');
     }
 
     /* ---------------------------------------------------------
@@ -1288,7 +1354,7 @@
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'group flex h-full flex-col items-center justify-end gap-1 focus:outline-none';
-          btn.title = `T${week.num} (${week.dates}): ${progressHours(stats)} · ${pctLabel(stats.pct)} splněno${week.tag ? ' · ' + week.tag : ''}`;
+          btn.title = `T${week.num} (${week.dates}): ${progressHours(stats)} · ${pctLabel(stats.pct)} splněno · ${validationLabel(validateWeek(week))}${week.tag ? ' · ' + week.tag : ''}`;
           btn.innerHTML = `
             <span class="hidden text-[9px] font-bold text-doksy-muted transition group-hover:text-white sm:inline">${hours.toFixed(0)}</span>
             <div class="relative w-full overflow-hidden rounded-t-[4px] transition-all duration-200 ${barColor}" style="height: ${heightPct}%"><div class="absolute inset-x-0 bottom-0 bg-emerald-500" style="height: ${stats.pct}%"></div></div>
@@ -1434,29 +1500,14 @@
             </div>
           </div>
 
-          <!-- Živý profi validátor -->
-          <div class="validator-wrap relative mt-3">
-            <button type="button" class="validator-btn flex w-full items-center justify-between rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
-              val.ok
-                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                : 'border-doksy-red/60 bg-doksy-red/15 text-white'
-            }">
-              <span>${val.ok ? '✓ Profi rozložení OK' : `⚠ ${val.issues.length} ${val.issues.length === 1 ? 'kolize' : 'kolize'}`}</span>
-              ${val.ok ? '' : '<span class="text-[10px] opacity-80">info</span>'}
-            </button>
-            <div class="validator-popover absolute bottom-full left-0 z-30 mb-1.5 w-64 rounded-xl border border-white/15 bg-[#17171f] p-3 text-xs shadow-2xl">
-              ${
-                val.ok
-                  ? '<p class="font-semibold text-emerald-300">Rozložení splňuje profi standardy:</p><p class="mt-1 text-doksy-secondary">Máš volný den, správný odstup těžké síly nohou i intervalů.</p>'
-                  : `<p class="font-semibold text-red-300">Zjištěné kolize:</p><ul class="mt-1.5 space-y-1 text-white/90">${val.issues.map((m) => `<li>• ${m}</li>`).join('')}</ul>`
-              }
+          <!-- Živý validátor -->
+          <details class="week-validator mt-3 rounded-lg border ${!val.enabled?'border-white/10 bg-white/5':val.warnings?'border-red-500/50 bg-red-500/10':val.tips?'border-amber-500/40 bg-amber-500/10':'border-emerald-500/30 bg-emerald-500/10'}">
+            <summary class="cursor-pointer px-2 py-1.5 text-[11px] font-bold ${!val.enabled?'text-doksy-muted':val.warnings?'text-red-300':val.tips?'text-amber-300':'text-emerald-300'}">${validationLabel(val)}</summary>
+            <div class="border-t border-white/10 px-2 pb-2 pt-1.5 text-[11px] leading-relaxed">
+              ${!val.enabled ? '<p class="text-doksy-secondary">V nastavení můžeš zapnout pravidla.</p>' : val.ok ? '<p class="text-doksy-secondary">Žádná kolize podle aktivních pravidel.</p>' : '<ul class="space-y-1.5">'+val.issues.slice().sort((a,b)=>a.kind===b.kind?0:a.kind==='warn'?-1:1).map(issue=>'<li class="'+(issue.kind==='warn'?'text-red-300':'text-amber-300')+'"><strong>'+(issue.kind==='warn'?'Varování: ':'Tip: ')+'</strong>'+issue.text+'</li>').join('')+'</ul>'}
             </div>
-          </div>
+          </details>
         `;
-        summary.querySelector('.validator-btn').addEventListener('click', (e) => {
-          e.stopPropagation();
-          e.currentTarget.closest('.validator-wrap').classList.toggle('open');
-        });
         row.appendChild(summary);
 
         // 7 dnů v týdnu
@@ -1531,6 +1582,7 @@
     }
 
     function renderAll() {
+      renderValidatorSettings();
       renderCountdown();
       renderKPIs();
       renderVolumeChart();
@@ -1746,6 +1798,12 @@
         document.querySelectorAll('.validator-wrap.open').forEach((el) => el.classList.remove('open'));
       });
 
+      document.getElementById('validator-reset-rules').addEventListener('click',()=>{
+        state.validatorRules={...DEFAULT_RULES};
+        saveState();
+        renderAll();
+      });
+
       // Reset aktivní fáze
       document.getElementById('btn-reset-phase').addEventListener('click', () => {
         const fresh = createDefaultPlan();
@@ -1761,6 +1819,7 @@
       // Reset celého plánu
       document.getElementById('btn-reset-all').addEventListener('click', () => {
         state.plan = createDefaultPlan();
+        state.validatorRules = {...DEFAULT_RULES};
         state.activePhaseId = 'p1';
         state.activeFilter = 'all';
         saveState();
@@ -1770,7 +1829,7 @@
 
       // Export JSON
       document.getElementById('btn-export').addEventListener('click', () => {
-        const blob = new Blob([JSON.stringify({ plan: state.plan, activePhaseId: state.activePhaseId }, null, 2)], { type: 'application/json' });
+        const blob = new Blob([JSON.stringify({ plan: state.plan, activePhaseId: state.activePhaseId, validatorRules:state.validatorRules }, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -1798,6 +1857,7 @@
             if (!confirm('Nahradit aktuální plán a jeho splnění importovanou zálohou?')) return;
             state.plan = normalized.plan;
             state.activePhaseId = normalized.activePhaseId;
+          state.validatorRules = normalized.validatorRules;
             saveState();
             renderAll();
             showToast('Plán úspěšně importován.');
@@ -1902,8 +1962,8 @@ form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())
 el('account-reset-password').onclick=()=>{if(!emailInput.reportValidity())return;const address=emailInput.value.trim();authAction(async()=>{try{await authApi.sendPasswordResetEmail(auth,address,actionSettings);}catch(e){if(e.code!=='auth/user-not-found')throw e;}notice('Pokud pro tento e-mail existuje účet, dorazí odkaz pro obnovu hesla. Zkontroluj i spam.');});};
 el('account-send-verify').onclick=()=>authAction(async()=>{if(user&&!user.emailVerified)await sendVerification(user);});
 el('account-check-verify').onclick=()=>authAction(async()=>{const u=auth.currentUser;if(!u)return;await authApi.reload(u);if(!u.emailVerified){notice('E-mail zatím není ověřený. Otevři odkaz ve zprávě a zkus to znovu.');return;}await authApi.getIdToken(u,true);notice();await loadAccount(u);});
-const current = () => ({plan:state.plan,activePhaseId:state.activePhaseId});
-const defaultState = () => ({plan:createDefaultPlan(),activePhaseId:'p1'});
+const current = () => ({plan:state.plan,activePhaseId:state.activePhaseId,validatorRules:state.validatorRules});
+const defaultState = () => ({plan:createDefaultPlan(),activePhaseId:'p1',validatorRules:{...DEFAULT_RULES}});
 const snap = () => JSON.stringify(current());
 const cacheKey = uid => STORAGE_KEY+':account:'+uid;
 function tell(message, label) { status.textContent = message; open.textContent = label || (user?'Účet a synchronizace':'Účet a synchronizace'); }
@@ -1919,7 +1979,7 @@ function controls(){
  cloud.hidden=!conflict;local.hidden=!conflict;
  el('account-import').disabled=!!user&&!ready;
 }
-function apply(value){ const v=normalizeAccountPlan(value); closeModal(); state.plan=v.plan;state.activePhaseId=v.activePhaseId;state.activeFilter='all';renderAll(); }
+function apply(value){ const v=normalizeAccountPlan(value); closeModal(); state.plan=v.plan;state.activePhaseId=v.activePhaseId;state.validatorRules=v.validatorRules;state.activeFilter='all';renderAll(); }
 function cache(){try{if(user)localStorage.setItem(cacheKey(user.uid), JSON.stringify({payload:pending??snap(),revision,pending:!!pending}));}catch(e){tell('Místní záloha selhala. Nezavírej stránku před synchronizací.','Účet • chyba zálohy');}}
 function readCache(uid){try{return JSON.parse(localStorage.getItem(cacheKey(uid))||'null');}catch{return null;}}
 function guest(){apply(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')||defaultState());}
