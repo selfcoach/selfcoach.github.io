@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>selfcoach – Triatlon 2027 | Doksy Race</title>
+  <title>selfcoach – Triatlon 2027 | Challenge Cesenatico 100</title>
 
   <!-- Google Fonts: Barlow Condensed (sportovní nadpisy/čísla) & Inter (čitelnost) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -305,11 +305,11 @@
           27
         </div>
         <div class="leading-none">
-          <div class="flex items-baseline gap-2">
+          <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span class="font-display text-2xl font-extrabold tracking-wide text-white">selfcoach</span>
-            <span class="hidden font-display text-sm font-bold tracking-widest text-doksy-red sm:inline">// DOKSY RACE PLAN</span>
+            <a href="https://challenge-cesenatico.com/" target="_blank" rel="noopener noreferrer" class="font-display text-xs font-bold tracking-wide text-doksy-red hover:text-white sm:text-sm">CHALLENGE CESENATICO 100</a>
           </div>
-          <p class="mt-0.5 text-[11px] font-medium text-doksy-secondary">1. 1. 2027 – 15. 5. 2027 · 20 týdnů</p>
+          <p class="mt-0.5 text-[11px] font-medium text-doksy-secondary">1. 1. 2027 – 16. 5. 2027 · 20 týdnů</p>
         </div>
       </div>
 
@@ -375,8 +375,8 @@
       <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div class="rounded-xl border border-white/10 bg-doksy-panel p-4">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-doksy-muted">Cílový závod</div>
-          <div class="mt-1 font-display text-2xl font-bold text-white sm:text-3xl">15. 5. 2027 <span class="text-base font-semibold text-doksy-red">(SO)</span></div>
-          <div class="mt-0.5 text-xs text-doksy-secondary">20 týdnů · 135 dní přípravy</div>
+          <div class="mt-1 font-display text-2xl font-bold text-white sm:text-3xl">16. 5. 2027 <span class="text-base font-semibold text-doksy-red">(NE)</span></div>
+          <div class="mt-0.5 text-xs text-doksy-secondary">Challenge Cesenatico 100 · 2/80/18 km</div>
         </div>
         <div class="rounded-xl border border-white/10 bg-doksy-panel p-4">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-doksy-muted">Průměrný objem</div>
@@ -577,7 +577,7 @@
   </main>
 
   <footer class="border-t border-white/10 py-6 text-center text-xs text-doksy-muted">
-    selfcoach · Triatlon 2027 · Doksy Race Tréninkový Plán · Bez přihlášení se data ukládají lokálně do tvého prohlížeče (<code class="text-doksy-secondary">localStorage</code>).
+    selfcoach · Triatlon 2027 · Challenge Cesenatico 100 · Bez přihlášení se data ukládají lokálně do tvého prohlížeče (<code class="text-doksy-secondary">localStorage</code>).
   </footer>
 
   <!-- =========================================================
@@ -1023,8 +1023,8 @@
           code: 'FÁZE 5',
           shortName: 'Taper & Závod',
           title: 'Taper / Ladění formy & Závod',
-          dates: '3. 5. – 15. 5. 2027',
-          shortDates: '3. 5. – 15. 5.',
+          dates: '3. 5. – 16. 5. 2027',
+          shortDates: '3. 5. – 16. 5.',
           desc: 'Exponenciální snížení celkového objemu při zachování krátkých intenzivních podnětů pro maximální svěžest v den závodu.',
           weeks: [
             {
@@ -1040,16 +1040,15 @@
               ],
             },
             {
-              num: 20, label: 'Týden 20 – Závodní týden', dates: '10. 5. – 15. 5.', tag: 'ZÁVOD', targetHours: 3.5,
-              lockedDays: [6], lockedLabel: 'Po závodě',
+              num: 20, label: 'Týden 20 – Závodní týden', dates: '10. 5. – 16. 5.', tag: 'ZÁVOD', targetHours: 3.5,
               workouts: [
                 w(1, 'swim', 'Z1', 'Plavání Z1', 30, 'Krátké uvolnění ve vodě, cit pro záběr.'),
                 w(1, 'bike', 'Z1', 'Kolo Z1', 45, 'Lehké rozjetí v Z1, kontrola kola.'),
                 w(2, 'run', 'Z1', 'Běh Z1', 30, 'Krátký lehký běh v Z1.'),
                 w(2, 'swim', 'Z1', 'Plavání Z1', 30, 'Krátké plavání v Z1.'),
-                w(3, 'bike', 'Z2', 'Kolo Openers', 45, '2 dny před závodem: 2 × 4 min na 95 % FTP (pauza 3 min).', { isHardKey: true, isOpener: true }),
+                w(3, 'bike', 'Z2', 'Kolo Openers', 45, '2 × 4 min na 95 % FTP (pauza 3 min).', { isHardKey: true, isOpener: true }),
                 w(3, 'run', 'Z2', 'Běh Openers', 30, 'ihned po kole: 2 × 3 min na LT2 (pauza 2 min).', { isHardKey: true, isOpener: true }),
-                w(5, 'race', 'RACE', 'TRIATLON 15. 5. 2027', 0, 'DEN D – Cílový závod! Užij si to, drž hlavu v klidu, rozvrhni síly a naplň všechnu práci od ledna.', { isRace: true, note: 'Pátek před závodem je volno (příprava depa, sacharidy, spánek).' }),
+                w(6, 'race', 'RACE', 'CHALLENGE CESENATICO 100', 0, 'DEN D – Cílový závod! Užij si to, drž hlavu v klidu, rozvrhni síly a naplň všechnu práci od ledna.', { isRace: true, note: 'Sobota před závodem je ve výchozím plánu volno (příprava depa, spánek).' }),
               ],
             },
           ],
@@ -1082,7 +1081,7 @@
             canonical.delete(w.id);
             const actualHours = w.actualHours ?? null;
             if (actualHours !== null && (!Number.isFinite(actualHours) || actualHours < 0 || actualHours > 20 || item.isRace)) throw Error('Neplatná délka tréninku');
-            return {...item, day:w.day, completed:w.completed, actualHours};
+            return {...item, day:item.isRace ? item.day : w.day, completed:w.completed, actualHours};
           });
         }
       }
@@ -1213,9 +1212,9 @@
        5. RENDEROVACÍ FUNKCE
        --------------------------------------------------------- */
     function renderCountdown() {
-      const raceDate = new Date(2027, 4, 15); // 15. května 2027
+      const raceDate = Date.UTC(2027, 4, 16); // 16. května 2027
       const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
       const diffMs = raceDate - today;
       const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
       const el = document.getElementById('countdown-text');
@@ -1487,7 +1486,7 @@
               const card = document.createElement('div');
               const isDim = !matchesFilter(item, state.activeFilter);
               card.className = `workout-card ${getCardClasses(item)} ${item.completed ? 'completed' : ''} ${isDim ? 'dimmed' : ''}`;
-              card.draggable = true;
+              card.draggable = !item.isRace;
               card.dataset.workoutId = item.id;
               card.dataset.weekNum = week.num;
 
@@ -1593,7 +1592,7 @@
 
     function moveWorkoutToDay(workoutId, targetDay) {
       const ref = findWorkoutRef(workoutId);
-      if (!ref) return;
+      if (!ref || ref.workout.isRace) return;
       const locked = ref.week.lockedDays || [];
       if (locked.includes(targetDay)) {
         showToast('Na tento den nelze trénink přesunout.');
@@ -1658,6 +1657,7 @@
       }
 
       // Tlačítka pro přesun na jiný den
+      document.getElementById('modal-move-section').hidden = workout.isRace;
       const moveDays = document.getElementById('modal-move-days');
       moveDays.innerHTML = '';
       const locked = week.lockedDays || [];
@@ -1774,7 +1774,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'triatlon-2027-doksy-race-plan.json';
+        a.download = 'selfcoach-challenge-cesenatico-2027.json';
         a.click();
         URL.revokeObjectURL(url);
         showToast('Plán exportován do JSON.');
