@@ -321,6 +321,7 @@
           <span id="countdown-text" class="font-display text-lg font-bold leading-none text-white">-- dní</span>
         </div>
 
+        <a id="validator-nav" href="#validator" class="rounded-lg border border-white/15 bg-doksy-panel px-3 py-1.5 text-xs font-semibold text-doksy-secondary transition hover:border-doksy-red/60 hover:text-white">Rozšířené nastavení validátoru</a>
         <button id="account-open" type="button" class="rounded-lg border border-doksy-red/50 bg-doksy-red/15 px-3 py-1.5 text-xs font-bold text-white">Účet a synchronizace</button>
         <button
           id="btn-export"
@@ -349,7 +350,7 @@
     </div>
   </header>
 
-  <main class="mx-auto max-w-[1440px] px-4 pb-16 pt-6 sm:px-6">
+  <main id="plan-page" class="mx-auto max-w-[1440px] px-4 pb-16 pt-6 sm:px-6">
 
     <!-- =========================================================
          2. HERO SEKCE + KPI KARTY + INTERAKTIVNÍ GRAF OBJEMU
@@ -457,17 +458,16 @@
       </div>
     </section>
 
-    <details id="validator-settings" class="mb-4 rounded-xl border border-white/10 bg-doksy-panel">
-      <summary class="cursor-pointer rounded-xl px-4 py-3 text-sm font-bold text-white">
-        Nastavení validátoru týdenního rozložení
-        <span id="validator-rule-count" class="ml-2 text-xs font-medium text-doksy-secondary"></span>
-      </summary>
-      <div class="border-t border-white/10 px-4 pb-4 pt-3">
-        <p class="mb-3 text-xs text-doksy-secondary">Pravidla platí pro všechny týdny. Vyhodnocení je orientační a pracuje s plánovanými jednotkami, nikoli se skutečnou regenerací.</p>
-        <div id="validator-rules-grid" class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"></div>
-        <button id="validator-reset-rules" type="button" class="mt-3 rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-doksy-secondary hover:text-white">Zapnout všechna pravidla</button>
+    <section class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-doksy-panel px-4 py-3" aria-label="Nastavení validátoru týdenního rozložení">
+      <div>
+        <h3 class="text-sm font-bold text-white">Validátor týdenního rozložení</h3>
+        <p id="validator-rule-count" class="mt-0.5 text-xs text-doksy-secondary" role="status"></p>
       </div>
-    </details>
+      <div class="flex flex-wrap gap-2">
+        <button id="validator-enable-all" type="button" class="rounded-lg border border-white/20 bg-white px-3 py-2 text-xs font-bold text-black disabled:cursor-default disabled:opacity-40">Zapnout vše</button>
+        <button id="validator-disable-all" type="button" class="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-doksy-secondary transition hover:border-white/40 hover:text-white disabled:cursor-default disabled:opacity-40">Vypnout vše</button>
+      </div>
+    </section>
 
     <!-- =========================================================
          4. HLAVNÍ INTERAKTIVNÍ TABULKA (POUZE ŘÁDKY AKTIVNÍ FÁZE)
@@ -585,6 +585,24 @@
           </div>
         </div>
       </article>
+    </section>
+  </main>
+
+  <!-- Samostatná stránka nastavení, sdílený stav a přihlášení bez nového načtení -->
+  <main id="validator-page" hidden class="mx-auto max-w-[1200px] px-4 pb-16 pt-8 sm:px-6">
+    <a href="#plan" class="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-doksy-secondary hover:text-white">
+      <span aria-hidden="true">←</span> Zpět na tréninkový plán
+    </a>
+    <div class="mb-6">
+      <h1 class="font-display text-3xl font-extrabold uppercase tracking-wide text-white sm:text-4xl">Rozšířené nastavení validátoru</h1>
+      <p class="mt-2 max-w-3xl text-sm text-doksy-secondary">Zapni nebo vypni jednotlivá pravidla pro všechny týdny. Vyhodnocení pracuje s plánovanými jednotkami, nikoli se skutečnou regenerací.</p>
+    </div>
+    <section class="rounded-2xl border border-white/10 bg-doksy-panel p-4 sm:p-5" aria-label="Pravidla validátoru">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-display text-xl font-bold uppercase text-white">Pravidla</h2>
+        <p id="validator-advanced-count" class="text-xs font-semibold text-doksy-secondary" role="status"></p>
+      </div>
+      <div id="validator-rules-grid" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
     </section>
   </main>
 
@@ -1248,11 +1266,22 @@
       return {ok:issues.length===0,warnings,tips,enabled,issues};
     }
 
+    function updateValidatorControls(){
+      const enabled=VALIDATOR_RULES.filter(r=>state.validatorRules[r.id]).length;
+      const label=enabled+' / '+VALIDATOR_RULES.length+' aktivních pravidel';
+      document.getElementById('validator-rule-count').textContent=label;
+      document.getElementById('validator-advanced-count').textContent=label;
+      document.getElementById('validator-enable-all').disabled=enabled===VALIDATOR_RULES.length;
+      document.getElementById('validator-disable-all').disabled=enabled===0;
+    }
+    function setAllValidatorRules(enabled){
+      state.validatorRules=Object.fromEntries(VALIDATOR_RULES.map(rule=>[rule.id,enabled]));
+      saveState();renderAll();
+    }
     function renderValidatorSettings(){
       const grid=document.getElementById('validator-rules-grid');
       grid.innerHTML='';
-      const enabled=VALIDATOR_RULES.filter(r=>state.validatorRules[r.id]).length;
-      document.getElementById('validator-rule-count').textContent=enabled+' / '+VALIDATOR_RULES.length+' aktivních';
+      updateValidatorControls();
       for(const rule of VALIDATOR_RULES){
         const label=document.createElement('label');
         label.className='flex cursor-pointer items-start gap-2 rounded-lg border border-white/10 bg-doksy-bg p-3';
@@ -1261,7 +1290,7 @@
           state.validatorRules[rule.id]=e.currentTarget.checked;
           saveState();
           // Neznovuvytváříme ovládací prvky, aby zůstal fokus a otevřené nastavení.
-          document.getElementById('validator-rule-count').textContent=VALIDATOR_RULES.filter(r=>state.validatorRules[r.id]).length+' / '+VALIDATOR_RULES.length+' aktivních';
+          updateValidatorControls();
           renderVolumeChart();renderPhaseTabs();renderActivePhase();
         });
         grid.appendChild(label);
@@ -1745,9 +1774,21 @@
     /* ---------------------------------------------------------
        8. EVENTY & INIT
        --------------------------------------------------------- */
+    function renderPageRoute(){
+      const advanced=location.hash==='#validator';
+      document.getElementById('plan-page').hidden=advanced;
+      document.getElementById('validator-page').hidden=!advanced;
+      const nav=document.getElementById('validator-nav');
+      nav.href=advanced?'#plan':'#validator';
+      nav.textContent=advanced?'Tréninkový plán':'Rozšířené nastavení validátoru';
+      document.title=advanced?'Rozšířené nastavení validátoru | selfcoach':'selfcoach – Triatlon 2027 | Challenge Cesenatico 100';
+      window.scrollTo(0,0);
+    }
     document.addEventListener('DOMContentLoaded', () => {
       loadState();
       renderAll();
+      renderPageRoute();
+      window.addEventListener('hashchange',renderPageRoute);
 
       // Filtry disciplín
       document.querySelectorAll('.filter-btn').forEach((btn) => {
@@ -1798,11 +1839,8 @@
         document.querySelectorAll('.validator-wrap.open').forEach((el) => el.classList.remove('open'));
       });
 
-      document.getElementById('validator-reset-rules').addEventListener('click',()=>{
-        state.validatorRules={...DEFAULT_RULES};
-        saveState();
-        renderAll();
-      });
+      document.getElementById('validator-enable-all').addEventListener('click',()=>setAllValidatorRules(true));
+      document.getElementById('validator-disable-all').addEventListener('click',()=>setAllValidatorRules(false));
 
       // Reset aktivní fáze
       document.getElementById('btn-reset-phase').addEventListener('click', () => {
