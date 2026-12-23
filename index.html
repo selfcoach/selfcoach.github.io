@@ -664,15 +664,7 @@
         <div class="rounded-xl border border-white/10 bg-[#16161d] p-4">
           <div class="mb-1 text-[11px] font-bold uppercase tracking-wider text-doksy-red">Rozpis tréninku</div>
           <p id="modal-detail" class="whitespace-pre-line text-sm leading-relaxed text-white"></p>
-          <div id="modal-presets" hidden class="mt-3 space-y-2 border-t border-white/10 pt-3">
-            <label id="modal-preset-label" for="modal-preset" class="block text-xs font-semibold text-doksy-secondary">Vyber variantu intervalů</label>
-            <select id="modal-preset" class="w-full rounded-lg border border-white/20 bg-[#16161d] px-3 py-2 text-sm text-white"></select>
-            <div id="modal-preset-edit" hidden>
-              <label for="modal-preset-text" class="block text-xs text-doksy-secondary">Rozpis můžeš libovolně upravit</label>
-              <textarea id="modal-preset-text" rows="4" maxlength="500" class="mt-1 w-full resize-y rounded-lg border border-white/20 bg-doksy-bg px-3 py-2 text-sm text-white"></textarea>
-              <button id="modal-preset-save" type="button" class="mt-2 w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20">Uložit rozpis</button>
-            </div>
-          </div>
+
         </div>
 
         <div id="modal-note-wrap" class="rounded-xl border border-white/10 bg-doksy-bg/80 p-3 text-xs leading-relaxed text-doksy-secondary"></div>
@@ -2576,7 +2568,6 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       document.getElementById('modal-day-label').textContent = workout.day===UNASSIGNED_DAY?'Nezařazeno':DAY_FULL[workout.day];
       document.getElementById('modal-detail').textContent = workout.detail || 'Bez vlastního rozpisu.';
       document.getElementById('modal-brick-note').hidden=!workout.brickId;
-      renderModalPresets(workout);
       document.getElementById('modal-plan-actions').hidden=workout.isRace;
       document.getElementById('modal-delete-workout').textContent=workout.brickId?'Odstranit brick':'Odstranit trénink';
       document.getElementById('modal-unassigned-note').hidden=workout.day!==UNASSIGNED_DAY;
@@ -2733,6 +2724,35 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       if(item.zone==='Z1')return {detail:formatMinutes(duration)+' v lehkém konverzačním tempu Z1 pod LT1.'+(item.isBrick&&item.discipline==='bike'?' Ihned navazuje běh.':''),warning:''};
       return {detail:'',warning:''};
     }
+    // Původní jednotka má jediný rozpis vytvořený generátorem pro konkrétní fázi.
+    // Prodloužením nezvyšujeme automaticky počet intenzivních úseků; při zkrácení
+    // zachováme typ, pauzu a charakter původních intervalů, pokud se do času vejdou.
+    function prescribedDetail(item,duration,weekNum){
+      if(!item||!legalDuration(duration))return {detail:'',warning:''};
+      const detail=item.detail||'';
+      if(duration>=item.duration)return {detail,warning:''};
+      if(item.zone==='Z1')return recommendedDetail(item,duration,weekNum);
+      const n=v=>Number(v.replace(',','.'));
+      const m=detail.match(/(\d+)\s*×\s*(\d+(?:[,.]\d+)?)\s*(min|m)\s*;\s*pauza\s*(\d+(?:[,.]\d+)?)\s*min,\s*rozcvičení\s*(\d+(?:[,.]\d+)?)\s*min,\s*ukončení\s*(\d+(?:[,.]\d+)?)\s*min/i);
+      if(!m){
+        // Síla, simulace bricku a starší textové jednotky nemají jednotný formát.
+        // Zachováme jejich specifický obsah, místo abychom jej nahradili náhodnou variantou.
+        return {detail,warning:'Původní rozpis pro tuto fázi zůstal zachovaný. Uprav počet úseků, sérií nebo pauzy, aby se vešly do nové délky.'};
+      }
+      const originalReps=+m[1],originalRep=n(m[2]),meters=m[3]==='m',rest=n(m[4]),warm=n(m[5]),cool=n(m[6]);
+      const pace=recommendedBundle(state.planSettings).config.meta.cssPaceSecPer100;
+      const time=(reps,rep)=>warm+cool+reps*rep*(meters?pace/6000:1)+(reps-1)*rest;
+      const minReps=item.zone==='Z3'?Math.min(3,originalReps):1;
+      const minRep=Math.min(originalRep,meters?100:item.zone==='Z3'?3:item.zone==='LT1'?5:2);
+      let reps=originalReps,rep=originalRep;
+      while(time(reps,rep)>duration+1e-8&&reps>minReps)reps--;
+      while(time(reps,rep)>duration+1e-8&&rep>minRep)rep=Math.max(minRep,rep-(meters?25:.5));
+      if(time(reps,rep)>duration+1e-8)return {detail:'',warning:'Původní intervaly pro tuto fázi se do nové délky nevejdou ani po zkrácení. Zvol delší čas, jiný typ jednotky nebo napiš vlastní rozpis.'};
+      return {detail:detail.replace(m[0],m[0].replace(/^\d+\s*×\s*\d+(?:[,.]\d+)?/,reps+'×'+String(rep).replace('.',','))),warning:''};
+    }
+    function editorRecommendation(type,item,duration,weekNum){
+      return type==='original'?prescribedDetail(item,duration,weekNum):recommendedDetail(item,duration,weekNum);
+    }
     function fillPresetSelect(select,presets){
       select.replaceChildren();
       const empty=document.createElement('option');empty.value='';empty.textContent='Vyber ze 3 variant nebo vlastní rozpis';select.appendChild(empty);
@@ -2741,22 +2761,6 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       });
       const own=document.createElement('option');own.value='own';own.textContent='Vlastní rozpis';select.appendChild(own);
       select.value='';
-    }
-    function setWorkoutDetail(id,detail){
-      const ref=findWorkoutRef(id);if(!ref||ref.workout.isRace||!legalDetail(detail))return false;
-      const workouts=ref.week.workouts.map(w=>w.id===id?{...w,detail}:w);
-      const candidate=state.plan.map(p=>({...p,weeks:p.weeks.map(w=>w===ref.week?{...w,workouts,customized:true}:w)}));
-      if(planBytes(candidate,state.activePhaseId,state.validatorRules)>MAX_PLAN_BYTES)return false;
-      ref.week.workouts=workouts;ref.week.customized=true;saveState();renderAll();openModal(id);showToast('Rozpis tréninku uložen.');return true;
-    }
-    let modalPresets=[];
-    function renderModalPresets(workout){
-      modalPresets=workoutPresets(workout,workout.duration);
-      const wrap=document.getElementById('modal-presets');wrap.hidden=!modalPresets.length;
-      document.getElementById('modal-preset-edit').hidden=true;
-      document.getElementById('modal-preset-text').value=workout.detail||'';
-      document.getElementById('modal-preset-label').textContent=workout.discipline==='strength'?'3 varianty silového tréninku':'3 varianty intervalů';
-      if(modalPresets.length)fillPresetSelect(document.getElementById('modal-preset'),modalPresets);
     }
     let activeEditor=null,editorPresets=[];
     function closeWorkoutEditor(){
@@ -2802,7 +2806,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       document.getElementById('editor-brick-zone').value=item?.brickId&&item.discipline==='bike'?item.zone:'Z2';
       document.getElementById('editor-minutes').value=item?item.duration:60;
       document.getElementById('editor-detail').value=item?.detail||'';
-      const currentRecommendation=item?recommendedDetail(item,item.duration,weekNum).detail:null;
+      const currentRecommendation=item?editorRecommendation(item.customType||'original',item.customType?item:canonical,item.duration,weekNum).detail:null;
       const defaultBrickRun=item?.customType==='brick_run_easy'&&item.duration===30&&item.detail==='Ihned po kole: 30 min lehkého běhu v Z1. Soustřeď se na plynulý přechod.';
       activeEditor.autoDetail=item&&(item.detail===canonical?.detail||item.detail===currentRecommendation&&item.detail!==''||defaultBrickRun)?item.detail:null;
       // Výslovně smazaný rozpis musí zůstat prázdný i po dalším otevření editoru.
@@ -2834,7 +2838,9 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const followsPreset=!!oldPreset&&field.value===oldPreset.detail;
       const wasAuto=field.value===activeEditor.autoDetail||followsPreset;
       const item=editorSelectedType();
-      editorPresets=workoutPresets(item,value,activeEditor.weekNum);
+      // Volba ze tří variant patří výhradně do formuláře pro ruční přidání nové jednotky.
+      editorPresets=activeEditor.workoutId?[]:workoutPresets(item,value,activeEditor.weekNum);
+      if(activeEditor.workoutId)select.replaceChildren();
       document.getElementById('editor-presets').hidden=!editorPresets.length;
       document.getElementById('editor-preset-label').textContent=item?.discipline==='strength'?'3 varianty silového tréninku':'3 varianty intervalů';
       if(editorPresets.length)fillPresetSelect(select,editorPresets);
@@ -2842,7 +2848,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       if(!item||!legalDuration(value))return;
       if(forceRecommendation||(!activeEditor.own&&preserveSelection&&(wasAuto||!field.value))){
         const replacement=followsPreset&&editorPresets[Number(previous)]&&!editorPresets[Number(previous)].disabled?editorPresets[Number(previous)]:null;
-        const rec=replacement?{detail:replacement.detail,choice:Number(previous),warning:''}:recommendedDetail(item,value,activeEditor.weekNum);
+        const rec=replacement?{detail:replacement.detail,choice:Number(previous),warning:''}:editorRecommendation(type,item,value,activeEditor.weekNum);
         field.value=rec.detail;activeEditor.autoDetail=rec.detail;activeEditor.own=false;
         if(Number.isInteger(rec.choice)&&editorPresets.length)select.value=String(rec.choice);
         if(rec.warning){advice.textContent=rec.warning;advice.hidden=false;}
@@ -2878,7 +2884,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       if(!selected)return false;
       // Výchozí prázdný rozpis doplníme doporučením. Ručně zadaný či vědomě vymazaný text se nepřepisuje.
       if(!activeEditor.own&&(!detail||old&&duration!==old.duration&&detail===old.detail&&detail===canonical?.detail)){
-        const rec=recommendedDetail(selected,duration,weekNum);
+        const rec=editorRecommendation(type,selected,duration,weekNum);
         detail=rec.detail;
       }
       const id=old?.id||'custom_'+crypto.randomUUID(),day=old?.day??UNASSIGNED_DAY,completed=old?.completed??false;
@@ -3012,16 +3018,6 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       document.getElementById('modal-delete-workout').addEventListener('click',()=>deleteWorkout(activeModalWorkoutId));
       document.getElementById('editor-cancel').addEventListener('click',closeWorkoutEditor);
       document.getElementById('workout-editor').addEventListener('close',()=>{activeEditor=null;});
-      document.getElementById('modal-preset').addEventListener('change',e=>{
-        const kind=e.currentTarget.value,ref=findWorkoutRef(activeModalWorkoutId);
-        if(!ref)return;
-        document.getElementById('modal-preset-edit').hidden=kind==='';
-        if(kind==='own')document.getElementById('modal-preset-text').value=ref.workout.detail||'';
-        else if(kind!==''&&modalPresets[Number(kind)]&&!modalPresets[Number(kind)].disabled)document.getElementById('modal-preset-text').value=modalPresets[Number(kind)].detail;
-      });
-      document.getElementById('modal-preset-save').addEventListener('click',()=>{
-        if(!setWorkoutDetail(activeModalWorkoutId,document.getElementById('modal-preset-text').value.trim()))showToast('Rozpis nelze uložit – plán je příliš velký.');
-      });
       document.getElementById('editor-minutes').addEventListener('input',()=>updateEditorDuration(true));
       document.getElementById('editor-brick-zone').addEventListener('change',()=>{
         if(!activeEditor)return;activeEditor.own=false;updateEditorDuration(false,true);
