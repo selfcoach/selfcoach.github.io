@@ -648,10 +648,20 @@
 
         <div class="rounded-xl border border-white/10 bg-[#16161d] p-4">
           <div class="mb-1 text-[11px] font-bold uppercase tracking-wider text-doksy-red">Rozpis tréninku</div>
-          <p id="modal-detail" class="text-sm leading-relaxed text-white"></p>
+          <p id="modal-detail" class="whitespace-pre-line text-sm leading-relaxed text-white"></p>
+          <div id="modal-presets" hidden class="mt-3 space-y-2 border-t border-white/10 pt-3">
+            <label id="modal-preset-label" for="modal-preset" class="block text-xs font-semibold text-doksy-secondary">Vyber variantu intervalů</label>
+            <select id="modal-preset" class="w-full rounded-lg border border-white/20 bg-[#16161d] px-3 py-2 text-sm text-white"></select>
+            <div id="modal-preset-edit" hidden>
+              <label for="modal-preset-text" class="block text-xs text-doksy-secondary">Rozpis můžeš libovolně upravit</label>
+              <textarea id="modal-preset-text" rows="4" maxlength="500" class="mt-1 w-full resize-y rounded-lg border border-white/20 bg-doksy-bg px-3 py-2 text-sm text-white"></textarea>
+              <button id="modal-preset-save" type="button" class="mt-2 w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20">Uložit rozpis</button>
+            </div>
+          </div>
         </div>
 
         <div id="modal-note-wrap" class="rounded-xl border border-white/10 bg-doksy-bg/80 p-3 text-xs leading-relaxed text-doksy-secondary"></div>
+        <div id="modal-brick-note" hidden class="rounded-xl border border-red-500/25 bg-red-500/5 p-3 text-xs text-doksy-secondary">Součást bricku: kolo a běh se přesouvají společně. Splnění eviduješ zvlášť.</div>
         <div id="modal-plan-actions" class="flex flex-wrap gap-2">
           <button id="modal-edit-plan" type="button" class="flex-1 rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 text-xs font-semibold text-white hover:bg-white/20">Upravit plán tréninku</button>
           <button id="modal-delete-workout" type="button" class="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2.5 text-xs font-semibold text-red-300 hover:bg-red-500/20">Odstranit trénink</button>
@@ -689,15 +699,27 @@
       </div>
       <label class="block text-xs font-semibold" for="editor-type">Typ tréninku</label>
       <select id="editor-type" required class="block w-full rounded-lg border border-white/20 bg-[#16161d] px-3 py-3 text-sm text-white"></select>
+      <div id="editor-brick-zone-wrap" hidden>
+        <label for="editor-brick-zone" class="block text-xs font-semibold">Intenzita kola</label>
+        <select id="editor-brick-zone" class="mt-2 w-full rounded-lg border border-white/20 bg-[#16161d] px-3 py-2.5 text-sm text-white">
+          <option value="Z1">Z1 – vytrvalost</option><option value="Z2" selected>Z2 – práh</option><option value="Z3">Z3 – VO2max</option>
+        </select>
+      </div>
       <div>
-        <label for="editor-minutes" class="block text-xs font-semibold">Plánovaná délka (minuty)</label>
+        <label id="editor-duration-label" for="editor-minutes" class="block text-xs font-semibold">Plánovaná délka (minuty)</label>
         <div class="mt-2 flex items-center gap-2">
           <input id="editor-minutes" type="number" inputmode="numeric" min="1" max="1200" step="1" required class="min-w-0 flex-1 rounded-lg border border-white/20 bg-[#16161d] px-3 py-2.5 text-base text-white">
           <span id="editor-duration-preview" class="text-sm text-doksy-secondary"></span>
         </div>
         <p id="editor-recommended" class="mt-1 text-xs text-doksy-secondary"></p>
+        <p id="editor-brick-total" hidden class="mt-2 rounded-lg border border-red-500/25 bg-red-500/5 p-2 text-xs font-semibold text-white"></p>
       </div>
       <div>
+        <div id="editor-presets" hidden class="mb-3">
+          <label id="editor-preset-label" for="editor-preset" class="block text-xs font-semibold">Vyber variantu intervalů</label>
+          <select id="editor-preset" class="mt-2 w-full rounded-lg border border-white/20 bg-[#16161d] px-3 py-2.5 text-sm text-white"></select>
+          <p class="mt-1 text-[11px] text-doksy-secondary">Výběr doplní rozpis níže. Můžeš jej upravit nebo napsat vlastní.</p>
+        </div>
         <label for="editor-detail" class="block text-xs font-semibold">Rozpis tréninku (volitelné)</label>
         <textarea id="editor-detail" rows="4" maxlength="500" placeholder="Vlastní intervaly, cviky nebo poznámka" class="mt-2 w-full resize-y rounded-lg border border-white/20 bg-[#16161d] px-3 py-2.5 text-sm text-white"></textarea>
       </div>
@@ -1150,6 +1172,8 @@
       ...['swim','bike','run'].flatMap(d=>['Z1','Z2','Z3'].map(z=>[d+'_'+z,{discipline:d,zone:z,title:DISC_NAME[d]+' '+({Z1:'Z1',Z2:'Z2 – práh',Z3:'Z3 – VO2max'}[z]),isHardKey:z!=='Z1'}])),
       ['bike_brick',{discipline:'bike',zone:'Z2',title:'Kolo – Brick',isHardKey:true,isBrick:true}],
       ['run_brick',{discipline:'run',zone:'Z2',title:'Běh – Brick',isHardKey:true,isBrick:true}],
+      ...['Z1','Z2','Z3'].map(z=>['brick_bike_'+z,{discipline:'bike',zone:z,title:'Brick – Kolo '+z,isHardKey:z!=='Z1',isBrick:true}]),
+      ['brick_run_easy',{discipline:'run',zone:'Z1',title:'Brick – Běh Z1',isBrick:true}],
       ['strength_legs',{discipline:'strength',zone:'STRENGTH',title:'Síla – Nohy',isLegStrength:true}],
       ['strength_upper',{discipline:'strength',zone:'STRENGTH',title:'Síla – Ruce a střed'}],
       ['strength_full',{discipline:'strength',zone:'STRENGTH',title:'Síla – Celé tělo',isLegStrength:true}],
@@ -1159,10 +1183,12 @@
     function planBytes(plan,activePhaseId='p1',validatorRules=DEFAULT_RULES){
       return new TextEncoder().encode(JSON.stringify({plan,activePhaseId,validatorRules})).length;
     }
-    function customWorkout(type,id,day,duration,detail,completed=false,actualHours=null){
+    function customWorkout(type,id,day,duration,detail,completed=false,actualHours=null,brickId=null){
       if(!Object.hasOwn(WORKOUT_TYPES,type))throw Error('Neplatný typ tréninku');
-      return {id,day,duration,detail,completed,actualHours,customType:type,discipline:'',zone:'',title:'',isHardKey:false,isLegStrength:false,isLightStrength:false,isBrick:false,isOpener:false,isRace:false,note:'',...WORKOUT_TYPES[type]};
+      return {id,day,duration,detail,completed,actualHours,customType:type,discipline:'',zone:'',title:'',isHardKey:false,isLegStrength:false,isLightStrength:false,isBrick:false,isOpener:false,isRace:false,note:'',...WORKOUT_TYPES[type],...(brickId?{brickId}: {})};
     }
+    const BRICK_ID_RE=/^brick_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+    function brickMembers(week,item){return item.brickId?week.workouts.filter(x=>x.brickId===item.brickId).sort((a,b)=>a.discipline==='bike'?-1:b.discipline==='bike'?1:0):[item];}
     function legalDuration(value){return Number.isInteger(value)&&value>=1&&value<=1200;}
     function legalDetail(value){return typeof value==='string'&&value.length<=500;}
     function plannedStats(week){
@@ -1179,7 +1205,7 @@
     function normalizeAccountPlan(input) {
       const plan = createDefaultPlan();
       if (!input || !Array.isArray(input.plan) || input.plan.length !== plan.length) throw Error('Neplatný plán');
-      const ids=new Set();
+      const ids=new Set(),brickIds=new Set();
       for (const phase of plan) {
         const original = input.plan.find(p => p.id === phase.id);
         if (!original || !Array.isArray(original.weeks) || original.weeks.length !== phase.weeks.length) throw Error('Neplatná fáze');
@@ -1203,11 +1229,21 @@
             if(item?.isRace)return {...item,completed:w.completed,actualHours:null};
             if(!customized)return {...item,day,completed:w.completed,actualHours};
             if(!legalDuration(w.duration)||!legalDetail(w.detail))throw Error('Neplatná úprava tréninku');
-            if(w.customType!=null)return customWorkout(w.customType,w.id,day,w.duration,w.detail,w.completed,actualHours);
+            if(w.customType!=null){
+              const paired=typeof w.customType==='string'&&w.customType.startsWith('brick_');
+              if(paired&&(!isCustomId||!BRICK_ID_RE.test(w.brickId||'')))throw Error('Neplatné propojení bricku');
+              if(!paired&&w.brickId!=null)throw Error('Neplatný typ bricku');
+              return customWorkout(w.customType,w.id,day,w.duration,w.detail,w.completed,actualHours,paired?w.brickId:null);
+            }
             if(!item)throw Error('Chybí typ tréninku');
             return {...item,day,duration:w.duration,detail:w.detail,completed:w.completed,actualHours};
           });
           if([...canonical.values()].some(w=>w.isRace)||(!customized&&canonical.size))throw Error('Chybí původní trénink nebo závod');
+          for(const group of new Set(week.workouts.filter(w=>w.brickId).map(w=>w.brickId))){
+            const pair=week.workouts.filter(w=>w.brickId===group);
+            if(brickIds.has(group)||pair.length!==2||pair[0].day!==pair[1].day||!pair.some(w=>w.discipline==='bike')||!pair.some(w=>w.discipline==='run'))throw Error('Neplatná dvojice bricku');
+            brickIds.add(group);
+          }
           if(customized)week.customized=true;
         }
       }
@@ -1532,7 +1568,7 @@
 
     function getBadgeHTML(item) {
       if (item.isRace) return `<span class="rounded bg-white px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-doksy-red">DEN D</span>`;
-      if (item.isBrick) return `<span class="rounded bg-doksy-red px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-white">Z2 BRICK</span>`;
+      if (item.isBrick) return `<span class="rounded bg-doksy-red px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-white">${item.zone} BRICK</span>`;
       if (item.isOpener) return `<span class="rounded bg-doksy-red px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-white">OPENER</span>`;
       if (item.zone === 'Z3') return `<span class="rounded bg-doksy-red px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-white">Z3 VO2MAX</span>`;
       if (item.zone === 'Z2') return `<span class="rounded bg-white px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-black">Z2 PRÁH</span>`;
@@ -1547,7 +1583,7 @@
       card.draggable = !item.isRace;
       card.dataset.workoutId = item.id;
       card.dataset.weekNum = week.num;
-      card.title=item.isRace?item.title:(item.title+" · Plán "+formatMinutes(item.duration)+(item.completed&&item.actualHours!=null?" · Skutečně "+hoursLabel(item.actualHours*60)+" h":""));
+      card.title=item.isRace?item.title:(item.title+" · Plán "+formatMinutes(item.duration)+(item.completed&&item.actualHours!=null?" · Skutečně "+hoursLabel(item.actualHours*60)+" h":"")+(item.brickId?" · Propojený brick":""));
 
       card.innerHTML = `
         <div class="mb-1 flex items-center justify-between gap-1">
@@ -1794,13 +1830,14 @@
         showToast('Na tento den nelze trénink přesunout.');
         return;
       }
-      ref.workout.day = targetDay;
-      // Posunout na konec cílového dne pro přirozené řazení
-      ref.week.workouts.splice(ref.index, 1);
-      ref.week.workouts.push(ref.workout);
+      const moving=brickMembers(ref.week,ref.workout);
+      const ids=new Set(moving.map(x=>x.id));
+      for(const item of moving)item.day=targetDay;
+      // Propojené karty se přesunou v pořadí kolo → běh.
+      ref.week.workouts=ref.week.workouts.filter(x=>!ids.has(x.id)).concat(moving);
       saveState();
       renderAll();
-      showToast(`Přesunuto na ${DAY_FULL[targetDay]}.`);
+      showToast(`${moving.length===2?'Brick přesunut':'Přesunuto'} na ${DAY_FULL[targetDay]}.`);
     }
 
     /* ---------------------------------------------------------
@@ -1824,7 +1861,10 @@
       document.getElementById('modal-duration').textContent = formatMinutes(workout.duration);
       document.getElementById('modal-day-label').textContent = workout.day===UNASSIGNED_DAY?'Nezařazeno':DAY_FULL[workout.day];
       document.getElementById('modal-detail').textContent = workout.detail || 'Bez vlastního rozpisu.';
+      document.getElementById('modal-brick-note').hidden=!workout.brickId;
+      renderModalPresets(workout);
       document.getElementById('modal-plan-actions').hidden=workout.isRace;
+      document.getElementById('modal-delete-workout').textContent=workout.brickId?'Odstranit brick':'Odstranit trénink';
       document.getElementById('modal-unassigned-note').hidden=workout.day!==UNASSIGNED_DAY;
       const hoursForm = document.getElementById('modal-hours-form');
       hoursForm.hidden = workout.isRace || workout.day===UNASSIGNED_DAY;
@@ -1889,7 +1929,83 @@
       activeModalWorkoutId = null;
     }
 
-    let activeEditor=null;
+    // Varianty jsou volitelné příklady, délka práce i pauzy se musí vejít do plánovaného času.
+    const INTERVAL_SPECS={
+      swim_Z2:[[5,1,2,5],[3,.5,3,8],[8,1.5,2,3]],
+      swim_Z3:[[1,.5,4,10],[2,1,3,6],[3,1.5,2,5]],
+      bike_Z2:[[10,3,2,4],[6,2,3,6],[15,4,2,3]],
+      bike_Z3:[[3,3,3,5],[4,3,2,4],[2,2,4,7]],
+      run_Z2:[[6,2,2,5],[4,1.5,3,6],[10,3,2,3]],
+      run_Z3:[[2,2,3,6],[3,2.5,2,5],[4,3,2,4]],
+    };
+    function intervalTime(minutes){return minutes<1?Math.round(minutes*60)+' s':String(minutes).replace('.',',')+' min';}
+    function strengthOptions(item,duration){
+      const light=item.isLightStrength, upper=!item.isLegStrength, full=item.isLegStrength&&/celé tělo/i.test(item.title);
+      const groups=light?[
+        ['Lehká technika','Goblet dřep, přítahy kladky, dead bug'],
+        ['Stabilita','Split squat bez těžké zátěže, boční plank, bird dog'],
+        ['Lehká celotělová síla','Kyčelní most, kliky, přítahy jednoručky']
+      ]:upper?[
+        ['Tah + tlak','Shyby / kladka, šikmé tlaky, plank'],
+        ['Záda + střed','Přítahy jednoručky, tlaky nad hlavou, Pallof press'],
+        ['Ruce a stabilita','Kliky na bradlech nebo kliky, přítahy kladky, dead bug']
+      ]:full?[
+        ['Celé tělo A','Dřep, přítahy jednoručky, kliky, plank'],
+        ['Celé tělo B','Rumunský mrtvý tah, šikmé tlaky, kladka, Pallof press'],
+        ['Jednostranná síla','Bulharský dřep, přítahy jednoručky, tlaky, boční plank']
+      ]:[
+        ['Dřepový základ','Dřep / goblet, rumunský mrtvý tah, výpony lýtek'],
+        ['Jednostranná síla','Bulharský dřep, step-up, výpony lýtek'],
+        ['Zadní řetězec','Rumunský mrtvý tah, hip thrust, výpony lýtek']
+      ];
+      return groups.map(([title,exercises])=>({label:title,detail:exercises+'. '+(light?'2 lehké série na cvik, 8–12 opakování, bez selhání.':'2–3 série na cvik, 8–12 opakování, 1–2 opakování v rezervě, pauzy 2–3 min. Core podle cviku: 20–40 s nebo 6–10 kontrolovaných opakování.')+' Předem rozcvičení, počet sérií přizpůsob času.',disabled:duration<15,min:15}));
+    }
+    function workoutPresets(item,duration){
+      if(!item||item.isRace||!legalDuration(duration))return [];
+      if(item.discipline==='strength')return strengthOptions(item,duration);
+      const specs=item.isOpener?[[2,2,2,3],[1,1.5,3,4],[3,2,2,2]]:INTERVAL_SPECS[item.discipline+'_'+item.zone];
+      if(!specs)return [];
+      const warm=item.discipline==='swim'?8:10, cool=5;
+      const intensity=item.isOpener?'kontrolovaně v Z2, bez únavy před závodem':item.discipline==='swim'?(item.zone==='Z2'?'v kontrolovaném prahovém tempu (CSS)':'rychle nad prahovým tempem, technicky kontrolovaně'):item.discipline==='bike'?(item.zone==='Z2'?'v Z2 u FTP':'v Z3, přibližně 105–115 % FTP podle výkonnosti'):(item.zone==='Z2'?'v kontrolovaném tempu u LT2':'v intenzitě VO2max, ne sprint');
+      const recovery=item.discipline==='swim'?'lehce nebo u stěny':item.discipline==='bike'?'lehké šlapání':'lehký klus';
+      const shortSpecs=item.zone==='Z2'?[[3,1,2,4],[2,1,3,5],[4,1.5,2,3]]:[[1,1,3,5],[2,1.5,2,4],[3,2,2,3]];
+      const fits=([work,rest,minReps])=>duration>=warm+cool+minReps*work+(minReps-1)*rest;
+      const chosen=specs.map((spec,i)=>fits(spec)||item.isOpener?spec:shortSpecs[i]);
+      return chosen.map(([work,rest,minReps,maxReps])=>{
+        const count=Math.min(maxReps,Math.floor((duration-warm-cool+rest)/(work+rest)));
+        const min=Math.ceil(warm+cool+minReps*work+(minReps-1)*rest);
+        const reps=Math.max(minReps,count);
+        const label=reps+' × '+intervalTime(work)+' · pauza '+intervalTime(rest);
+        const detail=warm+' min lehké rozcvičení v Z1. '+reps+' × '+intervalTime(work)+' '+intensity+', mezi úseky '+intervalTime(rest)+' '+recovery+'. Na závěr alespoň '+cool+' min Z1; zbývající čas lehce.'+(item.isBrick&&item.discipline==='bike'?' Ihned navazuje běh.':'');
+        return {label,detail,disabled:count<minReps,min};
+      });
+    }
+    function fillPresetSelect(select,presets){
+      select.replaceChildren();
+      const empty=document.createElement('option');empty.value='';empty.textContent='Vyber ze 3 variant nebo vlastní rozpis';select.appendChild(empty);
+      presets.forEach((preset,i)=>{
+        const option=document.createElement('option');option.value=String(i);option.textContent=(i+1)+'. '+preset.label+(preset.disabled?' (min. '+preset.min+' min)':'');option.disabled=preset.disabled;select.appendChild(option);
+      });
+      const own=document.createElement('option');own.value='own';own.textContent='Vlastní rozpis';select.appendChild(own);
+      select.value='';
+    }
+    function setWorkoutDetail(id,detail){
+      const ref=findWorkoutRef(id);if(!ref||ref.workout.isRace||!legalDetail(detail))return false;
+      const workouts=ref.week.workouts.map(w=>w.id===id?{...w,detail}:w);
+      const candidate=state.plan.map(p=>({...p,weeks:p.weeks.map(w=>w===ref.week?{...w,workouts,customized:true}:w)}));
+      if(planBytes(candidate,state.activePhaseId,state.validatorRules)>MAX_PLAN_BYTES)return false;
+      ref.week.workouts=workouts;ref.week.customized=true;saveState();renderAll();openModal(id);showToast('Rozpis tréninku uložen.');return true;
+    }
+    let modalPresets=[];
+    function renderModalPresets(workout){
+      modalPresets=workoutPresets(workout,workout.duration);
+      const wrap=document.getElementById('modal-presets');wrap.hidden=!modalPresets.length;
+      document.getElementById('modal-preset-edit').hidden=true;
+      document.getElementById('modal-preset-text').value=workout.detail||'';
+      document.getElementById('modal-preset-label').textContent=workout.discipline==='strength'?'3 varianty silového tréninku':'3 varianty intervalů';
+      if(modalPresets.length)fillPresetSelect(document.getElementById('modal-preset'),modalPresets);
+    }
+    let activeEditor=null,editorPresets=[];
     function closeWorkoutEditor(){
       const dlg=document.getElementById('workout-editor');
       if(dlg.open)dlg.close();
@@ -1905,53 +2021,98 @@
       document.getElementById('editor-title').textContent=item?'Upravit trénink':'Přidat trénink';
       document.getElementById('editor-subtitle').textContent=week.label+' · '+week.dates+(item?'':' · Nová karta bude nejdřív v osmém sloupci.');
       document.getElementById('editor-submit').textContent=item?'Uložit změny':'Přidat trénink';
-      select.innerHTML='';
-      if(canonical){const opt=document.createElement('option');opt.value='original';opt.textContent='Původní typ: '+canonical.title;select.appendChild(opt);}
-      else{const opt=document.createElement('option');opt.value='';opt.textContent='Vyber typ tréninku';opt.disabled=true;select.appendChild(opt);}
-      for(const disc of ['swim','bike','run','strength']){
-        const group=document.createElement('optgroup');group.label=DISC_NAME[disc];
-        for(const [key,type] of Object.entries(WORKOUT_TYPES))if(type.discipline===disc){const opt=document.createElement('option');opt.value=key;opt.textContent=type.title;group.appendChild(opt);}
-        select.appendChild(group);
+      select.replaceChildren();
+      const option=(parent,key,label)=>{const opt=document.createElement('option');opt.value=key;opt.textContent=label;parent.appendChild(opt);return opt;};
+      if(item?.brickId){
+        option(select,item.discipline==='bike'?'brick':item.customType,item.discipline==='bike'?'Brick – kolo':'Brick – běh');
+      }else{
+        if(canonical)option(select,'original','Původní typ: '+canonical.title);
+        else option(select,'','Vyber typ tréninku').disabled=true;
+        for(const disc of ['swim','bike','run','strength']){
+          const group=document.createElement('optgroup');group.label=DISC_NAME[disc];
+          for(const [key,type] of Object.entries(WORKOUT_TYPES)){
+            if(type.discipline===disc&&(!type.isBrick||item?.customType===key))option(group,key,type.title);
+          }
+          select.appendChild(group);
+        }
+        // Brick je nová dvojice; nevytváří se jako vedlejší efekt změny existující samostatné jednotky.
+        if(!item){const group=document.createElement('optgroup');group.label='Brick';option(group,'brick','Brick – kolo + 30 min běh');select.appendChild(group);}
       }
-      select.value=item?(item.customType||'original'):'';
+      select.value=item?(item.brickId&&item.discipline==='bike'?'brick':item.customType||'original'):'';
+      document.getElementById('editor-brick-zone').value=item?.brickId&&item.discipline==='bike'?item.zone:'Z2';
       document.getElementById('editor-minutes').value=item?item.duration:60;
       document.getElementById('editor-detail').value=item?.detail||'';
       document.getElementById('editor-recommended').textContent=canonical?'Původní doporučená délka: '+formatMinutes(canonical.duration):'Délka se ihned započítá do plánovaného objemu týdne.';
       document.getElementById('editor-error').hidden=true;
-      updateEditorDuration();
+      editorPresets=[];
+      updateEditorDuration(false);
       dlg.showModal();
     }
-    function updateEditorDuration(){
-      const value=document.getElementById('editor-minutes').valueAsNumber;
-      document.getElementById('editor-duration-preview').textContent=legalDuration(value)?formatMinutes(value):'';
+    function editorSelectedType(){
+      const type=document.getElementById('editor-type').value;
+      if(type==='brick')return WORKOUT_TYPES['brick_bike_'+document.getElementById('editor-brick-zone').value];
+      if(type==='original')return RECOMMENDED_BY_ID.get(activeEditor?.workoutId);
+      return Object.hasOwn(WORKOUT_TYPES,type)?WORKOUT_TYPES[type]:null;
     }
-    function saveWorkoutEditor(type,duration,detail){
+    function updateEditorDuration(preserveSelection=true){
+      const value=document.getElementById('editor-minutes').valueAsNumber, type=document.getElementById('editor-type').value;
+      const isBrick=type==='brick', isAddingBrick=isBrick&&!activeEditor?.workoutId;
+      document.getElementById('editor-brick-zone-wrap').hidden=!isBrick;
+      document.getElementById('editor-duration-label').textContent=isBrick?'Délka kola (minuty)':'Plánovaná délka (minuty)';
+      document.getElementById('editor-duration-preview').textContent=legalDuration(value)?formatMinutes(value):'';
+      const total=document.getElementById('editor-brick-total');
+      total.hidden=!isAddingBrick;total.textContent=legalDuration(value)?'Kolo '+formatMinutes(value)+' + běh 30 min = '+formatMinutes(value+30):'K délce kola připočteme 30 min běhu.';
+      const select=document.getElementById('editor-preset'),field=document.getElementById('editor-detail');
+      const previous=select.value,oldPreset=editorPresets[Number(previous)];
+      const auto=preserveSelection&&previous!==''&&previous!=='own'&&oldPreset&&field.value===oldPreset.detail;
+      const item=editorSelectedType();
+      editorPresets=workoutPresets(item,value);
+      document.getElementById('editor-presets').hidden=!editorPresets.length;
+      document.getElementById('editor-preset-label').textContent=item?.discipline==='strength'?'3 varianty silového tréninku':'3 varianty intervalů';
+      if(editorPresets.length){
+        fillPresetSelect(select,editorPresets);
+        if(auto){const replacement=editorPresets[Number(previous)];if(replacement&&!replacement.disabled){select.value=previous;field.value=replacement.detail;}else field.value='';}
+        else if(preserveSelection&&previous==='own')select.value='own';
+      }else if(auto)field.value='';
+    }
+    function saveWorkoutEditor(type,duration,detail,brickZone='Z2'){
       if(!activeEditor)return false;
       const {weekNum,workoutId}=activeEditor,ref=findWeekRef(weekNum),existing=workoutId?findWorkoutRef(workoutId):null;
       if(!ref||(workoutId&&(!existing||existing.week!==ref.week||existing.workout.isRace))||!legalDuration(duration)||!legalDetail(detail))return false;
       const week=ref.week,old=existing?.workout,canonical=old?RECOMMENDED_BY_ID.get(old.id):null;
-      if(!old&&week.workouts.length>=MAX_WEEK_WORKOUTS)return false;
+      const addingBrick=type==='brick'&&!old;
+      if(!old&&week.workouts.length+(addingBrick?2:1)>MAX_WEEK_WORKOUTS)return false;
+      if(type==='brick'&&!['Z1','Z2','Z3'].includes(brickZone))return false;
+      if(old?.brickId&&(old.discipline==='bike'?type!=='brick':type!=='brick_run_easy'))return false;
+      if(type==='brick'&&old&&!old.brickId)return false;
+      if(type.startsWith('brick_')&&!old?.brickId)return false;
       const id=old?.id||'custom_'+crypto.randomUUID(),day=old?.day??UNASSIGNED_DAY,completed=old?.completed??false;
-      // Úprava plánu nesmí přepsat už odtrénovaný čas.
       const actualHours=old?.actualHours??(completed&&duration!==old.duration?old.duration/60:null);
-      let item;
-      if(type==='original'&&canonical&&!canonical.isRace)item={...canonical,day,duration,detail,completed,actualHours};
-      else if(Object.hasOwn(WORKOUT_TYPES,type))item=customWorkout(type,id,day,duration,detail,completed,actualHours);
+      let item,run=null;
+      if(addingBrick){
+        const brickId='brick_'+crypto.randomUUID();
+        item=customWorkout('brick_bike_'+brickZone,id,day,duration,detail,false,null,brickId);
+        run=customWorkout('brick_run_easy','custom_'+crypto.randomUUID(),day,30,'Ihned po kole: 30 min lehkého běhu v Z1. Soustřeď se na plynulý přechod.',false,null,brickId);
+      }else if(type==='brick'&&old?.brickId)item=customWorkout('brick_bike_'+brickZone,id,day,duration,detail,completed,actualHours,old.brickId);
+      else if(type==='original'&&canonical&&!canonical.isRace)item={...canonical,day,duration,detail,completed,actualHours};
+      else if(Object.hasOwn(WORKOUT_TYPES,type)&&(!WORKOUT_TYPES[type].isBrick||old?.customType===type))item=customWorkout(type,id,day,duration,detail,completed,actualHours,old?.brickId);
       else return false;
-      const workouts=old?week.workouts.map(w=>w.id===id?item:w):[...week.workouts,item];
+      const workouts=old?week.workouts.map(w=>w.id===id?item:w):[...week.workouts,item,...(run?[run]:[])];
       const candidate=state.plan.map(p=>({...p,weeks:p.weeks.map(w=>w===week?{...w,workouts,customized:true}:w)}));
       if(planBytes(candidate,state.activePhaseId,state.validatorRules)>MAX_PLAN_BYTES)return false;
       week.workouts=workouts;week.customized=true;
       saveState();closeWorkoutEditor();renderAll();
-      showToast(old?'Trénink upraven.':'Trénink přidán – vyber den v týdnu.');
+      showToast(old?'Trénink upraven.':addingBrick?'Brick přidán – přesuň jednu z karet na den.':'Trénink přidán – vyber den v týdnu.');
       return true;
     }
     function deleteWorkout(id){
       const ref=findWorkoutRef(id);
       if(!ref||ref.workout.isRace)return false;
-      if(!confirm(ref.workout.completed?'Odstranit tento splněný trénink včetně odtrénovaných hodin?':'Odstranit tento trénink z týdne?'))return false;
-      ref.week.workouts.splice(ref.index,1);ref.week.customized=true;
-      saveState();closeModal();renderAll();showToast('Trénink odstraněn.');
+      const members=brickMembers(ref.week,ref.workout),isPair=members.length===2,hasCompleted=members.some(x=>x.completed);
+      const message=(isPair?'Odstranit celý brick (kolo i běh)':'Odstranit tento trénink')+(hasCompleted?' včetně zaznamenaných odtrénovaných hodin?':' z týdne?');
+      if(!confirm(message))return false;
+      const ids=new Set(members.map(x=>x.id));ref.week.workouts=ref.week.workouts.filter(x=>!ids.has(x.id));ref.week.customized=true;
+      saveState();closeModal();renderAll();showToast(isPair?'Brick odstraněn.':'Trénink odstraněn.');
       return true;
     }
 
@@ -1996,16 +2157,35 @@
       document.getElementById('modal-delete-workout').addEventListener('click',()=>deleteWorkout(activeModalWorkoutId));
       document.getElementById('editor-cancel').addEventListener('click',closeWorkoutEditor);
       document.getElementById('workout-editor').addEventListener('close',()=>{activeEditor=null;});
-      document.getElementById('editor-minutes').addEventListener('input',updateEditorDuration);
+      document.getElementById('modal-preset').addEventListener('change',e=>{
+        const kind=e.currentTarget.value,ref=findWorkoutRef(activeModalWorkoutId);
+        if(!ref)return;
+        document.getElementById('modal-preset-edit').hidden=kind==='';
+        if(kind==='own')document.getElementById('modal-preset-text').value=ref.workout.detail||'';
+        else if(kind!==''&&modalPresets[Number(kind)]&&!modalPresets[Number(kind)].disabled)document.getElementById('modal-preset-text').value=modalPresets[Number(kind)].detail;
+      });
+      document.getElementById('modal-preset-save').addEventListener('click',()=>{
+        if(!setWorkoutDetail(activeModalWorkoutId,document.getElementById('modal-preset-text').value.trim()))showToast('Rozpis nelze uložit – plán je příliš velký.');
+      });
+      document.getElementById('editor-minutes').addEventListener('input',()=>updateEditorDuration(true));
+      document.getElementById('editor-brick-zone').addEventListener('change',()=>{
+        document.getElementById('editor-detail').value='';updateEditorDuration(false);
+      });
       document.getElementById('editor-type').addEventListener('change',()=>{
         const original=activeEditor?.workoutId?RECOMMENDED_BY_ID.get(activeEditor.workoutId):null;
         document.getElementById('editor-detail').value=document.getElementById('editor-type').value==='original'?(original?.detail||''):'';
+        updateEditorDuration(false);
+      });
+      document.getElementById('editor-preset').addEventListener('change',e=>{
+        const choice=e.currentTarget.value;
+        if(choice==='own')document.getElementById('editor-detail').focus();
+        else if(choice!==''&&editorPresets[Number(choice)]&&!editorPresets[Number(choice)].disabled)document.getElementById('editor-detail').value=editorPresets[Number(choice)].detail;
       });
       document.getElementById('workout-editor-form').addEventListener('submit',e=>{
         e.preventDefault();
         if(!e.currentTarget.reportValidity())return;
-        if(!saveWorkoutEditor(document.getElementById('editor-type').value,document.getElementById('editor-minutes').valueAsNumber,document.getElementById('editor-detail').value.trim())){
-          const error=document.getElementById('editor-error');error.textContent='Změnu nelze uložit. Zkontroluj typ, délku a velikost plánu.';error.hidden=false;
+        if(!saveWorkoutEditor(document.getElementById('editor-type').value,document.getElementById('editor-minutes').valueAsNumber,document.getElementById('editor-detail').value.trim(),document.getElementById('editor-brick-zone').value)){
+          const error=document.getElementById('editor-error');error.textContent='Změnu nelze uložit. Zkontroluj typ, délku a limit 30 jednotek týdně (brick = 2).';error.hidden=false;
         }
       });
       const actualHoursInput = document.getElementById('modal-hours');
