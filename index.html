@@ -248,6 +248,8 @@
       }
     }
 
+    #modal-plan-actions[hidden], #modal-toggle-done[hidden], #modal-hours-form[hidden], #modal-unassigned-note[hidden] { display:none !important; }
+    #workout-editor::backdrop { background:rgba(0,0,0,.75); }
     /* Modal animace */
     .modal-backdrop {
       opacity: 0;
@@ -350,7 +352,7 @@
     </div>
   </header>
 
-  <main id="plan-page" class="mx-auto max-w-[1440px] px-4 pb-16 pt-6 sm:px-6">
+  <main id="plan-page" class="mx-auto max-w-[1600px] px-4 pb-16 pt-6 sm:px-6">
 
     <!-- =========================================================
          2. HERO SEKCE + KPI KARTY + INTERAKTIVNÍ GRAF OBJEMU
@@ -367,7 +369,7 @@
           </h1>
           <p class="mt-2 max-w-3xl text-sm leading-relaxed text-doksy-secondary">
             Postaveno na <strong class="text-white">3-zónovém Seilerově modelu</strong> (polarizovaný základ → pyramidální specifika, rytmus 3:1).
-            Všechny tréninky v rámci týdne můžeš <strong class="text-white">libovolně přesouvat metodou táhni a pusť</strong> (na mobilu kliknutím na kartu) — živý profi validátor ti hned ohlídá rozestupy těžkých jednotek i volné dny.
+            Výchozí rozpis je doporučený. <strong class="text-white">Uprav délku, složení i rozložení tréninků podle sebe</strong> — validátor průběžně kontroluje zařazené jednotky.
           </p>
         </div>
       </div>
@@ -381,13 +383,13 @@
         </div>
         <div class="rounded-xl border border-white/10 bg-doksy-panel p-4">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-doksy-muted">Průměrný objem</div>
-          <div class="mt-1 font-display text-2xl font-bold text-white sm:text-3xl">10,1 h <span class="text-base font-normal text-doksy-secondary">/ týden</span></div>
+          <div class="mt-1 font-display text-2xl font-bold text-white sm:text-3xl"><span id="kpi-average-hours">10,1 h</span> <span class="text-base font-normal text-doksy-secondary">/ týden</span></div>
           <div class="mt-0.5 text-xs text-doksy-secondary">Včetně silového tréninku</div>
         </div>
         <div class="rounded-xl border border-doksy-red/35 bg-doksy-panel p-4">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-doksy-red">Vrchol (PEAK)</div>
-          <div class="mt-1 font-display text-2xl font-bold text-white sm:text-3xl">15,0 h <span class="text-base font-semibold text-doksy-secondary">(T13)</span></div>
-          <div class="mt-0.5 text-xs text-doksy-secondary">22. 3. – 28. 3. 2027</div>
+          <div class="mt-1 font-display text-2xl font-bold text-white sm:text-3xl"><span id="kpi-peak-hours">15,0 h</span> <span id="kpi-peak-week" class="text-base font-semibold text-doksy-secondary">(T13)</span></div>
+          <div id="kpi-peak-dates" class="mt-0.5 text-xs text-doksy-secondary">22. 3. – 28. 3. 2027</div>
         </div>
         <div class="rounded-xl border border-white/10 bg-doksy-panel p-4">
           <div class="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-doksy-muted">
@@ -474,16 +476,16 @@
          ========================================================= -->
     <section class="mb-10 rounded-2xl border border-white/10 bg-doksy-panel p-2 sm:p-4">
       <div class="mb-2 flex items-center justify-between px-2 text-[11px] text-doksy-muted">
-        <span>Tip: Tréninkovou kartu přetáhni na jiný den v rámci stejného týdne. Kliknutím otevřeš detail, splnění a rychlý přesun.</span>
-        <span class="hidden sm:inline">← Na menších obrazovkách posouvej tabulku vodorovně →</span>
+        <span>Klikni na trénink pro úpravu nebo splnění. Nové jednotky přidej vpravo a přetáhni je na den (na mobilu použij výběr dne).</span>
+        <span class="hidden sm:inline">← Posouvej tabulku vodorovně →</span>
       </div>
 
       <div class="overflow-x-auto pb-2">
-        <div class="min-w-[1080px]">
+        <div class="min-w-[1360px]">
           <!-- Záhlaví dnů -->
-          <div class="mb-2 grid grid-cols-[235px_repeat(7,minmax(0,1fr))] gap-2 px-1">
+          <div class="mb-2 grid grid-cols-[215px_repeat(7,minmax(0,1fr))_220px] gap-2 px-1">
             <div class="sticky-week-col rounded-lg bg-doksy-panel px-3 py-2 text-[11px] font-bold uppercase tracking-widest text-doksy-muted">
-              Týden / Souhrn
+              Týden / Odtrénováno
             </div>
             <div class="rounded-lg bg-[#121217] py-2 text-center text-xs font-bold uppercase tracking-widest text-doksy-secondary">PO</div>
             <div class="rounded-lg bg-[#121217] py-2 text-center text-xs font-bold uppercase tracking-widest text-doksy-secondary">ÚT</div>
@@ -492,6 +494,7 @@
             <div class="rounded-lg bg-[#121217] py-2 text-center text-xs font-bold uppercase tracking-widest text-doksy-secondary">PÁ</div>
             <div class="rounded-lg bg-[#18181f] py-2 text-center text-xs font-bold uppercase tracking-widest text-white">SO</div>
             <div class="rounded-lg bg-[#18181f] py-2 text-center text-xs font-bold uppercase tracking-widest text-white">NE</div>
+            <div class="rounded-lg bg-doksy-panel py-2 text-center text-xs font-bold uppercase tracking-widest text-white">Plán / nové tréninky</div>
           </div>
 
           <!-- Řádky týdnů aktivní fáze -->
@@ -632,7 +635,7 @@
       <div class="space-y-4 p-5">
         <div class="grid grid-cols-2 gap-3">
           <div class="rounded-xl border border-white/10 bg-doksy-bg p-3">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-doksy-muted">Délka tréninku</div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-doksy-muted">Plánovaná délka</div>
             <div id="modal-duration" class="mt-0.5 font-display text-2xl font-bold text-white"></div>
           </div>
           <div class="rounded-xl border border-white/10 bg-doksy-bg p-3">
@@ -647,6 +650,11 @@
         </div>
 
         <div id="modal-note-wrap" class="rounded-xl border border-white/10 bg-doksy-bg/80 p-3 text-xs leading-relaxed text-doksy-secondary"></div>
+        <div id="modal-plan-actions" class="flex flex-wrap gap-2">
+          <button id="modal-edit-plan" type="button" class="flex-1 rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 text-xs font-semibold text-white hover:bg-white/20">Upravit plán tréninku</button>
+          <button id="modal-delete-workout" type="button" class="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2.5 text-xs font-semibold text-red-300 hover:bg-red-500/20">Odstranit trénink</button>
+        </div>
+        <p id="modal-unassigned-note" hidden class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">Nejdřív vyber den níže nebo přetáhni kartu z osmého sloupce do týdne.</p>
 
         <!-- Skutečný odtrénovaný čas (nepovinný) -->
         <form id="modal-hours-form" class="rounded-xl border border-white/10 bg-doksy-bg p-3">
@@ -671,6 +679,30 @@
     </div>
   </div>
 
+  <dialog id="workout-editor" aria-labelledby="editor-title" class="max-w-lg rounded-2xl border border-white/15 bg-[#101015] p-0 text-white shadow-2xl backdrop:bg-black/75" style="width:min(92vw,32rem);margin:auto;max-height:92dvh;overflow-y:auto;color-scheme:dark">
+    <form id="workout-editor-form" class="space-y-4 p-5">
+      <div class="flex items-start justify-between gap-3">
+        <div><h2 id="editor-title" class="font-display text-2xl font-bold uppercase">Přidat trénink</h2><p id="editor-subtitle" class="mt-1 text-xs text-doksy-secondary"></p></div>
+        <button id="editor-cancel" type="button" aria-label="Zavřít úpravu" class="rounded-lg border border-white/15 px-3 py-1.5 text-sm text-doksy-secondary">✕</button>
+      </div>
+      <label class="block text-xs font-semibold" for="editor-type">Typ tréninku</label>
+      <select id="editor-type" required class="block w-full rounded-lg border border-white/20 bg-[#16161d] px-3 py-3 text-sm text-white"></select>
+      <div>
+        <label for="editor-minutes" class="block text-xs font-semibold">Plánovaná délka (minuty)</label>
+        <div class="mt-2 flex items-center gap-2">
+          <input id="editor-minutes" type="number" inputmode="numeric" min="1" max="1200" step="1" required class="min-w-0 flex-1 rounded-lg border border-white/20 bg-[#16161d] px-3 py-2.5 text-base text-white">
+          <span id="editor-duration-preview" class="text-sm text-doksy-secondary"></span>
+        </div>
+        <p id="editor-recommended" class="mt-1 text-xs text-doksy-secondary"></p>
+      </div>
+      <div>
+        <label for="editor-detail" class="block text-xs font-semibold">Rozpis tréninku (volitelné)</label>
+        <textarea id="editor-detail" rows="4" maxlength="500" placeholder="Vlastní intervaly, cviky nebo poznámka" class="mt-2 w-full resize-y rounded-lg border border-white/20 bg-[#16161d] px-3 py-2.5 text-sm text-white"></textarea>
+      </div>
+      <p id="editor-error" hidden role="alert" class="text-xs text-red-300"></p>
+      <button id="editor-submit" type="submit" class="w-full rounded-xl bg-white px-4 py-3 text-sm font-bold text-black hover:bg-zinc-200">Přidat trénink</button>
+    </form>
+  </dialog>
   <!-- Toast notifikace -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 rounded-xl border border-white/15 bg-[#16161d] px-4 py-2.5 text-xs font-semibold text-white shadow-2xl"></div>
 
@@ -1108,6 +1140,33 @@
       return Object.fromEntries(VALIDATOR_RULES.map(rule => [rule.id, typeof raw?.[rule.id] === 'boolean' ? raw[rule.id] : true]));
     }
 
+    // Doporučený plán je neměnná reference. Nové jednotky mají vlastní ID.
+    const UNASSIGNED_DAY = 7;
+    const MAX_WEEK_WORKOUTS = 30;
+    const MAX_PLAN_BYTES = 280000;
+    const WORKOUT_TYPES = Object.fromEntries([
+      ...['swim','bike','run'].flatMap(d=>['Z1','Z2','Z3'].map(z=>[d+'_'+z,{discipline:d,zone:z,title:DISC_NAME[d]+' '+({Z1:'Z1',Z2:'Z2 – práh',Z3:'Z3 – VO2max'}[z]),isHardKey:z!=='Z1'}])),
+      ['bike_brick',{discipline:'bike',zone:'Z2',title:'Kolo – Brick',isHardKey:true,isBrick:true}],
+      ['run_brick',{discipline:'run',zone:'Z2',title:'Běh – Brick',isHardKey:true,isBrick:true}],
+      ['strength_legs',{discipline:'strength',zone:'STRENGTH',title:'Síla – Nohy',isLegStrength:true}],
+      ['strength_upper',{discipline:'strength',zone:'STRENGTH',title:'Síla – Ruce a střed'}],
+      ['strength_full',{discipline:'strength',zone:'STRENGTH',title:'Síla – Celé tělo',isLegStrength:true}],
+      ['strength_light',{discipline:'strength',zone:'STRENGTH',title:'Síla – Celé tělo (lehká)',isLegStrength:true,isLightStrength:true}],
+    ]);
+    const RECOMMENDED_BY_ID = new Map(createDefaultPlan().flatMap(p=>p.weeks.flatMap(w=>w.workouts.map(item=>[item.id,item]))));
+    function planBytes(plan,activePhaseId='p1',validatorRules=DEFAULT_RULES){
+      return new TextEncoder().encode(JSON.stringify({plan,activePhaseId,validatorRules})).length;
+    }
+    function customWorkout(type,id,day,duration,detail,completed=false,actualHours=null){
+      if(!Object.hasOwn(WORKOUT_TYPES,type))throw Error('Neplatný typ tréninku');
+      return {id,day,duration,detail,completed,actualHours,customType:type,discipline:'',zone:'',title:'',isHardKey:false,isLegStrength:false,isLightStrength:false,isBrick:false,isOpener:false,isRace:false,note:'',...WORKOUT_TYPES[type]};
+    }
+    function legalDuration(value){return Number.isInteger(value)&&value>=1&&value<=1200;}
+    function legalDetail(value){return typeof value==='string'&&value.length<=500;}
+    function plannedStats(week){
+      const plannedMin=workoutStats([week]).plannedMin,recommendedMin=week.targetHours*60;
+      return {plannedMin,recommendedMin,pct:recommendedMin?100*plannedMin/recommendedMin:0,unassigned:week.workouts.filter(x=>x.day===UNASSIGNED_DAY).length};
+    }
     let state = {
       validatorRules: {...DEFAULT_RULES},
       plan: createDefaultPlan(),
@@ -1118,24 +1177,41 @@
     function normalizeAccountPlan(input) {
       const plan = createDefaultPlan();
       if (!input || !Array.isArray(input.plan) || input.plan.length !== plan.length) throw Error('Neplatný plán');
+      const ids=new Set();
       for (const phase of plan) {
         const original = input.plan.find(p => p.id === phase.id);
         if (!original || !Array.isArray(original.weeks) || original.weeks.length !== phase.weeks.length) throw Error('Neplatná fáze');
         for (const week of phase.weeks) {
           const supplied = original.weeks.find(w => w.num === week.num);
-          if (!supplied || !Array.isArray(supplied.workouts) || supplied.workouts.length !== week.workouts.length) throw Error('Neplatný týden');
+          const customized=supplied?.customized===true;
+          if (!supplied || !Array.isArray(supplied.workouts) || supplied.workouts.length>MAX_WEEK_WORKOUTS || (!customized && supplied.workouts.length !== week.workouts.length)) throw Error('Neplatný týden');
           const canonical = new Map(week.workouts.map(w => [w.id, w]));
           week.workouts = supplied.workouts.map(w => {
+            if(!w||typeof w.id!=='string'||ids.has(w.id)||typeof w.completed!=='boolean')throw Error('Neplatné ID tréninku');
+            ids.add(w.id);
             const item = canonical.get(w.id);
-            if (!item || !Number.isInteger(w.day) || w.day < 0 || w.day > 6 || (week.lockedDays || []).includes(w.day) || typeof w.completed !== 'boolean') throw Error('Neplatný trénink');
+            const isCustomId=/^custom_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(w.id);
+            if(!item&&(!customized||!isCustomId||!Object.hasOwn(WORKOUT_TYPES,w.customType)))throw Error('Neplatný trénink');
             canonical.delete(w.id);
-            const actualHours = w.actualHours ?? null;
-            if (actualHours !== null && (!Number.isFinite(actualHours) || actualHours < 0 || actualHours > 20 || item.isRace)) throw Error('Neplatná délka tréninku');
-            return {...item, day:item.isRace ? item.day : w.day, completed:w.completed, actualHours};
+            const day=item?.isRace?item.day:w.day;
+            if(!Number.isInteger(day)||day<0||day>(customized?UNASSIGNED_DAY:6)||(week.lockedDays||[]).includes(day))throw Error('Neplatný den');
+            const actualHours=w.actualHours??null;
+            if(actualHours!==null&&(!Number.isFinite(actualHours)||actualHours<0||actualHours>20||item?.isRace))throw Error('Neplatná délka tréninku');
+            if(day===UNASSIGNED_DAY&&(w.completed||actualHours!==null))throw Error('Nezařazený trénink nemůže být splněný');
+            if(item?.isRace)return {...item,completed:w.completed,actualHours:null};
+            if(!customized)return {...item,day,completed:w.completed,actualHours};
+            if(!legalDuration(w.duration)||!legalDetail(w.detail))throw Error('Neplatná úprava tréninku');
+            if(w.customType!=null)return customWorkout(w.customType,w.id,day,w.duration,w.detail,w.completed,actualHours);
+            if(!item)throw Error('Chybí typ tréninku');
+            return {...item,day,duration:w.duration,detail:w.detail,completed:w.completed,actualHours};
           });
+          if([...canonical.values()].some(w=>w.isRace)||(!customized&&canonical.size))throw Error('Chybí původní trénink nebo závod');
+          if(customized)week.customized=true;
         }
       }
-      return {plan, activePhaseId:plan.some(p => p.id === input.activePhaseId) ? input.activePhaseId : 'p1', validatorRules:normalizeRules(input.validatorRules)};
+      const result={plan, activePhaseId:plan.some(p => p.id === input.activePhaseId) ? input.activePhaseId : 'p1', validatorRules:normalizeRules(input.validatorRules)};
+      if(planBytes(result.plan,result.activePhaseId,result.validatorRules)>MAX_PLAN_BYTES)throw Error('Plán je příliš velký');
+      return result;
     }
     function loadState() {
       try {
@@ -1216,7 +1292,7 @@
         if (flags[id]) issues.push({id,kind:VALIDATOR_RULES.find(r => r.id === id).severity,text});
       };
       const byDay = Array.from({length:7},()=>[]);
-      for (const item of week.workouts) byDay[item.day].push(item);
+      for (const item of week.workouts) if (item.day>=0&&item.day<7) byDay[item.day].push(item);
       const dayName = i => DAY_LABELS[i];
       const isRace = x => x.isRace || x.discipline === 'race';
       const heavyLeg = x => x.discipline === 'strength' && x.isLegStrength && !x.isLightStrength;
@@ -1264,7 +1340,7 @@
       }
       const warnings=issues.filter(x=>x.kind==='warn').length, tips=issues.length-warnings;
       const enabled=VALIDATOR_RULES.filter(r=>flags[r.id]).length;
-      return {ok:issues.length===0,warnings,tips,enabled,issues};
+      return {ok:issues.length===0,warnings,tips,enabled,issues,unassigned:week.workouts.filter(x=>x.day===UNASSIGNED_DAY).length};
     }
 
     function updateValidatorControls(){
@@ -1300,7 +1376,7 @@
 
     function validationLabel(val){
       if(!val.enabled)return 'Kontrola vypnutá';
-      if(val.ok)return '✓ Rozložení OK';
+      if(val.ok)return val.unassigned?'✓ Zařazené OK':'✓ Rozložení OK';
       return (val.warnings ? '⚠ Varování: '+val.warnings:'')+(val.warnings&&val.tips?' · ':'')+(val.tips?'Tipy: '+val.tips:'');
     }
 
@@ -1357,19 +1433,24 @@
       document.getElementById('kpi-completed-count').textContent = progressHours(stats);
       document.getElementById('kpi-completed-pct').textContent = pctLabel(stats.pct);
       document.getElementById('kpi-completed-bar').style.width = `${stats.pct}%`;
+      const weeks=state.plan.flatMap(p=>p.weeks),peak=weeks.reduce((a,b)=>workoutStats([b]).plannedMin>workoutStats([a]).plannedMin?b:a);
+      document.getElementById('kpi-average-hours').textContent=formatHoursDecimal(stats.plannedMin/weeks.length);
+      document.getElementById('kpi-peak-hours').textContent=formatHoursDecimal(workoutStats([peak]).plannedMin);
+      document.getElementById('kpi-peak-week').textContent='(T'+peak.num+')';
+      document.getElementById('kpi-peak-dates').textContent=peak.dates+' 2027';
     }
 
     function renderVolumeChart() {
       const container = document.getElementById('volume-chart');
       container.innerHTML = '';
-      const maxHours = 15.5;
+      const maxHours = Math.max(15.5,...state.plan.flatMap(p=>p.weeks.map(w=>workoutStats([w]).plannedMin/60*1.04)));
 
       for (const phase of state.plan) {
         const isActivePhase = phase.id === state.activePhaseId;
         for (const week of phase.weeks) {
           const stats = workoutStats([week]);
           const hours = stats.plannedMin / 60;
-          const heightPct = Math.max(18, Math.round((hours / maxHours) * 100));
+          const heightPct = Math.max(hours>0?4:0, Math.round((hours / maxHours) * 100));
 
           const isPeakOrRace = week.tag === 'PEAK' || week.tag === 'ZÁVOD';
           const isDeload = week.tag === 'DELOAD';
@@ -1384,7 +1465,7 @@
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'group flex h-full flex-col items-center justify-end gap-1 focus:outline-none';
-          btn.title = `T${week.num} (${week.dates}): ${progressHours(stats)} · ${pctLabel(stats.pct)} splněno · ${validationLabel(validateWeek(week))}${week.tag ? ' · ' + week.tag : ''}`;
+          btn.title = `T${week.num} (${week.dates}): ${progressHours(stats)} · ${pctLabel(stats.pct)} splněno · plán ${pctLabel(plannedStats(week).pct)} doporučení · ${validationLabel(validateWeek(week))}${week.tag ? ' · ' + week.tag : ''}`;
           btn.innerHTML = `
             <span class="hidden text-[9px] font-bold text-doksy-muted transition group-hover:text-white sm:inline">${hours.toFixed(0)}</span>
             <div class="relative w-full overflow-hidden rounded-t-[4px] transition-all duration-200 ${barColor}" style="height: ${heightPct}%"><div class="absolute inset-x-0 bottom-0 bg-emerald-500" style="height: ${stats.pct}%"></div></div>
@@ -1457,6 +1538,46 @@
       return `<span class="rounded bg-white/10 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-zinc-300">Z1</span>`;
     }
 
+    function makeWorkoutCard(item,week) {
+      const card = document.createElement('div');
+      const isDim = item.day!==UNASSIGNED_DAY && !matchesFilter(item, state.activeFilter);
+      card.className = `workout-card ${getCardClasses(item)} ${item.completed ? 'completed' : ''} ${isDim ? 'dimmed' : ''}`;
+      card.draggable = !item.isRace;
+      card.dataset.workoutId = item.id;
+      card.dataset.weekNum = week.num;
+      card.title=item.isRace?item.title:(item.title+" · Plán "+formatMinutes(item.duration)+(item.completed&&item.actualHours!=null?" · Skutečně "+hoursLabel(item.actualHours*60)+" h":""));
+
+      card.innerHTML = `
+        <div class="mb-1 flex items-center justify-between gap-1">
+          ${getBadgeHTML(item)}
+          <span class="text-[10px] font-semibold ${item.isRace ? 'text-white' : 'text-doksy-secondary'}">${item.completed && item.actualHours != null ? hoursLabel(item.actualHours * 60) + ' h' : formatMinutes(item.duration)}</span>
+        </div>
+        <div class="card-title flex items-start gap-1.5 text-[12px] font-semibold leading-snug text-white">
+          <span class="mt-0.5 ${item.isRace ? 'text-white' : 'text-doksy-secondary'}">${ICONS[item.discipline] || ''}</span>
+          <span class="flex-1">${item.title}</span>
+        </div>
+        ${
+          item.completed
+            ? `<div class="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-white text-black shadow">
+                <svg class="h-2.5 w-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M20 6L9 17l-5-5"/></svg>
+              </div>`
+            : ''
+        }
+      `;
+
+      // Drag events
+      card.addEventListener('dragstart', onDragStart);
+      card.addEventListener('dragend', onDragEnd);
+      // Click -> otevřít modal
+      card.addEventListener('click', () => openModal(item.id));
+      card.tabIndex=0;
+      card.setAttribute("role","button");
+      card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openModal(item.id);}});
+
+
+      return card;
+    }
+
     function renderActivePhase() {
       const phase = state.plan.find((p) => p.id === state.activePhaseId) || state.plan[0];
       document.getElementById('phase-badge').textContent = phase.code;
@@ -1484,7 +1605,7 @@
 
       for (const week of phase.weeks) {
         const stats = workoutStats([week]);
-        const totalMin = stats.plannedMin;
+        const totalMin = stats.doneMin;
         const pct = stats.pct;
 
         // Počty disciplín
@@ -1504,7 +1625,7 @@
         }
 
         const row = document.createElement('div');
-        row.className = 'grid grid-cols-[235px_repeat(7,minmax(0,1fr))] gap-2 rounded-xl border border-white/[0.06] bg-[#0a0a0e] p-1';
+        row.className = 'grid grid-cols-[215px_repeat(7,minmax(0,1fr))_220px] gap-2 rounded-xl border border-white/[0.06] bg-[#0a0a0e] p-1';
         row.dataset.weekNum = week.num;
 
         // Levý sloupec týdne
@@ -1518,7 +1639,7 @@
             </div>
             <div class="mt-1 text-xs font-medium text-doksy-secondary">${week.dates}</div>
             <div class="mt-2.5 flex items-baseline justify-between">
-              <span class="font-display text-2xl font-bold leading-none text-white">${formatHoursDecimal(totalMin)}</span>
+              <span class="font-display text-2xl font-bold leading-none text-white">${hoursLabel(totalMin)} h</span>
               <span class="text-[11px] font-semibold text-doksy-secondary">${pctLabel(pct)} splněno</span>
             </div>
             <div class="mt-1 text-[11px] text-doksy-secondary">${progressHours(stats)} odtrénováno</div>
@@ -1564,37 +1685,7 @@
             cell.appendChild(rest);
           } else {
             for (const item of dayWorkouts) {
-              const card = document.createElement('div');
-              const isDim = !matchesFilter(item, state.activeFilter);
-              card.className = `workout-card ${getCardClasses(item)} ${item.completed ? 'completed' : ''} ${isDim ? 'dimmed' : ''}`;
-              card.draggable = !item.isRace;
-              card.dataset.workoutId = item.id;
-              card.dataset.weekNum = week.num;
-
-              card.innerHTML = `
-                <div class="mb-1 flex items-center justify-between gap-1">
-                  ${getBadgeHTML(item)}
-                  <span class="text-[10px] font-semibold ${item.isRace ? 'text-white' : 'text-doksy-secondary'}">${item.completed && item.actualHours != null ? hoursLabel(item.actualHours * 60) + ' h' : formatMinutes(item.duration)}</span>
-                </div>
-                <div class="card-title flex items-start gap-1.5 text-[12px] font-semibold leading-snug text-white">
-                  <span class="mt-0.5 ${item.isRace ? 'text-white' : 'text-doksy-secondary'}">${ICONS[item.discipline] || ''}</span>
-                  <span class="flex-1">${item.title}</span>
-                </div>
-                ${
-                  item.completed
-                    ? `<div class="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-white text-black shadow">
-                        <svg class="h-2.5 w-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M20 6L9 17l-5-5"/></svg>
-                      </div>`
-                    : ''
-                }
-              `;
-
-              // Drag events
-              card.addEventListener('dragstart', onDragStart);
-              card.addEventListener('dragend', onDragEnd);
-              // Click -> otevřít modal
-              card.addEventListener('click', () => openModal(item.id));
-
+              const card = makeWorkoutCard(item,week);
               cell.appendChild(card);
             }
           }
@@ -1607,6 +1698,27 @@
           row.appendChild(cell);
         }
 
+        const p=plannedStats(week);
+        const queue=document.createElement('div');
+        queue.className='flex min-w-0 flex-col gap-2 rounded-xl border border-white/10 bg-[#111116] p-2.5';
+        queue.innerHTML=`
+          <div class="px-0.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-doksy-muted">Plánované hodiny</div>
+            <div class="mt-2 flex items-baseline justify-between gap-1">
+              <span class="font-display text-2xl font-bold leading-none text-white">${hoursLabel(p.plannedMin)} h</span>
+              <span class="text-xs font-bold ${p.pct>100?'text-amber-300':'text-white'}">${pctLabel(p.pct)}</span>
+            </div>
+            <div class="mt-1 text-[11px] text-doksy-secondary">Doporučeno: ${hoursLabel(p.recommendedMin)} h</div>
+            <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full ${p.pct>100?'bg-amber-400':'bg-white'}" style="width:${Math.min(100,p.pct)}%"></div></div>
+          </div>
+          <button type="button" class="add-workout mt-1 rounded-lg border border-dashed border-white/25 bg-white/5 px-2 py-2 text-xs font-bold text-white hover:bg-white/10">+ Přidat trénink</button>
+          <div class="text-[10px] font-semibold uppercase tracking-wide ${p.unassigned?'text-amber-300':'text-doksy-muted'}">${p.unassigned?'K zařazení · '+p.unassigned:'K zařazení'}</div>
+          <div class="unassigned-cards flex flex-col gap-1.5"></div>
+          ${p.unassigned?'<div class="text-[10px] leading-snug text-doksy-secondary">Přetáhni kartu na den nebo klikni a vyber den.</div>':'<div class="text-[10px] text-doksy-muted">Nové tréninky se objeví zde.</div>'}
+        `;
+        queue.querySelector('.add-workout').addEventListener('click',()=>openWorkoutEditor(week.num));
+        for(const item of week.workouts.filter(x=>x.day===UNASSIGNED_DAY))queue.querySelector('.unassigned-cards').appendChild(makeWorkoutCard(item,week));
+        row.appendChild(queue);
         container.appendChild(row);
       }
     }
@@ -1674,7 +1786,7 @@
 
     function moveWorkoutToDay(workoutId, targetDay) {
       const ref = findWorkoutRef(workoutId);
-      if (!ref || ref.workout.isRace) return;
+      if (!ref || ref.workout.isRace || !Number.isInteger(targetDay) || targetDay<0 || targetDay>6) return;
       const locked = ref.week.lockedDays || [];
       if (locked.includes(targetDay)) {
         showToast('Na tento den nelze trénink přesunout.');
@@ -1708,10 +1820,12 @@
       document.getElementById('modal-title').textContent = workout.title;
       document.getElementById('modal-subtitle').textContent = `${week.label} · ${week.dates}`;
       document.getElementById('modal-duration').textContent = formatMinutes(workout.duration);
-      document.getElementById('modal-day-label').textContent = DAY_FULL[workout.day];
-      document.getElementById('modal-detail').textContent = workout.detail;
+      document.getElementById('modal-day-label').textContent = workout.day===UNASSIGNED_DAY?'Nezařazeno':DAY_FULL[workout.day];
+      document.getElementById('modal-detail').textContent = workout.detail || 'Bez vlastního rozpisu.';
+      document.getElementById('modal-plan-actions').hidden=workout.isRace;
+      document.getElementById('modal-unassigned-note').hidden=workout.day!==UNASSIGNED_DAY;
       const hoursForm = document.getElementById('modal-hours-form');
-      hoursForm.hidden = workout.isRace;
+      hoursForm.hidden = workout.isRace || workout.day===UNASSIGNED_DAY;
       document.getElementById('modal-hours').value = workout.actualHours ?? '';
 
       const noteWrap = document.getElementById('modal-note-wrap');
@@ -1730,6 +1844,7 @@
 
       // Tlačítko Splněno
       const doneBtn = document.getElementById('modal-toggle-done');
+      doneBtn.hidden=workout.day===UNASSIGNED_DAY;
       if (workout.completed) {
         doneBtn.className = 'flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-500/15 px-4 py-3 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-500/25';
         doneBtn.textContent = '✓ Splněno (kliknutím zrušit)';
@@ -1772,6 +1887,72 @@
       activeModalWorkoutId = null;
     }
 
+    let activeEditor=null;
+    function closeWorkoutEditor(){
+      const dlg=document.getElementById('workout-editor');
+      if(dlg.open)dlg.close();
+      activeEditor=null;
+    }
+    function openWorkoutEditor(weekNum,workoutId=null){
+      const week=findWeekRef(weekNum)?.week, item=workoutId?findWorkoutRef(workoutId)?.workout:null;
+      if(!week||(workoutId&&!item)||item?.isRace)return;
+      if(!item&&week.workouts.length>=MAX_WEEK_WORKOUTS){showToast('Tento týden už obsahuje 30 tréninků.');return;}
+      closeModal();
+      activeEditor={weekNum,workoutId};
+      const dlg=document.getElementById('workout-editor'),select=document.getElementById('editor-type'),canonical=item?RECOMMENDED_BY_ID.get(item.id):null;
+      document.getElementById('editor-title').textContent=item?'Upravit trénink':'Přidat trénink';
+      document.getElementById('editor-subtitle').textContent=week.label+' · '+week.dates+(item?'':' · Nová karta bude nejdřív v osmém sloupci.');
+      document.getElementById('editor-submit').textContent=item?'Uložit změny':'Přidat trénink';
+      select.innerHTML='';
+      if(canonical){const opt=document.createElement('option');opt.value='original';opt.textContent='Původní typ: '+canonical.title;select.appendChild(opt);}
+      else{const opt=document.createElement('option');opt.value='';opt.textContent='Vyber typ tréninku';opt.disabled=true;select.appendChild(opt);}
+      for(const disc of ['swim','bike','run','strength']){
+        const group=document.createElement('optgroup');group.label=DISC_NAME[disc];
+        for(const [key,type] of Object.entries(WORKOUT_TYPES))if(type.discipline===disc){const opt=document.createElement('option');opt.value=key;opt.textContent=type.title;group.appendChild(opt);}
+        select.appendChild(group);
+      }
+      select.value=item?(item.customType||'original'):'';
+      document.getElementById('editor-minutes').value=item?item.duration:60;
+      document.getElementById('editor-detail').value=item?.detail||'';
+      document.getElementById('editor-recommended').textContent=canonical?'Původní doporučená délka: '+formatMinutes(canonical.duration):'Délka se ihned započítá do plánovaného objemu týdne.';
+      document.getElementById('editor-error').hidden=true;
+      updateEditorDuration();
+      dlg.showModal();
+    }
+    function updateEditorDuration(){
+      const value=document.getElementById('editor-minutes').valueAsNumber;
+      document.getElementById('editor-duration-preview').textContent=legalDuration(value)?formatMinutes(value):'';
+    }
+    function saveWorkoutEditor(type,duration,detail){
+      if(!activeEditor)return false;
+      const {weekNum,workoutId}=activeEditor,ref=findWeekRef(weekNum),existing=workoutId?findWorkoutRef(workoutId):null;
+      if(!ref||(workoutId&&(!existing||existing.week!==ref.week||existing.workout.isRace))||!legalDuration(duration)||!legalDetail(detail))return false;
+      const week=ref.week,old=existing?.workout,canonical=old?RECOMMENDED_BY_ID.get(old.id):null;
+      if(!old&&week.workouts.length>=MAX_WEEK_WORKOUTS)return false;
+      const id=old?.id||'custom_'+crypto.randomUUID(),day=old?.day??UNASSIGNED_DAY,completed=old?.completed??false;
+      // Úprava plánu nesmí přepsat už odtrénovaný čas.
+      const actualHours=old?.actualHours??(completed&&duration!==old.duration?old.duration/60:null);
+      let item;
+      if(type==='original'&&canonical&&!canonical.isRace)item={...canonical,day,duration,detail,completed,actualHours};
+      else if(Object.hasOwn(WORKOUT_TYPES,type))item=customWorkout(type,id,day,duration,detail,completed,actualHours);
+      else return false;
+      const workouts=old?week.workouts.map(w=>w.id===id?item:w):[...week.workouts,item];
+      const candidate=state.plan.map(p=>({...p,weeks:p.weeks.map(w=>w===week?{...w,workouts,customized:true}:w)}));
+      if(planBytes(candidate,state.activePhaseId,state.validatorRules)>MAX_PLAN_BYTES)return false;
+      week.workouts=workouts;week.customized=true;
+      saveState();closeWorkoutEditor();renderAll();
+      showToast(old?'Trénink upraven.':'Trénink přidán – vyber den v týdnu.');
+      return true;
+    }
+    function deleteWorkout(id){
+      const ref=findWorkoutRef(id);
+      if(!ref||ref.workout.isRace)return false;
+      if(!confirm(ref.workout.completed?'Odstranit tento splněný trénink včetně odtrénovaných hodin?':'Odstranit tento trénink z týdne?'))return false;
+      ref.week.workouts.splice(ref.index,1);ref.week.customized=true;
+      saveState();closeModal();renderAll();showToast('Trénink odstraněn.');
+      return true;
+    }
+
     /* ---------------------------------------------------------
        8. EVENTY & INIT
        --------------------------------------------------------- */
@@ -1807,11 +1988,29 @@
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeModal();
       });
+      document.getElementById('modal-edit-plan').addEventListener('click',()=>{
+        const ref=findWorkoutRef(activeModalWorkoutId);if(ref)openWorkoutEditor(ref.week.num,ref.workout.id);
+      });
+      document.getElementById('modal-delete-workout').addEventListener('click',()=>deleteWorkout(activeModalWorkoutId));
+      document.getElementById('editor-cancel').addEventListener('click',closeWorkoutEditor);
+      document.getElementById('workout-editor').addEventListener('close',()=>{activeEditor=null;});
+      document.getElementById('editor-minutes').addEventListener('input',updateEditorDuration);
+      document.getElementById('editor-type').addEventListener('change',()=>{
+        const original=activeEditor?.workoutId?RECOMMENDED_BY_ID.get(activeEditor.workoutId):null;
+        document.getElementById('editor-detail').value=document.getElementById('editor-type').value==='original'?(original?.detail||''):'';
+      });
+      document.getElementById('workout-editor-form').addEventListener('submit',e=>{
+        e.preventDefault();
+        if(!e.currentTarget.reportValidity())return;
+        if(!saveWorkoutEditor(document.getElementById('editor-type').value,document.getElementById('editor-minutes').valueAsNumber,document.getElementById('editor-detail').value.trim())){
+          const error=document.getElementById('editor-error');error.textContent='Změnu nelze uložit. Zkontroluj typ, délku a velikost plánu.';error.hidden=false;
+        }
+      });
       const actualHoursInput = document.getElementById('modal-hours');
       document.getElementById('modal-toggle-done').addEventListener('click', () => {
         if (!activeModalWorkoutId) return;
         const ref = findWorkoutRef(activeModalWorkoutId);
-        if (!ref) return;
+        if (!ref || ref.workout.day===UNASSIGNED_DAY) return;
         if (!ref.workout.completed && !ref.workout.isRace) {
           if (!actualHoursInput.reportValidity()) return;
           ref.workout.actualHours = actualHoursInput.value === '' ? null : actualHoursInput.valueAsNumber;
@@ -1825,7 +2024,7 @@
         e.preventDefault();
         if (!activeModalWorkoutId) return;
         const ref = findWorkoutRef(activeModalWorkoutId);
-        if (!ref || ref.workout.isRace || !actualHoursInput.reportValidity()) return;
+        if (!ref || ref.workout.isRace || ref.workout.day===UNASSIGNED_DAY || !actualHoursInput.reportValidity()) return;
         const actualHours = actualHoursInput.value === '' ? null : actualHoursInput.valueAsNumber;
         ref.workout.actualHours = actualHours;
         if (actualHours !== null) ref.workout.completed = true;
@@ -1848,6 +2047,7 @@
         const fresh = createDefaultPlan();
         const idx = state.plan.findIndex((p) => p.id === state.activePhaseId);
         if (idx !== -1) {
+          if(!confirm('Vrátit tuto fázi k doporučenému plánu? Vlastní úpravy a zaznamenané splnění v této fázi budou odstraněny.'))return;
           state.plan[idx] = fresh[idx];
           saveState();
           renderAll();
@@ -1857,6 +2057,7 @@
 
       // Reset celého plánu
       document.getElementById('btn-reset-all').addEventListener('click', () => {
+        if(!confirm('Obnovit celý doporučený plán? Vlastní tréninky, úpravy a splnění budou odstraněny.'))return;
         state.plan = createDefaultPlan();
         state.validatorRules = {...DEFAULT_RULES};
         state.activePhaseId = 'p1';
@@ -1962,7 +2163,7 @@
   </div>
   <hr style="border-color:#444;margin:16px 0">
   <strong>Jak pokračovat na mobilu nebo jiném účtu</strong>
-  <p>Na mobilu otevři <a href="https://selfcoach.github.io/" style="color:#ff6969">selfcoach.github.io</a> a přihlas se stejným účtem (e-mailem a heslem nebo přes Google). Po úspěšné synchronizaci se načtou tvoje splněné i přesunuté tréninky.</p>
+  <p>Na mobilu otevři <a href="https://selfcoach.github.io/" style="color:#ff6969">selfcoach.github.io</a> a přihlas se stejným účtem (e-mailem a heslem nebo přes Google). Po úspěšné synchronizaci se načtou tvoje splněné, přesunuté i vlastní tréninky a jejich délky.</p>
   <p>Přecházíš z původního webu? Otevři <a href="https://selfcoach.ai.studio/" target="_blank" rel="noopener" style="color:#ff6969">původní Selfcoach</a>, exportuj JSON a importuj jej sem po přihlášení.</p>
   <p>Jiný účet má samostatný plán. Chceš-li jej přenést, exportuj JSON, přihlas se druhým účtem a soubor importuj. Import nahradí plán právě přihlášeného účtu.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="account-export">Export zálohy JSON</button><button id="account-import">Import zálohy JSON</button></div>
@@ -2018,7 +2219,7 @@ function controls(){
  cloud.hidden=!conflict;local.hidden=!conflict;
  el('account-import').disabled=!!user&&!ready;
 }
-function apply(value){ const v=normalizeAccountPlan(value); closeModal(); state.plan=v.plan;state.activePhaseId=v.activePhaseId;state.validatorRules=v.validatorRules;state.activeFilter='all';renderAll(); }
+function apply(value){ const v=normalizeAccountPlan(value); closeModal(); closeWorkoutEditor(); state.plan=v.plan;state.activePhaseId=v.activePhaseId;state.validatorRules=v.validatorRules;state.activeFilter='all';renderAll(); }
 function cache(){try{if(user)localStorage.setItem(cacheKey(user.uid), JSON.stringify({payload:pending??snap(),revision,pending:!!pending}));}catch(e){tell('Místní záloha selhala. Nezavírej stránku před synchronizací.','Účet • chyba zálohy');}}
 function readCache(uid){try{return JSON.parse(localStorage.getItem(cacheKey(uid))||'null');}catch{return null;}}
 function guest(){apply(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')||defaultState());}
