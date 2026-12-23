@@ -1308,6 +1308,27 @@
       return null;
     }
 
+    // Obnovení jediného týdne, včetně původních ID, dnů a rozpisů.
+    function resetWeek(weekNum) {
+      const ref = findWeekRef(weekNum);
+      if (!ref) return false;
+      const recommended = createDefaultPlan().find(p => p.id === ref.phase.id)?.weeks.find(w => w.num === weekNum);
+      if (!recommended) return false;
+      const candidate = state.plan.map(p => p === ref.phase
+        ? {...p, weeks: p.weeks.map(w => w === ref.week ? recommended : w)}
+        : p);
+      if (planBytes(candidate,state.activePhaseId,state.validatorRules)>MAX_PLAN_BYTES) {
+        showToast('Týden nelze obnovit – plán je příliš velký.');
+        return false;
+      }
+      if (!confirm('Resetovat týden '+weekNum+'? Původní tréninky, dny, délky a rozpisy budou obnoveny. Vlastní tréninky, úpravy, splnění a odtrénované hodiny pouze v tomto týdnu budou odstraněny. Ostatní týdny zůstanou beze změny.')) return false;
+      ref.phase.weeks[ref.phase.weeks.indexOf(ref.week)] = recommended;
+      saveState();
+      renderAll();
+      showToast('Týden '+weekNum+' byl obnoven do doporučeného plánu.');
+      return true;
+    }
+
     function findWorkoutRef(workoutId) {
       for (const phase of state.plan) {
         for (const week of phase.weeks) {
@@ -1802,8 +1823,15 @@
           <div class="text-[10px] font-semibold uppercase tracking-wide ${p.unassigned?'text-amber-300':'text-doksy-muted'}">${p.unassigned?'K zařazení · '+p.unassigned:'K zařazení'}</div>
           <div class="unassigned-cards flex flex-col gap-1.5"></div>
           ${p.unassigned?'<div class="text-[10px] leading-snug text-doksy-secondary">Přetáhni kartu na den nebo klikni a vyber den.</div>':'<div class="text-[10px] text-doksy-muted">Nové tréninky se objeví zde.</div>'}
+          <div class="mt-auto border-t border-white/10 pt-2">
+            <button type="button" class="reset-week flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/15 px-2 py-2 text-[11px] font-semibold text-doksy-secondary transition hover:border-doksy-red/60 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" aria-label="Resetovat týden ${week.num}" title="Obnovit doporučený plán tohoto týdne">
+              <svg aria-hidden="true" class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 2.64 6.36"/><path d="M3 4v8h8"/></svg>
+              Resetovat týden
+            </button>
+          </div>
         `;
         queue.querySelector('.add-workout').addEventListener('click',()=>openWorkoutEditor(week.num));
+        queue.querySelector('.reset-week').addEventListener('click',()=>resetWeek(week.num));
         for(const item of week.workouts.filter(x=>x.day===UNASSIGNED_DAY))queue.querySelector('.unassigned-cards').appendChild(makeWorkoutCard(item,week));
         row.appendChild(queue);
         container.appendChild(row);
