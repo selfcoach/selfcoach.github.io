@@ -306,12 +306,12 @@
       <!-- Logo -->
       <div class="flex items-center gap-3">
         <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-doksy-red font-display text-xl font-extrabold text-white shadow-lg shadow-doksy-red/30">
-          27
+          SC
         </div>
         <div class="leading-none">
           <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span class="font-display text-2xl font-extrabold tracking-wide text-white">selfcoach</span>
-            <a href="https://challenge-cesenatico.com/" target="_blank" rel="noopener noreferrer" class="font-display text-xs font-bold tracking-wide text-doksy-red hover:text-white sm:text-sm">CHALLENGE CESENATICO 100</a>
+            <a id="legacy-race-link" href="https://challenge-cesenatico.com/" target="_blank" rel="noopener noreferrer" class="font-display text-xs font-bold tracking-wide text-doksy-red hover:text-white sm:text-sm">CHALLENGE CESENATICO 100</a>
           </div>
           <p id="plan-header-dates" class="mt-0.5 text-[11px] font-medium text-doksy-secondary">1. 1. 2027 – 16. 5. 2027 · 20 týdnů</p>
         </div>
@@ -455,7 +455,7 @@
           <button data-filter="bike" class="filter-btn rounded-lg border border-white/12 bg-doksy-card px-3 py-1.5 text-xs font-medium text-doksy-secondary transition hover:text-white">Kolo</button>
           <button data-filter="run" class="filter-btn rounded-lg border border-white/12 bg-doksy-card px-3 py-1.5 text-xs font-medium text-doksy-secondary transition hover:text-white">Běh</button>
           <button data-filter="strength" class="filter-btn rounded-lg border border-white/12 bg-doksy-card px-3 py-1.5 text-xs font-medium text-doksy-secondary transition hover:text-white">Síla</button>
-          <button data-filter="key" class="filter-btn rounded-lg border border-doksy-red/40 bg-doksy-red/10 px-3 py-1.5 text-xs font-semibold text-red-300 transition hover:bg-doksy-red/20 hover:text-white">Jen intervaly Z2/Z3</button>
+          <button data-filter="key" class="filter-btn rounded-lg border border-doksy-red/40 bg-doksy-red/10 px-3 py-1.5 text-xs font-semibold text-red-300 transition hover:bg-doksy-red/20 hover:text-white">Klíčové Z2/Z3 + brick</button>
           <button id="btn-reset-phase" type="button" class="ml-1 rounded-lg border border-white/12 bg-transparent px-3 py-1.5 text-xs font-medium text-doksy-muted transition hover:border-doksy-red/60 hover:text-white">
             Resetovat tuto fázi
           </button>
@@ -548,10 +548,10 @@
         <div class="space-y-2.5 text-sm text-doksy-secondary">
           <div class="rounded-lg border-l-2 border-zinc-500 bg-doksy-cardZ1 px-3 py-2">
             <div class="flex items-center justify-between">
-              <strong class="text-white">Z1 · Vytrvalost (&lt; LT1)</strong>
-              <span class="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-white">~80 % objemu</span>
+              <strong class="text-white">Z1 · Vytrvalost (do LT1)</strong>
+              <span class="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-white">většina objemu</span>
             </div>
-            <p class="mt-0.5 text-xs">Lehké tempo, aerobní základ.</p>
+            <p class="mt-0.5 text-xs">Lehké tempo, aerobní základ; LT1 = horní mez Z1.</p>
           </div>
           <div class="rounded-lg border-l-2 border-white bg-[#16161d] px-3 py-2">
             <strong class="text-white">Z2 · Práh / FTP (mezi LT1 a LT2)</strong>
@@ -562,7 +562,7 @@
             <p class="mt-0.5 text-xs">Intenzivní intervaly <strong class="text-white">3–5 min</strong> pro rozvoj VO2max.</p>
           </div>
           <p class="pt-1 text-xs leading-relaxed text-doksy-secondary">
-            <strong class="text-white">Leden–únor:</strong> polarizace → <strong class="text-white">březen–květen:</strong> pyramida.<br><strong class="text-white">3:1</strong> = 3 týdny zátěže, 1 odlehčený. Poslední 2 týdny taper bez posilovny.
+            <strong class="text-white">Base:</strong> polarizace → <strong class="text-white">Build/Specific:</strong> více specifických intervalů.<br><strong class="text-white">3:1</strong> = 3 týdny zátěže, 1 odlehčený. Závěrečné odlehčení bez posilovny.
           </p>
         </div>
       </article>
@@ -588,7 +588,7 @@
             <ul class="mt-1.5 space-y-1 text-doksy-secondary">
               <li>• <strong class="text-white">10–12 op.:</strong> vytrvalost a šlachy.</li>
               <li>• <strong class="text-white">8 op.:</strong> rozvoj maximální síly.</li>
-              <li>• <strong class="text-white">Rezerva 1–2 op.</strong> Lehká váha při deloadu/udržování. T17: 2–3 op. rezervy; T18: dynamicky, bez únavy.</li>
+              <li>• <strong class="text-white">Rezerva 1–2 op.</strong> Při odlehčení a v závěru přípravy lehčí váha a větší rezerva.</li>
             </ul>
           </div>
         </div>
@@ -2122,6 +2122,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const settings=state.planSettings,goal=settings?.targetDate||'2027-05-16',race=!settings||settings.mode==='race';
       const today=isoToday(settings?.timeZone||'Europe/Prague');
       const diffDays=(Date.parse(goal)-Date.parse(today))/86400000;
+      document.getElementById('legacy-race-link').hidden=!!settings;
       document.getElementById('countdown-label').textContent=race?'Do závodu:':'Do cílového data:';
       document.getElementById('countdown-text').textContent=diffDays>0?diffDays+' dní':diffDays===0?'DNES!':race?'PO ZÁVODĚ':'PO CÍLI';
       const weeks=state.plan.flatMap(p=>p.weeks);
