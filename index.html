@@ -188,6 +188,8 @@
       filter: grayscale(1);
     }
 
+    .workout-card[draggable="true"] { user-select:none; -webkit-user-select:none; cursor:grab; }
+    .workout-card[draggable="true"]:active { cursor:grabbing; }
     /* Drop zone – dny v týdnu */
     .day-cell {
       min-height: 112px;
@@ -481,9 +483,9 @@
       </div>
 
       <div class="overflow-x-auto pb-2">
-        <div class="min-w-[1360px]">
+        <div class="min-w-[1260px]">
           <!-- Záhlaví dnů -->
-          <div class="mb-2 grid grid-cols-[215px_repeat(7,minmax(0,1fr))_220px] gap-2 px-1">
+          <div class="mb-2 grid grid-cols-[190px_repeat(7,minmax(0,1fr))_190px] gap-2 px-1">
             <div class="sticky-week-col rounded-lg bg-doksy-panel px-3 py-2 text-[11px] font-bold uppercase tracking-widest text-doksy-muted">
               Týden / Odtrénováno
             </div>
@@ -1625,7 +1627,7 @@
         }
 
         const row = document.createElement('div');
-        row.className = 'grid grid-cols-[215px_repeat(7,minmax(0,1fr))_220px] gap-2 rounded-xl border border-white/[0.06] bg-[#0a0a0e] p-1';
+        row.className = 'grid grid-cols-[190px_repeat(7,minmax(0,1fr))_190px] gap-2 rounded-xl border border-white/[0.06] bg-[#0a0a0e] p-1';
         row.dataset.weekNum = week.num;
 
         // Levý sloupec týdne
