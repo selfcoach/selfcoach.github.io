@@ -470,6 +470,7 @@
       <div class="flex flex-wrap gap-2">
         <button id="validator-enable-all" type="button" class="rounded-lg border border-white/20 bg-white px-3 py-2 text-xs font-bold text-black disabled:cursor-default disabled:opacity-40">Zapnout vše</button>
         <button id="validator-disable-all" type="button" class="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-doksy-secondary transition hover:border-white/40 hover:text-white disabled:cursor-default disabled:opacity-40">Vypnout vše</button>
+        <a id="validator-volume-link" href="#validator-volume" class="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-white hover:border-white/40 hover:bg-white/5">Nastavení hlídání objemu <span id="validator-volume-link-count" class="text-doksy-secondary"></span><span aria-hidden="true">→</span></a>
       </div>
     </section>
 
@@ -602,13 +603,26 @@
     <div class="mb-6">
       <h1 class="font-display text-3xl font-extrabold uppercase tracking-wide text-white sm:text-4xl">Rozšířené nastavení validátoru</h1>
       <p class="mt-2 max-w-3xl text-sm text-doksy-secondary">Zapni nebo vypni jednotlivá pravidla pro všechny týdny. Vyhodnocení pracuje s plánovanými jednotkami, nikoli se skutečnou regenerací.</p>
+      <p id="validator-advanced-count" class="mt-2 text-xs font-semibold text-doksy-secondary" role="status"></p>
     </div>
-    <section class="rounded-2xl border border-white/10 bg-doksy-panel p-4 sm:p-5" aria-label="Pravidla validátoru">
+    <section class="mb-5 rounded-2xl border border-white/10 bg-doksy-panel p-4 sm:p-5" aria-label="Rozložení tréninků">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 class="font-display text-xl font-bold uppercase text-white">Pravidla</h2>
-        <p id="validator-advanced-count" class="text-xs font-semibold text-doksy-secondary" role="status"></p>
+        <h2 class="font-display text-xl font-bold uppercase text-white">Rozložení tréninků</h2>
+        <p id="validator-layout-count" class="text-xs font-semibold text-doksy-secondary" role="status"></p>
       </div>
       <div id="validator-rules-grid" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+    </section>
+    <section id="validator-volume" class="scroll-mt-24 rounded-2xl border border-white/10 bg-doksy-panel p-4 sm:p-5" aria-label="Hlídání plánovaného objemu">
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-3">
+        <h2 class="font-display text-xl font-bold uppercase text-white">Hlídání plánovaného objemu</h2>
+        <p id="validator-volume-count" class="text-xs font-semibold text-doksy-secondary" role="status"></p>
+      </div>
+      <p class="mb-4 text-xs leading-relaxed text-doksy-secondary">Porovnání aktuálního plánu s doporučením a kontrola podílu jednoho dne na celkovém objemu týdne. Jde o orientační plánovací hranice, ne o fyziologické limity.</p>
+      <div id="validator-volume-grid" class="grid grid-cols-1 gap-3 sm:grid-cols-2"></div>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button id="validator-volume-enable" type="button" class="rounded-lg border border-white/20 bg-white px-3 py-2 text-xs font-bold text-black disabled:cursor-default disabled:opacity-40">Zapnout hlídání objemu</button>
+        <button id="validator-volume-disable" type="button" class="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-doksy-secondary hover:border-white/40 hover:text-white disabled:cursor-default disabled:opacity-40">Vypnout hlídání objemu</button>
+      </div>
     </section>
   </main>
 
@@ -1158,10 +1172,16 @@
       {id:'streakHard',severity:'tip',title:'2+ tvrdé dny za sebou',desc:'Po sobě jdoucí dny s intervaly nebo těžkou silou nohou, bez čistého Z1 či volna.'},
       {id:'weekNoRest',severity:'warn',title:'Chybí volný den (7/7)',desc:'V celém týdnu není žádný den bez tréninku nebo závodu.'},
       {id:'weekDisciplineConc',severity:'tip',title:'Koncentrace kola nebo plavání',desc:'Alespoň tři jednotky jedné disciplíny rozložené jen do jednoho či dvou dnů.'},
+      {id:'weekPlannedVolume',group:'volume',severity:'dynamic',title:'Celkový plánovaný objem týdne',desc:'90–110 % doporučení: v pořádku. Tip: 80 až méně než 90 % nebo nad 110 až 120 %. Varování: pod 80 % nebo nad 120 %. Započítávají se i jednotky k zařazení.'},
+      {id:'dayVolumeShare',group:'volume',severity:'dynamic',title:'Koncentrace hodin v jednom dni',desc:'Pouze dny s alespoň 2 h. Tip: 35–45 % celkových plánovaných hodin týdne. Varování: nad 45 %. Nezařazené jednotky se do dne nezapočítají.'},
     ];
     const DEFAULT_RULES = Object.fromEntries(VALIDATOR_RULES.map(rule => [rule.id,true]));
+    const VOLUME_RULES=VALIDATOR_RULES.filter(r=>r.group==='volume');
+    const LAYOUT_RULES=VALIDATOR_RULES.filter(r=>r.group!=='volume');
     function normalizeRules(raw) {
-      return Object.fromEntries(VALIDATOR_RULES.map(rule => [rule.id, typeof raw?.[rule.id] === 'boolean' ? raw[rule.id] : true]));
+      // Dříve globálně vypnutý validátor zůstane vypnutý i po rozšíření pravidel.
+      const previouslyOff=LAYOUT_RULES.every(rule=>raw?.[rule.id]===false)&&VOLUME_RULES.every(rule=>raw?.[rule.id]!==true);
+      return Object.fromEntries(VALIDATOR_RULES.map(rule => [rule.id, typeof raw?.[rule.id] === 'boolean' ? raw[rule.id] : !previouslyOff]));
     }
 
     // Doporučený plán je neměnná reference. Nové jednotky mají vlastní ID.
@@ -1323,11 +1343,18 @@
     /* ---------------------------------------------------------
        4. ŽIVÝ PROFI VALIDÁTOR ROZLOŽENÍ TÝDNE
        --------------------------------------------------------- */
+    // Hranice schválené pro Selfcoach; počítáme plánované, nikoli skutečně odtrénované minuty.
+    function weeklyVolumeSeverity(pct){return pct<80||pct>120?'warn':pct<90||pct>110?'tip':null;}
+    function dailyVolumeSeverity(minutes,weeklyMinutes){
+      if(minutes<120||weeklyMinutes<=0)return null;
+      const share=100*minutes/weeklyMinutes;
+      return share>45?'warn':share>=35?'tip':null;
+    }
     function validateWeek(week, rules = state.validatorRules) {
       const flags = normalizeRules(rules);
       const issues = [];
-      const add = (id,text) => {
-        if (flags[id]) issues.push({id,kind:VALIDATOR_RULES.find(r => r.id === id).severity,text});
+      const add = (id,text,kind=VALIDATOR_RULES.find(r=>r.id===id).severity) => {
+        if (flags[id]) issues.push({id,kind,text});
       };
       const byDay = Array.from({length:7},()=>[]);
       for (const item of week.workouts) if (item.day>=0&&item.day<7) byDay[item.day].push(item);
@@ -1347,6 +1374,11 @@
           minutes:workouts.reduce((sum,x)=>sum+x.duration,0),
         };
       });
+      const volume=plannedStats(week);
+      if(volume.recommendedMin>0){
+        const severity=weeklyVolumeSeverity(volume.pct);
+        if(severity)add('weekPlannedVolume','Plánovaný objem: '+hoursLabel(volume.plannedMin)+' / '+hoursLabel(volume.recommendedMin)+' h ('+pctLabel(volume.pct)+' doporučení). '+(volume.pct<90?'Pod doporučeným objemem.':'Nad doporučeným objemem.'),severity);
+      }
       let streakStart = -1;
       for(let d=0; d<7; d++){
         const x=day[d], label=dayName(d);
@@ -1355,6 +1387,8 @@
         if(x.arm && x.swim) add('dayArmSwim', label+': síla ruce/střed + plavání.');
         if(x.hard>=2) add('dayTwoHard', label+': '+x.hard+' tvrdé intervalové jednotky ve stejný den.');
         if(x.items.length>=3 || x.minutes>255) add('dayLoad', label+': vyšší denní zátěž ('+x.items.length+'× / '+hoursLabel(x.minutes)+' h).');
+        const severity=dailyVolumeSeverity(x.minutes,volume.plannedMin);
+        if(severity)add('dayVolumeShare',label+': '+hoursLabel(x.minutes)+' h z '+hoursLabel(volume.plannedMin)+' h ('+pctLabel(100*x.minutes/volume.plannedMin)+' týdenního objemu). Velká koncentrace hodin v jednom dni.',severity);
         const hardDay = x.hard>0 || x.leg;
         if(hardDay && streakStart<0) streakStart=d;
         if(streakStart>=0 && (!hardDay || d===6)){
@@ -1383,32 +1417,46 @@
 
     function updateValidatorControls(){
       const enabled=VALIDATOR_RULES.filter(r=>state.validatorRules[r.id]).length;
+      const volume=VOLUME_RULES.filter(r=>state.validatorRules[r.id]).length;
+      const layout=LAYOUT_RULES.filter(r=>state.validatorRules[r.id]).length;
       const label=enabled+' / '+VALIDATOR_RULES.length+' aktivních pravidel';
       document.getElementById('validator-rule-count').textContent=label;
       document.getElementById('validator-advanced-count').textContent=label;
+      document.getElementById('validator-layout-count').textContent=layout+' / '+LAYOUT_RULES.length+' aktivní';
+      document.getElementById('validator-volume-count').textContent=volume+' / '+VOLUME_RULES.length+' aktivní';
+      document.getElementById('validator-volume-link-count').textContent='('+volume+'/'+VOLUME_RULES.length+')';
       document.getElementById('validator-enable-all').disabled=enabled===VALIDATOR_RULES.length;
       document.getElementById('validator-disable-all').disabled=enabled===0;
+      document.getElementById('validator-volume-enable').disabled=volume===VOLUME_RULES.length;
+      document.getElementById('validator-volume-disable').disabled=volume===0;
     }
     function setAllValidatorRules(enabled){
       state.validatorRules=Object.fromEntries(VALIDATOR_RULES.map(rule=>[rule.id,enabled]));
       saveState();renderAll();
     }
+    function setVolumeValidatorRules(enabled){
+      for(const rule of VOLUME_RULES)state.validatorRules[rule.id]=enabled;
+      saveState();renderAll();
+    }
     function renderValidatorSettings(){
-      const grid=document.getElementById('validator-rules-grid');
-      grid.innerHTML='';
+      const grid=document.getElementById('validator-rules-grid'),volumeGrid=document.getElementById('validator-volume-grid');
+      grid.replaceChildren();volumeGrid.replaceChildren();
       updateValidatorControls();
       for(const rule of VALIDATOR_RULES){
         const label=document.createElement('label');
         label.className='flex cursor-pointer items-start gap-2 rounded-lg border border-white/10 bg-doksy-bg p-3';
-        label.innerHTML='<input type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-red-600" '+(state.validatorRules[rule.id]?'checked':'')+'><span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-1.5"><span class="text-xs font-semibold text-white">'+rule.title+'</span><span class="rounded px-1.5 py-0.5 text-[10px] font-bold '+(rule.severity==='warn'?'bg-red-500/15 text-red-300':'bg-amber-500/15 text-amber-300')+'">'+(rule.severity==='warn'?'Varování':'Tip')+'</span></span><span class="mt-1 block text-[11px] leading-relaxed text-doksy-secondary">'+rule.desc+'</span></span>';
-        label.querySelector('input').addEventListener('change',e=>{
+        const badge=(kind)=>'<span class="rounded px-1.5 py-0.5 text-[10px] font-bold '+(kind==='warn'?'bg-red-500/15 text-red-300':'bg-amber-500/15 text-amber-300')+'">'+(kind==='warn'?'Varování':'Tip')+'</span>';
+        const badges=rule.severity==='dynamic'?badge('tip')+badge('warn'):badge(rule.severity);
+        label.innerHTML='<input type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-red-600" '+(state.validatorRules[rule.id]?'checked':'')+'><span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-1.5"><span class="text-xs font-semibold text-white">'+rule.title+'</span>'+badges+'</span><span class="mt-1 block text-[11px] leading-relaxed text-doksy-secondary">'+rule.desc.replaceAll('<','&lt;').replaceAll('>','&gt;')+'</span></span>';
+        const checkbox=label.querySelector('input');checkbox.dataset.ruleId=rule.id;
+        checkbox.addEventListener('change',e=>{
           state.validatorRules[rule.id]=e.currentTarget.checked;
           saveState();
           // Neznovuvytváříme ovládací prvky, aby zůstal fokus a otevřené nastavení.
           updateValidatorControls();
           renderVolumeChart();renderPhaseTabs();renderActivePhase();
         });
-        grid.appendChild(label);
+        (rule.group==='volume'?volumeGrid:grid).appendChild(label);
       }
     }
 
@@ -1737,6 +1785,7 @@
         }
 
         const p=plannedStats(week);
+        const volumeSeverity=state.validatorRules.weekPlannedVolume?weeklyVolumeSeverity(p.pct):null;
         const queue=document.createElement('div');
         queue.className='flex min-w-0 flex-col gap-2 rounded-xl border border-white/10 bg-[#111116] p-2.5';
         queue.innerHTML=`
@@ -1744,10 +1793,10 @@
             <div class="text-[10px] font-bold uppercase tracking-wider text-doksy-muted">Plánované hodiny</div>
             <div class="mt-2 flex items-baseline justify-between gap-1">
               <span class="font-display text-2xl font-bold leading-none text-white">${hoursLabel(p.plannedMin)} h</span>
-              <span class="text-xs font-bold ${p.pct>100?'text-amber-300':'text-white'}">${pctLabel(p.pct)}</span>
+              <span class="text-xs font-bold ${volumeSeverity==='warn'?'text-red-300':volumeSeverity==='tip'?'text-amber-300':'text-white'}">${pctLabel(p.pct)}</span>
             </div>
             <div class="mt-1 text-[11px] text-doksy-secondary">Doporučeno: ${hoursLabel(p.recommendedMin)} h</div>
-            <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full ${p.pct>100?'bg-amber-400':'bg-white'}" style="width:${Math.min(100,p.pct)}%"></div></div>
+            <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full ${volumeSeverity==='warn'?'bg-red-500':volumeSeverity==='tip'?'bg-amber-400':'bg-white'}" style="width:${Math.min(100,p.pct)}%"></div></div>
           </div>
           <button type="button" class="add-workout mt-1 rounded-lg border border-dashed border-white/25 bg-white/5 px-2 py-2 text-xs font-bold text-white hover:bg-white/10">+ Přidat trénink</button>
           <div class="text-[10px] font-semibold uppercase tracking-wide ${p.unassigned?'text-amber-300':'text-doksy-muted'}">${p.unassigned?'K zařazení · '+p.unassigned:'K zařazení'}</div>
@@ -2120,14 +2169,16 @@
        8. EVENTY & INIT
        --------------------------------------------------------- */
     function renderPageRoute(){
-      const advanced=location.hash==='#validator';
+      const volume=location.hash==='#validator-volume';
+      const advanced=location.hash==='#validator'||volume;
       document.getElementById('plan-page').hidden=advanced;
       document.getElementById('validator-page').hidden=!advanced;
       const nav=document.getElementById('validator-nav');
       nav.href=advanced?'#plan':'#validator';
       nav.textContent=advanced?'Tréninkový plán':'Rozšířené nastavení validátoru';
       document.title=advanced?'Rozšířené nastavení validátoru | selfcoach':'selfcoach – Triatlon 2027 | Challenge Cesenatico 100';
-      window.scrollTo(0,0);
+      if(volume)requestAnimationFrame(()=>document.getElementById('validator-volume').scrollIntoView({block:'start'}));
+      else window.scrollTo(0,0);
     }
     document.addEventListener('DOMContentLoaded', () => {
       loadState();
@@ -2223,6 +2274,8 @@
 
       document.getElementById('validator-enable-all').addEventListener('click',()=>setAllValidatorRules(true));
       document.getElementById('validator-disable-all').addEventListener('click',()=>setAllValidatorRules(false));
+      document.getElementById('validator-volume-enable').addEventListener('click',()=>setVolumeValidatorRules(true));
+      document.getElementById('validator-volume-disable').addEventListener('click',()=>setVolumeValidatorRules(false));
 
       // Reset aktivní fáze
       document.getElementById('btn-reset-phase').addEventListener('click', () => {
