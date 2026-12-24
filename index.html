@@ -295,8 +295,9 @@
       display: block;
     }
 
-    /* Responsivní plánovač: desktopová tabulka, mobilní přehled jednoho týdne. */
+    /* Responsivní plánovač: desktopová tabulka, kompaktní posuvný týden na mobilu. */
     .mobile-only,.mobile-day-heading{display:none!important}
+    .week-days{display:contents}
     .week-queue{grid-column:9;grid-row:1}
     .workout-time{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex-shrink:0}
     .workout-done-mark{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;color:#91e7b5}
@@ -347,36 +348,41 @@
       #planner-scroll{overflow:visible!important;padding-bottom:0}
       #planner-grid{min-width:0!important;width:100%}
       #weeks-container{min-width:0}
-      .week-row{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;padding:0!important;border:0!important;background:transparent!important;min-width:0}
+      .week-row{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;padding:0!important;border:0!important;background:transparent!important;min-width:0}
       .week-row[data-mobile-selected="false"]{display:none!important}
       .week-row>*{min-width:0}
-      .week-row .sticky-week-col{position:static!important;padding:12px;min-width:0}
-      .week-validator summary{min-height:38px;display:list-item;padding:10px 9px;font-size:13px}
-      .week-validator li,.week-validator div{font-size:13px;overflow-wrap:anywhere}
-      .week-queue{grid-column:auto;grid-row:auto;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px!important;align-items:start;padding:11px!important}
-      .week-queue .queue-stat{grid-column:1;grid-row:1/3;min-width:0}
-      .week-queue .add-workout{grid-column:2;grid-row:1;margin:0;min-height:44px;font-size:13px;padding:7px}
-      .week-queue .reset-action{grid-column:2;grid-row:2;margin:0;border:0;padding:0}
-      .week-queue .reset-week{min-height:44px;font-size:12px}
-      .week-queue .queue-label,.week-queue .unassigned-cards,.week-queue .queue-hint{grid-column:1/-1}
-      .week-queue .unassigned-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+      .week-days{display:grid;grid-column:1/-1;grid-row:1;grid-auto-flow:column;grid-auto-columns:clamp(94px,27vw,122px);gap:5px;align-items:stretch;min-width:0;width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;padding:1px 1px 8px;scroll-padding-inline:1px;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#55555e #141419}
+      .week-row .sticky-week-col{position:static!important;grid-column:1;grid-row:2;padding:9px;min-width:0;justify-content:flex-start;gap:8px}
+      .week-row .sticky-week-col .font-display,.week-queue .font-display{overflow-wrap:anywhere}
+      .week-validator{margin-top:0!important}
+      .week-validator summary{min-height:44px;display:list-item;padding:9px 6px;font-size:12px;overflow-wrap:anywhere}
+      .week-validator li,.week-validator div{font-size:12px;overflow-wrap:anywhere}
+      .week-queue{grid-column:2;grid-row:2;display:flex!important;flex-direction:column;gap:7px!important;align-items:stretch;padding:9px!important}
+      .week-queue .queue-stat{min-width:0}
+      .week-queue .add-workout{margin:0;min-height:44px;font-size:12px;padding:7px;line-height:1.2}
+      .week-queue .reset-action{margin:0;border:0;padding:0}
+      .week-queue .reset-week{min-height:44px;font-size:11px;line-height:1.2}
+      .week-queue .unassigned-cards{display:flex;flex-direction:column;gap:5px}
       .week-queue[data-has-unassigned="false"] .queue-label,.week-queue[data-has-unassigned="false"] .unassigned-cards,.week-queue[data-has-unassigned="false"] .queue-hint{display:none}
-      .week-queue .queue-hint{font-size:12px}
-      .day-cell{display:grid!important;grid-template-columns:minmax(68px,25%) minmax(0,1fr);align-content:start;align-items:start;gap:6px 8px;min-height:58px;padding:8px;min-width:0}
-      .mobile-day-heading{display:flex!important;grid-column:1;grid-row:1;flex-direction:column;gap:3px;min-width:0;line-height:1.25;color:white;padding:5px 0;overflow-wrap:anywhere}
-      .mobile-day-heading strong{font-size:13px;font-weight:700}
-      .mobile-day-heading small{font-size:11px;color:var(--text-sec)}
-      .mobile-day-heading .mobile-day-volume{font-size:11px;color:var(--text-sec)}
-      .day-cell>.workout-card,.day-cell>.rest-placeholder,.day-cell>.locked-label{grid-column:2;min-width:0}
-      .day-cell>.rest-placeholder{min-height:40px;font-size:11px;line-height:1.25}
-      .day-cell.locked-cell{align-items:center;justify-content:initial}
-      .day-cell .locked-label{align-self:center;line-height:1.4;padding:8px;overflow-wrap:anywhere}
-      .workout-card{min-height:52px;padding:9px;cursor:pointer!important;user-select:none;touch-action:manipulation}
-      .workout-card .card-title{font-size:13px;line-height:1.3;overflow-wrap:anywhere}
-      .workout-card .card-title>span:first-child{flex-shrink:0}
+      .week-queue .queue-hint{font-size:11px}
+      .day-cell{display:flex!important;flex-direction:column;align-items:stretch;gap:4px;min-height:100px;padding:4px;min-width:0;scroll-snap-align:start;border-radius:9px}
+      .mobile-day-heading{display:flex!important;flex-direction:column;gap:1px;min-width:0;line-height:1.2;color:white;padding:5px 2px 6px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+      .mobile-day-heading strong{font-size:12px;font-weight:700}
+      .mobile-day-heading small,.mobile-day-heading .mobile-day-volume{font-size:10px;color:var(--text-sec)}
+      .day-cell>.workout-card,.day-cell>.rest-placeholder,.day-cell>.locked-label{min-width:0}
+      .day-cell>.rest-placeholder{min-height:44px;font-size:10px;line-height:1.25}
+      .day-cell.locked-cell{align-items:stretch;justify-content:flex-start}
+      .day-cell .locked-label{line-height:1.3;padding:6px 2px;text-align:center;overflow-wrap:anywhere}
+      .workout-card{min-height:44px;padding:5px 4px;cursor:pointer!important;user-select:none;touch-action:manipulation;border-radius:7px}
+      .workout-card .card-title{font-size:11px;line-height:1.2;overflow-wrap:anywhere;gap:3px}
+      .workout-card .card-title>span:first-child{flex-shrink:0;margin-top:1px}
+      .workout-card .card-title svg{width:12px;height:12px}
       .workout-card .card-title>span:last-child{min-width:0}
-      .workout-card .workout-time{font-size:11px}
-      .workout-card .card-meta{flex-wrap:wrap;gap:3px}
+      .workout-card .workout-time{font-size:10px;gap:2px}
+      .workout-card .card-meta{flex-wrap:wrap;gap:2px 3px;margin-bottom:3px}
+      .workout-card .card-meta>span:first-child{font-size:8px;padding:2px 3px;letter-spacing:0;line-height:1.15;max-width:100%;overflow-wrap:anywhere}
+      .workout-card .workout-done-mark svg{width:11px;height:11px}
+      .workout-card:hover{transform:none}
       #toast{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));text-align:center;max-width:calc(100vw - 24px);z-index:80}
       #workout-modal{align-items:flex-end;padding:0}
       #workout-modal .modal-panel{max-height:92vh;max-height:92dvh;border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom);min-width:0}
@@ -404,7 +410,7 @@
       #plan-page,#validator-page{padding-inline:8px}
       #plan-kpis>div{padding:9px}
       #week-planner{padding:7px}
-      .day-cell{grid-template-columns:64px minmax(0,1fr);padding:6px;gap:5px}
+      .day-cell{padding:3px;gap:4px}
       .week-queue{padding:8px!important}
       #modal-move-days{grid-template-columns:repeat(4,minmax(0,1fr))}
     }
@@ -612,7 +618,7 @@
         <select id="mobile-week-select" aria-label="Týden tréninkového plánu"></select>
         <button id="mobile-week-next" type="button" class="mobile-week-arrow" aria-label="Další týden">›</button>
       </div>
-      <p class="mobile-only mobile-planner-hint">Klepni na trénink pro detail, přesun nebo splnění.</p>
+      <p class="mobile-only mobile-planner-hint">Posouvej dny do stran. Klepni na trénink pro detail, přesun nebo splnění.</p>
       <div id="planner-scroll" class="overflow-x-auto pb-2">
         <div id="planner-grid" class="min-w-[1260px]">
           <!-- Záhlaví dnů -->
@@ -2305,6 +2311,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
 
     let mobileWeekNum=null;
     let mobilePlanKey='';
+    const mobileDayScroll=new Map();
     const mobileView=()=>window.matchMedia?.('(max-width: 1023px)')?.matches===true;
     function mobileWeekMonday(week){
       if(week.dateStart){
@@ -2324,7 +2331,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     function planWeeks(){return state.plan.flatMap(phase=>phase.weeks);}
     function currentMobileWeek(phase){
       const key=JSON.stringify(state.planSettings||null);
-      if(key!==mobilePlanKey){mobilePlanKey=key;mobileWeekNum=null;}
+      if(key!==mobilePlanKey){mobilePlanKey=key;mobileWeekNum=null;mobileDayScroll.clear();}
       if(!phase.weeks.some(w=>w.num===mobileWeekNum)){
         const today=Date.now();
         mobileWeekNum=(phase.weeks.find(w=>today>=mobileWeekMonday(w)&&today<mobileWeekMonday(w)+7*86400000)||phase.weeks[0]).num;
@@ -2349,11 +2356,17 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const ref=findWeekRef(Number(num));if(!ref)return false;
       const changed=state.activePhaseId!==ref.phase.id;
       // Preserve the choice across renders and account changes; it is only a view preference.
-      mobilePlanKey=JSON.stringify(state.planSettings||null);mobileWeekNum=ref.week.num;
+      const nextKey=JSON.stringify(state.planSettings||null);
+      if(nextKey!==mobilePlanKey)mobileDayScroll.clear();
+      mobilePlanKey=nextKey;mobileWeekNum=ref.week.num;
       if(changed){state.activePhaseId=ref.phase.id;saveState();renderAll();}
       else{
         const rows=document.querySelectorAll('.week-row');
-        rows.forEach(row=>row.dataset.mobileSelected=String(Number(row.dataset.weekNum)===mobileWeekNum));
+        rows.forEach(row=>{
+          const selected=Number(row.dataset.weekNum)===mobileWeekNum;
+          row.dataset.mobileSelected=String(selected);
+          if(selected&&mobileView()){const days=row.querySelector('.week-days');if(days)days.scrollLeft=mobileDayScroll.get(mobileWeekNum)||0;}
+        });
         refreshMobileWeekNav();
       }
       if(scroll&&mobileView())document.getElementById('week-planner').scrollIntoView({block:'start',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches?'auto':'smooth'});
@@ -2661,9 +2674,16 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
         queue.querySelector('.add-workout').addEventListener('click',()=>openWorkoutEditor(week.num));
         queue.querySelector('.reset-week').addEventListener('click',()=>resetWeek(week.num));
         for(const item of week.workouts.filter(x=>x.day===UNASSIGNED_DAY))queue.querySelector('.unassigned-cards').appendChild(makeWorkoutCard(item,week));
+        const days=document.createElement('div');
+        days.className='week-days';
+        days.setAttribute('role','group');
+        days.setAttribute('aria-label','Dny týdne '+week.num);
+        cells.forEach(cell=>days.appendChild(cell));
+        days.addEventListener('scroll',()=>{if(mobileView()&&Number(row.dataset.weekNum)===mobileWeekNum)mobileDayScroll.set(week.num,days.scrollLeft);});
+        row.appendChild(days);
         row.appendChild(queue);
-        cells.forEach(cell=>row.appendChild(cell));
         container.appendChild(row);
+        if(mobileView()&&week.num===selectedMobile)days.scrollLeft=mobileDayScroll.get(week.num)||0;
       }
       refreshMobileWeekNav();
     }
