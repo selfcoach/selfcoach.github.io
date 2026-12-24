@@ -302,6 +302,7 @@
     .workout-time{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex-shrink:0}
     .workout-done-mark{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;color:#91e7b5}
     .workout-card:focus-visible,#volume-chart button:focus-visible{outline:2px solid white;outline-offset:2px}
+    #legacy-race-link[hidden],#header-countdown[hidden]{display:none!important}
     .modal-backdrop{visibility:hidden}
     .modal-backdrop.open{visibility:visible}
     body:has(.modal-backdrop.open),body:has(dialog[open]){overflow:hidden}
@@ -436,9 +437,9 @@
         <div class="leading-none">
           <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span class="font-display text-2xl font-extrabold tracking-wide text-white">selfcoach</span>
-            <a id="legacy-race-link" href="https://challenge-cesenatico.com/" target="_blank" rel="noopener noreferrer" class="font-display text-xs font-bold tracking-wide text-doksy-red hover:text-white sm:text-sm">CHALLENGE CESENATICO 100</a>
+            <a id="legacy-race-link" hidden target="_blank" rel="noopener noreferrer" class="font-display text-xs font-bold tracking-wide text-doksy-red hover:text-white sm:text-sm"></a>
           </div>
-          <p id="plan-header-dates" class="mt-0.5 text-[11px] font-medium text-doksy-secondary">1. 1. 2027 – 16. 5. 2027 · 20 týdnů</p>
+          <p id="plan-header-dates" class="mt-0.5 text-[11px] font-medium text-doksy-secondary">Ukázka · 20 týdnů</p>
         </div>
       </div>
 
@@ -447,7 +448,7 @@
       </button>
       <!-- Pravá část: Odpočet + Akce -->
       <div id="header-actions" class="flex flex-wrap items-center gap-2 sm:gap-3">
-        <div id="header-countdown" class="flex items-center gap-2 rounded-lg border border-doksy-red/40 bg-doksy-red/10 px-3 py-1.5">
+        <div id="header-countdown" hidden class="flex items-center gap-2 rounded-lg border border-doksy-red/40 bg-doksy-red/10 px-3 py-1.5">
           <span class="h-2 w-2 rounded-full bg-doksy-redBright animate-pulse"></span>
           <span id="countdown-label" class="text-xs font-medium text-doksy-secondary">Do závodu:</span>
           <span id="countdown-text" class="font-display text-lg font-bold leading-none text-white">-- dní</span>
@@ -496,7 +497,7 @@
             Moderní periodizace pro hobby triatlonistu
           </p>
           <h1 id="plan-hero-title" class="font-display text-4xl font-extrabold uppercase tracking-wide text-white sm:text-5xl">
-            Tréninkový plán – Triatlon 2027
+            Ukázkový tréninkový plán
           </h1>
           <p class="mt-2 max-w-3xl text-sm leading-relaxed text-doksy-secondary">
             Postaveno na <strong class="text-white">3-zónovém Seilerově modelu</strong> (polarizovaný základ → pyramidální specifika, rytmus 3:1).
@@ -508,9 +509,9 @@
       <!-- 4 KPI karty -->
       <div id="plan-kpis" class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div class="rounded-xl border border-white/10 bg-doksy-panel p-4">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-doksy-muted" id="goal-kpi-label">Cílový závod</div>
-          <div id="goal-kpi-date" class="mt-1 font-display text-2xl font-bold text-white sm:text-3xl">16. 5. 2027 <span class="text-base font-semibold text-doksy-red">(NE)</span></div>
-          <div id="goal-kpi-name" class="mt-0.5 text-xs text-doksy-secondary">Challenge Cesenatico 100 · 2/80/18 km</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-doksy-muted" id="goal-kpi-label">Tvůj cíl</div>
+          <div id="goal-kpi-date" class="mt-1 font-display text-2xl font-bold text-white sm:text-3xl">Nastav si cíl</div>
+          <div id="goal-kpi-name" class="mt-0.5 text-xs text-doksy-secondary">Vytvoř vlastní tréninkový plán</div>
         </div>
         <div class="rounded-xl border border-white/10 bg-doksy-panel p-4">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-doksy-muted">Průměrný objem</div>
@@ -2072,9 +2073,9 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     function recommendedItem(id){return recommendedBundle(state.planSettings).plan.flatMap(p=>p.weeks).flatMap(w=>w.workouts).find(w=>w.id===id);}
     function activePlanPayload(plan=state.plan,activePhaseId=state.activePhaseId,validatorRules=state.validatorRules,planSettings=state.planSettings){
       // Pro nové plány ukládáme kompaktní záznamy. Všechny neměnné popisky obnoví deterministická reference.
-      if(!planSettings)return {plan,activePhaseId,validatorRules};
+      if(!planSettings)return {plan,activePhaseId,validatorRules,legacyRaceAccount:state.legacyRaceAccount===true};
       const refs=new Map(recommendedBundle(planSettings).plan.flatMap(p=>p.weeks.flatMap(w=>w.workouts.map(u=>[u.id,u]))));
-      return {planSettings,activePhaseId,validatorRules,plan:plan.map(p=>({id:p.id,weeks:p.weeks.map(w=>({num:w.num,...(w.customized?{customized:true}:{}),workouts:w.workouts.map(u=>{
+      return {planSettings,activePhaseId,validatorRules,legacyRaceAccount:state.legacyRaceAccount===true,plan:plan.map(p=>({id:p.id,weeks:p.weeks.map(w=>({num:w.num,...(w.customized?{customized:true}:{}),workouts:w.workouts.map(u=>{
         const base=refs.get(u.id),v={id:u.id,day:u.day,completed:!!u.completed,actualHours:u.actualHours??null};
         if(w.customized&&!u.isRace){v.duration=u.duration;if(!base||u.detail!==base.detail)v.detail=u.detail;if(u.customType)v.customType=u.customType;if(u.brickId&&(!base||u.brickId!==base.brickId))v.brickId=u.brickId;}
         return v;
@@ -2099,6 +2100,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     let state = {
       validatorRules: {...DEFAULT_RULES},
       planSettings:null,
+      legacyRaceAccount:false,
       plan: createDefaultPlan(),
       activePhaseId: 'p1',
       activeFilter: 'all',
@@ -2343,20 +2345,28 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
        5. RENDEROVACÍ FUNKCE
        --------------------------------------------------------- */
 
+    function showLegacyRace(){return !state.planSettings&&state.legacyRaceAccount===true;}
+    function isDemoRace(item){return item.isRace&&!state.planSettings&&!showLegacyRace();}
+    function displayWorkoutTitle(item){return isDemoRace(item)?'Ukázkový závod':item.title;}
     function renderCountdown() {
-      const settings=state.planSettings,goal=settings?.targetDate||'2027-05-16',race=!settings||settings.mode==='race';
+      const settings=state.planSettings,legacy=showLegacyRace();
+      const demo=!settings&&!legacy,goal=settings?.targetDate||(legacy?'2027-05-16':null),race=legacy||settings?.mode==='race';
+      const link=document.getElementById('legacy-race-link');
+      link.hidden=!legacy;
+      link.textContent=legacy?'CHALLENGE CESENATICO 100':'';
+      if(legacy)link.setAttribute('href','https://challenge-cesenatico.com/');else link.removeAttribute('href');
+      document.getElementById('header-countdown').hidden=demo;
       const today=isoToday(settings?.timeZone||'Europe/Prague');
-      const diffDays=(Date.parse(goal)-Date.parse(today))/86400000;
-      document.getElementById('legacy-race-link').hidden=!!settings;
-      document.getElementById('countdown-label').textContent=race?'Do závodu:':'Do cílového data:';
-      document.getElementById('countdown-text').textContent=diffDays>0?diffDays+' dní':diffDays===0?'DNES!':race?'PO ZÁVODĚ':'PO CÍLI';
+      const diffDays=goal?(Date.parse(goal)-Date.parse(today))/86400000:0;
+      document.getElementById('countdown-label').textContent=demo?'':race?'Do závodu:':'Do cílového data:';
+      document.getElementById('countdown-text').textContent=demo?'':diffDays>0?diffDays+' dní':diffDays===0?'DNES!':race?'PO ZÁVODĚ':'PO CÍLI';
       const weeks=state.plan.flatMap(p=>p.weeks);
-      document.getElementById('plan-header-dates').textContent=settings?dateRange(settings.startDate,goal)+' · '+weeks.length+' kalendářních týdnů':'1. 1. 2027 – 16. 5. 2027 · 20 týdnů';
-      document.getElementById('plan-hero-title').textContent=settings?'Tvůj tréninkový plán':'Původní tréninkový plán – Triatlon 2027';
+      document.getElementById('plan-header-dates').textContent=settings?dateRange(settings.startDate,goal)+' · '+weeks.length+' kalendářních týdnů':legacy?'1. 1. 2027 – 16. 5. 2027 · 20 týdnů':'Ukázka · '+weeks.length+' týdnů';
+      document.getElementById('plan-hero-title').textContent=settings?'Tvůj tréninkový plán':legacy?'Původní tréninkový plán – Triatlon 2027':'Ukázkový tréninkový plán';
       document.getElementById('plan-setup-open').textContent=settings?'Nastavení nového plánu':'Vytvořit vlastní plán';
-      document.getElementById('goal-kpi-label').textContent=race?'Cílový závod':'Cílové datum';
-      document.getElementById('goal-kpi-date').textContent=dateCZ(goal);
-      document.getElementById('goal-kpi-name').textContent=settings?(race?'Konkrétní závod':'Forma na sezónu')+' · '+settings.tier+' h / týden':'Challenge Cesenatico 100 · 2/80/18 km';
+      document.getElementById('goal-kpi-label').textContent=demo?'Tvůj cíl':race?'Cílový závod':'Cílové datum';
+      document.getElementById('goal-kpi-date').textContent=demo?'Nastav si cíl':dateCZ(goal);
+      document.getElementById('goal-kpi-name').textContent=demo?'Vytvoř vlastní tréninkový plán':settings?(race?'Konkrétní závod':'Forma na sezónu')+' · '+settings.tier+' h / týden':'Challenge Cesenatico 100 · 2/80/18 km';
       document.getElementById('volume-chart-title').textContent='Objem všech '+weeks.length+' týdnů (h)';
     }
 
@@ -2584,7 +2594,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       card.draggable = !item.isRace;
       card.dataset.workoutId = item.id;
       card.dataset.weekNum = week.num;
-      card.title=item.isRace?item.title:(item.title+" · Plán "+formatMinutes(item.duration)+(item.completed&&item.actualHours!=null?" · Skutečně "+hoursLabel(item.actualHours*60)+" h":"")+(item.brickId?" · Propojený brick":""));
+      card.title=item.isRace?displayWorkoutTitle(item):(item.title+" · Plán "+formatMinutes(item.duration)+(item.completed&&item.actualHours!=null?" · Skutečně "+hoursLabel(item.actualHours*60)+" h":"")+(item.brickId?" · Propojený brick":""));
 
       card.innerHTML = `
         <div class="card-meta mb-1 flex items-center justify-between gap-1">
@@ -2593,7 +2603,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
         </div>
         <div class="card-title flex items-start gap-1.5 text-[12px] font-semibold leading-snug text-white">
           <span class="mt-0.5 ${item.isRace ? 'text-white' : 'text-doksy-secondary'}">${ICONS[item.discipline] || ''}</span>
-          <span class="flex-1">${item.title}</span>
+          <span class="flex-1">${displayWorkoutTitle(item)}</span>
         </div>
 
       `;
@@ -2875,11 +2885,11 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
         <span class="rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-doksy-secondary">${DISC_NAME[workout.discipline] || ''}</span>
         <span class="rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-doksy-secondary">Týden ${week.num}</span>
       `;
-      document.getElementById('modal-title').textContent = workout.title;
+      document.getElementById('modal-title').textContent = displayWorkoutTitle(workout);
       document.getElementById('modal-subtitle').textContent = `${week.label} · ${week.dates}`;
       document.getElementById('modal-duration').textContent = formatMinutes(workout.duration);
       document.getElementById('modal-day-label').textContent = workout.day===UNASSIGNED_DAY?'Nezařazeno':DAY_FULL[workout.day];
-      document.getElementById('modal-detail').textContent = workout.detail || 'Bez vlastního rozpisu.';
+      document.getElementById('modal-detail').textContent = isDemoRace(workout)?'Ukázkový závodní den. Datum svého cíle si nastavíš při vytváření vlastního plánu.':workout.detail || 'Bez vlastního rozpisu.';
       document.getElementById('modal-brick-note').hidden=!workout.brickId;
       document.getElementById('modal-plan-actions').hidden=workout.isRace;
       document.getElementById('modal-delete-workout').textContent=workout.brickId?'Odstranit brick':'Odstranit trénink';
@@ -2889,7 +2899,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       document.getElementById('modal-hours').value = workout.actualHours ?? '';
 
       const noteWrap = document.getElementById('modal-note-wrap');
-      if (workout.note) {
+      if (workout.note&&!isDemoRace(workout)) {
         noteWrap.style.display = 'block';
         noteWrap.innerHTML = `<strong class="text-white">Poznámka trenéra:</strong> ${workout.note}`;
       } else if (workout.discipline === 'strength') {
@@ -3562,6 +3572,7 @@ const dlg = el('account-dialog'), status = el('account-status'), open = el('acco
 const login = el('account-login'), logout = el('account-logout'), retry = el('account-retry'), cloud = el('account-cloud'), local = el('account-local');
 let user = null, ref = null, unsubscribe = null, ready = false, writing = false, pending = null, revision = 0, conflict = false, timer, epoch = 0, authSettled = false;
 let auth, api, db, authApi, authBusy=false, registerMode=false;
+let legacyRaceAccount=false;
 const authMessage = el('account-auth-message'), emailInput = el('account-email'), passwordInput = el('account-password'), confirmInput = el('account-password-confirm');
 const loginMode = el('account-mode-login'), registerButton = el('account-mode-register'), form = el('account-email-form'), verifyPanel=el('account-verify');
 function notice(message=''){authMessage.textContent=message;authMessage.hidden=!message;}
@@ -3607,10 +3618,10 @@ function controls(){
  cloud.hidden=!conflict;local.hidden=!conflict;
  el('account-import').disabled=!!user&&!ready;
 }
-function apply(value){ const v=normalizeAccountPlan(value); closeModal(); closeWorkoutEditor(); state.planSettings=v.planSettings;state.plan=v.plan;state.activePhaseId=v.activePhaseId;state.validatorRules=v.validatorRules;state.activeFilter='all';renderAll(); }
+function apply(value,allowLegacyRace=legacyRaceAccount){ const v=normalizeAccountPlan(value); closeModal(); closeWorkoutEditor(); state.legacyRaceAccount=!!user&&allowLegacyRace===true;state.planSettings=v.planSettings;state.plan=v.plan;state.activePhaseId=v.activePhaseId;state.validatorRules=v.validatorRules;state.activeFilter='all';renderAll(); }
 function cache(){try{if(user)localStorage.setItem(cacheKey(user.uid), JSON.stringify({payload:pending??snap(),revision,pending:!!pending}));}catch(e){tell('Místní záloha selhala. Nezavírej stránku před synchronizací.','Účet • chyba zálohy');}}
 function readCache(uid){try{return JSON.parse(localStorage.getItem(cacheKey(uid))||'null');}catch{return null;}}
-function guest(){apply(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')||defaultState());}
+function guest(){apply(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')||defaultState(),false);}
 open.onclick=()=>dlg.showModal();
 el('account-close').onclick=()=>{if(!user||ready)dlg.close();};
 dlg.addEventListener('cancel',e=>{if(user&&!ready)e.preventDefault();});
@@ -3640,7 +3651,7 @@ async function flush(){
  finally{if(token===epoch){writing=false;controls();if(pending&&revision>base&&!conflict)timer=setTimeout(flush,100);}}
 }
 async function loadAccount(u){
- const token=++epoch;const setup=el('plan-setup');if(setup.open)setup.close();clearTimeout(timer);unsubscribe?.();unsubscribe=null;writing=false;ready=false;pending=null;conflict=false;revision=0;user=u;controls();
+ const token=++epoch;const setup=el('plan-setup');if(setup.open)setup.close();clearTimeout(timer);unsubscribe?.();unsubscribe=null;writing=false;ready=false;pending=null;conflict=false;revision=0;user=u;legacyRaceAccount=false;state.legacyRaceAccount=false;closeModal();closeWorkoutEditor();renderAll();controls();
  if(!u){try{guest();}catch{apply(defaultState());}ready=true;tell('Režim hosta – změny zůstávají v tomto prohlížeči.');controls();return;}
  if(!u.emailVerified){
   tell('Ověřuji e-mail účtu…','Účet • ověření');if(!dlg.open)dlg.showModal();
@@ -3655,7 +3666,11 @@ async function loadAccount(u){
   const remote=await api.getDocFromServer(ref);if(token!==epoch)return;
   let needsSetup=false;
   if(remote.exists()){
-   const d=remote.data();revision=d.revision;apply(JSON.parse(d.payload));
+   const d=remote.data(),stored=JSON.parse(d.payload);revision=d.revision;
+   // Starý uložený účet s původním plánem zachová svůj závod. Nové účty jsou vždy
+   // výslovně označeny false; příznak z importu či lokální zálohy se nepřebírá.
+   legacyRaceAccount=stored.legacyRaceAccount===true||(!Object.hasOwn(stored,'legacyRaceAccount')&&!stored.planSettings);
+   apply(stored);
    if(backup?.pending){apply(JSON.parse(backup.payload));pending=snap();if(backup.revision!==revision)conflict=true;}
   }else{
    const g=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');
@@ -3674,7 +3689,7 @@ async function loadAccount(u){
    if(pending){conflict=true;controls();tell('Novější verze z jiného zařízení. Vyber verzi, kterou zachovat.','Účet • konflikt');if(!dlg.open)dlg.showModal();return;}
    revision=doc.data().revision;try{apply(JSON.parse(doc.data().payload));cache();tell('Aktualizováno z cloudu • '+u.email,'Účet • uloženo');}catch{tell('Cloudový plán se nepodařilo načíst.','Účet • chyba');}
   },()=>tell('Živé spojení s cloudem není dostupné. Zkus obnovit stránku.','Účet • bez spojení'));
- }catch(e){if(token!==epoch)return;apply(defaultState());tell('Plán účtu nelze načíst. Zkus to znovu nebo se odhlas. Původní data účtu nebyla změněna.','Účet • chyba');controls();}
+ }catch(e){if(token!==epoch)return;legacyRaceAccount=false;apply(defaultState(),false);tell('Plán účtu nelze načíst. Zkus to znovu nebo se odhlas. Původní data účtu nebyla změněna.','Účet • chyba');controls();}
 }
 retry.onclick=()=>ready?flush():loadAccount(user);
 cloud.onclick=async()=>{if(!confirm('Nahradit neuložené změny verzí v cloudu?'))return;localStorage.removeItem(cacheKey(user.uid));await loadAccount(user);};
