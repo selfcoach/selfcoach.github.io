@@ -2073,9 +2073,9 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     function recommendedItem(id){return recommendedBundle(state.planSettings).plan.flatMap(p=>p.weeks).flatMap(w=>w.workouts).find(w=>w.id===id);}
     function activePlanPayload(plan=state.plan,activePhaseId=state.activePhaseId,validatorRules=state.validatorRules,planSettings=state.planSettings){
       // Pro nové plány ukládáme kompaktní záznamy. Všechny neměnné popisky obnoví deterministická reference.
-      if(!planSettings)return {plan,activePhaseId,validatorRules,legacyRaceAccount:state.legacyRaceAccount===true};
+      if(!planSettings)return {plan,activePhaseId,validatorRules};
       const refs=new Map(recommendedBundle(planSettings).plan.flatMap(p=>p.weeks.flatMap(w=>w.workouts.map(u=>[u.id,u]))));
-      return {planSettings,activePhaseId,validatorRules,legacyRaceAccount:state.legacyRaceAccount===true,plan:plan.map(p=>({id:p.id,weeks:p.weeks.map(w=>({num:w.num,...(w.customized?{customized:true}:{}),workouts:w.workouts.map(u=>{
+      return {planSettings,activePhaseId,validatorRules,plan:plan.map(p=>({id:p.id,weeks:p.weeks.map(w=>({num:w.num,...(w.customized?{customized:true}:{}),workouts:w.workouts.map(u=>{
         const base=refs.get(u.id),v={id:u.id,day:u.day,completed:!!u.completed,actualHours:u.actualHours??null};
         if(w.customized&&!u.isRace){v.duration=u.duration;if(!base||u.detail!==base.detail)v.detail=u.detail;if(u.customType)v.customType=u.customType;if(u.brickId&&(!base||u.brickId!==base.brickId))v.brickId=u.brickId;}
         return v;
@@ -2345,12 +2345,12 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
        5. RENDEROVACÍ FUNKCE
        --------------------------------------------------------- */
 
-    function showLegacyRace(){return !state.planSettings&&state.legacyRaceAccount===true;}
+    function showLegacyRace(){return state.legacyRaceAccount===true&&(!state.planSettings||state.planSettings.targetDate==='2027-05-16');}
     function isDemoRace(item){return item.isRace&&!state.planSettings&&!showLegacyRace();}
-    function displayWorkoutTitle(item){return isDemoRace(item)?'Ukázkový závod':item.title;}
+    function displayWorkoutTitle(item){return item.isRace&&showLegacyRace()?'CHALLENGE CESENATICO 100':isDemoRace(item)?'Ukázkový závod':item.title;}
     function renderCountdown() {
       const settings=state.planSettings,legacy=showLegacyRace();
-      const demo=!settings&&!legacy,goal=settings?.targetDate||(legacy?'2027-05-16':null),race=legacy||settings?.mode==='race';
+      const demo=!settings&&!legacy,goal=settings?.targetDate||(legacy?'2027-05-16':null),race=settings?settings.mode==='race':legacy;
       const link=document.getElementById('legacy-race-link');
       link.hidden=!legacy;
       link.textContent=legacy?'CHALLENGE CESENATICO 100':'';
@@ -2366,7 +2366,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       document.getElementById('plan-setup-open').textContent=settings?'Nastavení nového plánu':'Vytvořit vlastní plán';
       document.getElementById('goal-kpi-label').textContent=demo?'Tvůj cíl':race?'Cílový závod':'Cílové datum';
       document.getElementById('goal-kpi-date').textContent=demo?'Nastav si cíl':dateCZ(goal);
-      document.getElementById('goal-kpi-name').textContent=demo?'Vytvoř vlastní tréninkový plán':settings?(race?'Konkrétní závod':'Forma na sezónu')+' · '+settings.tier+' h / týden':'Challenge Cesenatico 100 · 2/80/18 km';
+      document.getElementById('goal-kpi-name').textContent=demo?'Vytvoř vlastní tréninkový plán':legacy?'Challenge Cesenatico 100 · 2/80/18 km':(race?'Konkrétní závod':'Forma na sezónu')+' · '+settings.tier+' h / týden';
       document.getElementById('volume-chart-title').textContent='Objem všech '+weeks.length+' týdnů (h)';
     }
 
@@ -3573,6 +3573,15 @@ const login = el('account-login'), logout = el('account-logout'), retry = el('ac
 let user = null, ref = null, unsubscribe = null, ready = false, writing = false, pending = null, revision = 0, conflict = false, timer, epoch = 0, authSettled = false;
 let auth, api, db, authApi, authBusy=false, registerMode=false;
 let legacyRaceAccount=false;
+// Výjimka pro jediný ověřený účet; ve veřejném zdrojovém kódu není e-mail ani UID.
+const namedRaceAccountHash="469f0413020c06a558daec6f364ada1c3affa408b343adc5834218ddeacd03bb";
+async function isNamedRaceAccount(u){
+ if(!u?.uid||!u.emailVerified)return false;
+ try{
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(u.uid));
+  return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')===namedRaceAccountHash;
+ }catch{return false;}
+}
 const authMessage = el('account-auth-message'), emailInput = el('account-email'), passwordInput = el('account-password'), confirmInput = el('account-password-confirm');
 const loginMode = el('account-mode-login'), registerButton = el('account-mode-register'), form = el('account-email-form'), verifyPanel=el('account-verify');
 function notice(message=''){authMessage.textContent=message;authMessage.hidden=!message;}
@@ -3667,9 +3676,10 @@ async function loadAccount(u){
   let needsSetup=false;
   if(remote.exists()){
    const d=remote.data(),stored=JSON.parse(d.payload);revision=d.revision;
-   // Starý uložený účet s původním plánem zachová svůj závod. Nové účty jsou vždy
-   // výslovně označeny false; příznak z importu či lokální zálohy se nepřebírá.
-   legacyRaceAccount=stored.legacyRaceAccount===true||(!Object.hasOwn(stored,'legacyRaceAccount')&&!stored.planSettings);
+   // Rozhoduje identita přihlášeného uživatele, nikoli datum registrace,
+   // příznak ve starém JSONu nebo jeho import z jiného účtu.
+   const namedAccount=await isNamedRaceAccount(u);if(token!==epoch)return;
+   legacyRaceAccount=namedAccount;
    apply(stored);
    if(backup?.pending){apply(JSON.parse(backup.payload));pending=snap();if(backup.revision!==revision)conflict=true;}
   }else{
