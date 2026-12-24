@@ -1400,7 +1400,7 @@ function allocatePhases(totalRows,mode='race',taperRows=null,durationWeeks=total
 }
 function allocateMinutes(rows,hours,totalMin){
  const capacity=r=>Math.floor(hours*60*1.5*Math.min(1,r.trainingDays.length/6)/5);
- const maxRate=r=>r.isTaper?(r.phase==='Race Week'?.60:.95):r.isDeload?1.08:r.phase==='Intro'?1.10:1.5;
+ const maxRate=r=>r.maxRate??(r.isTaper?(r.phase==='Race Week'?.60:.95):r.isDeload?1.08:r.phase==='Intro'?1.10:1.5);
  const caps=rows.map(r=>Math.min(capacity(r),Math.floor(hours*60*maxRate(r)*Math.min(1,r.activeDays.length/7,r.trainingDays.length/6)/5)));
  // U velmi krátkého okrajového týdne bez 25 minut dostupného rozpočtu bude 0 min a zbytek jinde.
  const max=caps.map(c=>c<5?0:c),min=max.map(c=>c>=5?5:0),weights=rows.map((r,i)=>max[i]>0?r.rawWeight:0);
@@ -1419,7 +1419,7 @@ function allocateMinutes(rows,hours,totalMin){
  if(rem<0)throw Error('Chyba zaokrouhlení.');
  return out.map(n=>n*5);
 }
-function buildScaledCurve(baseConfig,options={}){
+function buildScaledCurveV4(baseConfig,options={}){
  const {startDate=new Date(),targetDate,weeklyAvgHours,mode='rides_peak',timeZone='Europe/Prague',deloadCycle=4}=options;
  if(!MODES.includes(mode))throw Error('Zvol závod nebo dlouhodobou formu.');
  const hours=Number(weeklyAvgHours);
@@ -1470,6 +1470,95 @@ function buildScaledCurve(baseConfig,options={}){
  const rangeMinutes=normal.length?{min:Math.min(...normal),max:Math.max(...normal)}:{min:Math.min(...targets),max:Math.max(...targets)};
  return {startDate:format(start),targetDate:format(end),mode,timeZone,weeklyAvgHours:hours,calendarDays,durationWeeks,totalWeeks:rows.length,totalMin,phases,taperStartDate:format(taperStart),rangeMinutes,
  weeklyCurve,weeklyMeta:rows.map(({startMs,endMs,rawWeight,...r})=>r)};
+}
+// V5: zachovat pořadí referenční periodizace, nikoli odkládat vrchol před taper.
+function buildScaledCurveV5(baseConfig,options={}){
+ const {startDate=new Date(),targetDate,weeklyAvgHours,mode='rides_peak',timeZone='Europe/Prague'}=options;
+ if(!MODES.includes(mode))throw Error('Zvol závod nebo dlouhodobou formu.');
+ const hours=Number(weeklyAvgHours);
+ if(!TIERS.includes(hours)||!baseConfig.tiers[String(hours)])throw Error('Vyber jednu z objemových variant 5, 7, 10, 12, 15, 17 h.');
+ const start=parseIsoDate(startDate,timeZone),end=parseIsoDate(targetDate,timeZone);
+ const durationWeeks=computeWeeksBetween(format(start),format(end));
+ const rows=getRows(start,end,mode);
+ const taperWeeks=mode==='rides_peak'?1:durationWeeks<14?1:2;
+ const taperStart=end-(taperWeeks*7-1)*DAY;
+ const taperRows=rows.filter(r=>r.endMs>=taperStart).length;
+ const pre=rows.length-taperRows;
+ // Referenční vrchol: 13. z 18 týdnů před taperem. Nejméně jeden týden na odlehčení.
+ // Dlouhé plány prodlouží výstavbu, ne období udržování vrcholu na několik měsíců.
+ let peakAt=Math.max(2,pre-7,Math.min(pre-1,Math.round(pre*13/18)));
+ while(peakAt>2&&rows[peakAt-1].trainingDays.length<5)peakAt--;
+ const baseEnd=Math.max(1,Math.min(peakAt-1,Math.round(peakAt*5/13)));
+ const buildEnd=Math.max(baseEnd,Math.min(peakAt-1,Math.round(peakAt*9/13)));
+ const specificEnd=peakAt+1;
+ const phases={Base_Strength:baseEnd,Build:buildEnd-baseEnd,Peak_Specific:specificEnd-buildEnd,Race_Prep:pre-specificEnd,Taper_End:taperRows};
+ const pct=t=>baseConfig.weeklyCurve[t-1].pct;
+ let deloadCount=0;
+ function set(i,template,phase,strengthMode,factor,isDeload=false,isTaper=false,maxRate=null){
+  const r=rows[i];
+  const availability=Math.min(r.activeDays.length/7,r.trainingDays.length/6);
+  // Na 1–2 dostupné dny se nevynucují dvě intervalové jednotky ani síla.
+  if(r.trainingDays.length<=2){strengthMode='TAPER_NONE';template=1;}
+  Object.assign(r,{phase,templateWeek:template,strengthMode,isDeload,isTaper,maxRate,
+   rawWeight:phase==='Intro'&&r.activeDays.length<7?Math.min(.50,1.10*availability):factor*availability});
+ }
+ function deload(i,template){
+  const factor=pct(template);
+  set(i,template,'Deload '+(++deloadCount),template===18?'LAST_DYNAMIC':'DELOAD_LIGHT',factor,true,false,1.08);
+ }
+ // Přerozdělit celé bloky se závěrečným odlehčením, ne slepě počítat od prvního neúplného týdne.
+ function recoveries(count,endRecovery){
+  if(count<4)return new Set();
+  const n=Math.floor(count/4),out=new Set();
+  for(let k=1;k<=n;k++){const p=Math.round(k*(endRecovery?count:count-1)/n)-1;out.add(Math.max(1,p));}
+  return out;
+ }
+ function loadBlock(from,to,templates,label,strengthMode,recoveryTemplate,{endRecovery=true,simulation=false,extraRecovery=false}={}){
+  const count=to-from;if(count<=0)return;
+  const rec=recoveries(count,endRecovery);
+  if(extraRecovery&&count===3)rec.add(count-1);
+  const loadSlots=Array.from({length:count},(_,i)=>i).filter(i=>!rec.has(i));
+  for(let j=0;j<count;j++){
+   const i=from+j;
+   if(rec.has(j)){deload(i,recoveryTemplate);continue;}
+   const ordinal=loadSlots.indexOf(j);
+   const p=ordinal/Math.max(1,loadSlots.length-1);
+   // U delších příprav opakovat výběr šablon podle postupné fáze; objem roste hladce.
+   let t=templates[Math.round(p*(templates.length-1))];
+   if(loadSlots.length===1)t=templates[0];
+   if(simulation&&ordinal===loadSlots.length-1)t=17;
+   const lo=pct(templates[0]),hi=pct(templates.at(-1)),factor=loadSlots.length===1?lo:lo+(hi-lo)*p;
+   set(i,t,t===17?'Simulation':label+' '+(ordinal+1),t===17?'MAINTENANCE_LIGHT':strengthMode,t===17?Math.max(factor,pct(17)):factor,false,false,1.44);
+  }
+ }
+ set(0,1,'Intro','INTRO_FULL',.80,false,false,1.10);
+ loadBlock(1,baseEnd,[2,3,4],'Base','BUILD_SPLIT',5);
+ loadBlock(baseEnd,buildEnd,[6,7,8],'Build','BUILD_SPLIT',9);
+ loadBlock(buildEnd,peakAt-1,[10,11,12],'Specific','MAINTENANCE_FULL',14,{endRecovery:false});
+ set(peakAt-1,13,'PEAK','MAINTENANCE_LIGHT',pct(13),false,false,1.50);
+ deload(peakAt,14);
+ // Po vrcholu forma a závodní specifika, nikoli další absolutní vrchol.
+ const post=pre-specificEnd;
+ if(post>0){
+  loadBlock(specificEnd,pre,mode==='race'&&durationWeeks>=12?[15,16,17]:[15,16],'Race Prep','MAINTENANCE_FULL',18,{endRecovery:true,simulation:mode==='race'&&durationWeeks>=12,extraRecovery:post>=3});
+  // Zatížení při jízdách ve skupině zůstává udržovací i bez závodu.
+  if(mode==='rides_peak')for(let i=specificEnd;i<pre;i++)if(!rows[i].isDeload)rows[i].phase='Forma '+(i-specificEnd+1);
+ }
+ for(let i=pre;i<rows.length;i++){
+  const last=i===rows.length-1;
+  set(i,last&&mode==='race'?20:19,last?(mode==='race'?'Race Week':'Goal Week'):'Taper '+(i-pre+1),'TAPER_NONE',last?(mode==='race'?pct(20)*6/5:.82):pct(19),false,true);
+ }
+ // Průměr vůči skutečnému počtu kalendářních dnů. Stropy alokátoru se přizpůsobí dostupným dnům.
+ const calendarDays=(end-start)/DAY+1,totalMin=Math.round(hours*60*calendarDays/7/5)*5;
+ const targets=allocateMinutes(rows,hours,totalMin);
+ const weeklyCurve=rows.map((r,i)=>({week:r.week,phase:r.phase,pct:targets[i]/(hours*60),targetMin:targets[i],templateWeek:r.templateWeek,isDeload:r.isDeload,isTaper:r.isTaper}));
+ const normal=rows.filter(r=>r.activeDays.length===7&&r.raceDay==null&&r.week!==1&&r.week!==rows.length).map(r=>targets[r.week-1]);
+ const rangeMinutes=normal.length?{min:Math.min(...normal),max:Math.max(...normal)}:{min:Math.min(...targets),max:Math.max(...targets)};
+ return {startDate:format(start),targetDate:format(end),mode,timeZone,weeklyAvgHours:hours,calendarDays,durationWeeks,totalWeeks:rows.length,totalMin,phases,taperStartDate:format(taperStart),rangeMinutes,
+ weeklyCurve,weeklyMeta:rows.map(({startMs,endMs,rawWeight,maxRate,...r})=>r)};
+}
+function buildScaledCurve(baseConfig,options={}){
+ return options.algorithmVersion==='4-dates'?buildScaledCurveV4(baseConfig,options):buildScaledCurveV5(baseConfig,options);
 }
 function createScaledConfig(baseConfig,options){
  const scaling=buildScaledCurve(baseConfig,options);
@@ -1937,12 +2026,14 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     const dateRange = (a,b)=>a===b?dateCZ(a):dateCZ(a)+' – '+dateCZ(b);
     const phaseLabels=[['Základ a síla','Základ','Aerobní základ, technika a přiměřená síla.'],['Rozvoj a specifika','Rozvoj','Rozvoj vytrvalosti a intervalů; pravidelné odlehčení.'],['Vrchol přípravy','Peak','Vrcholy tréninkového objemu a specifické přípravy.'],['Závěr přípravy','Závěr','Postupné snížení objemu před cílem.']];
     let canonicalCache=null, canonicalKey='';
+    const CURRENT_PLAN_ALGORITHM='5-periodization';
+    const periodizedPhaseLabels=[['Vstup do sezóny a aerobní základ','Aerobní základ','Základní vytrvalost, technika a přiměřená síla.'],['Rozvoj VO2max a prahu','Rozvoj','Postupné zavádění intenzity a pravidelné odlehčení.'],['Specifická příprava a objemový vrchol','Specifika a PEAK','Objemový vrchol následovaný odlehčovacím týdnem.'],['Závodní specifika a udržení formy','Udržení formy','Specifické jednotky a udržení formy po objemovém vrcholu.'],['Závěr přípravy','Závěr','Závěrečné snížení objemu před cílem.']];
     function checkedSettings(raw){
       if(raw==null)return null;
-      if(raw.algorithmVersion!=='4-dates'||!['race','rides_peak'].includes(raw.mode)||![5,7,10,12,15,17].includes(raw.tier)||typeof raw.startDate!=='string'||typeof raw.targetDate!=='string')throw Error('Neplatné nastavení plánu');
+      if(!['4-dates',CURRENT_PLAN_ALGORITHM].includes(raw.algorithmVersion)||!['race','rides_peak'].includes(raw.mode)||![5,7,10,12,15,17].includes(raw.tier)||typeof raw.startDate!=='string'||typeof raw.targetDate!=='string')throw Error('Neplatné nastavení plánu');
       const timezone=typeof raw.timeZone==='string'?raw.timeZone:'Europe/Prague';
       new Intl.DateTimeFormat('cs-CZ',{timeZone:timezone});
-      return {startDate:raw.startDate,targetDate:raw.targetDate,tier:raw.tier,mode:raw.mode,timeZone:timezone,algorithmVersion:'4-dates'};
+      return {startDate:raw.startDate,targetDate:raw.targetDate,tier:raw.tier,mode:raw.mode,timeZone:timezone,algorithmVersion:raw.algorithmVersion};
     }
     function optionsFrom(settings){return {...settings,weeklyAvgHours:settings.tier};}
     function toUIWorkout(u,id,day,brickId=null){
@@ -1964,7 +2055,8 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       Object.values(cfg.scaling.phases).forEach((count,i)=>{
         if(count===0)return;
         const weeks=rows.slice(offset,offset+count);offset+=count;
-        const [title,shortName,desc]=phaseLabels[i];
+        let [title,shortName,desc]=(settings.algorithmVersion==='4-dates'?phaseLabels:periodizedPhaseLabels)[i];
+        if(settings.algorithmVersion!== '4-dates'&&settings.mode==='rides_peak'&&i===3){title='Udržení formy';desc='Specifické jednotky a udržení formy po objemovém vrcholu.';}
         const dates=dateRange(weeks[0].dateStart,weeks.at(-1).dateEnd);
         plan.push({id:'p'+(i+1),code:'FÁZE '+(i+1),title,shortName,desc,dates,shortDates:dates,weeks});
       });
@@ -3180,7 +3272,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       try{
         let selectedConfig;
         for(const v of [5,7,10,12,15,17]){
-          const c=SC_SCALING.buildScaledCurve(SC_CONFIG,{startDate:setupStart,targetDate:goal,weeklyAvgHours:v,mode,timeZone:setupZone});
+          const c=SC_SCALING.buildScaledCurve(SC_CONFIG,{startDate:setupStart,targetDate:goal,weeklyAvgHours:v,mode,timeZone:setupZone,algorithmVersion:CURRENT_PLAN_ALGORITHM});
           const o=document.createElement('option');o.value=String(v);o.textContent=v+' h / týden · cca '+hoursLabel(c.rangeMinutes.min)+'–'+hoursLabel(c.rangeMinutes.max)+' h';select.appendChild(o);
           if(v===tier)selectedConfig=c;
         }
@@ -3201,7 +3293,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       el('plan-setup-form').onsubmit=async e=>{
         e.preventDefault();if(!e.currentTarget.reportValidity())return;
         if(setupEpoch!==window.selfcoachAccountIdentity?.()||(window.selfcoachCanConfigure&&!window.selfcoachCanConfigure())){el('setup-error').textContent='Účet se změnil nebo se načítá. Otevři nastavení znovu.';el('setup-error').hidden=false;return;}
-        const settings={startDate:setupStart,targetDate:el('setup-goal').value,tier:Number(el('setup-tier').value),mode:el('setup-mode').value,timeZone:setupZone,algorithmVersion:'4-dates'};
+        const settings={startDate:setupStart,targetDate:el('setup-goal').value,tier:Number(el('setup-tier').value),mode:el('setup-mode').value,timeZone:setupZone,algorithmVersion:CURRENT_PLAN_ALGORITHM};
         if(setupExisting&&!confirm('Vytvořit nový plán a nahradit aktuální rozložení a zaznamenaná splnění? Předem si můžeš stáhnout zálohu JSON.'))return;
         const button=el('setup-submit');button.disabled=true;button.textContent='Sestavuji a kontroluji plán…';
         await new Promise(resolve=>setTimeout(resolve,30));
