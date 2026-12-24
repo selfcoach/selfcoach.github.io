@@ -302,7 +302,29 @@
     .workout-time{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex-shrink:0}
     .workout-done-mark{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;color:#91e7b5}
     .workout-card:focus-visible,#volume-chart button:focus-visible{outline:2px solid white;outline-offset:2px}
-    #legacy-race-link[hidden],#header-countdown[hidden]{display:none!important}
+    #legacy-race-link[hidden],#header-countdown[hidden],#guest-welcome[hidden],#guest-demo-note[hidden],#guest-demo-label[hidden]{display:none!important}
+    #guest-welcome{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(240px,.75fr);gap:clamp(20px,4vw,48px);align-items:center;margin-bottom:28px;padding:clamp(20px,3vw,40px);border:1px solid rgba(255,66,60,.32);border-radius:20px;background:radial-gradient(ellipse at 100% 0%,rgba(225,6,0,.15),transparent 65%),#101015}
+    #guest-welcome-title{font-family:'Barlow Condensed',system-ui,sans-serif;font-size:clamp(34px,4.2vw,60px);font-weight:800;line-height:1.04;letter-spacing:-.01em;max-width:680px;color:#fff}
+    .guest-welcome-copy{max-width:620px;margin-top:12px;color:#d4d4d8;font-size:14px;line-height:1.6}
+    .guest-auth-panel{display:flex;flex-direction:column;gap:10px;min-width:0}
+    .guest-auth-panel button{width:100%;display:flex;justify-content:center;align-items:center;gap:8px;min-height:48px;border-radius:10px;padding:12px 16px;font-size:15px;font-weight:700;line-height:1.35;text-align:center;transition:background .15s,border-color .15s}
+    #guest-register,#header-actions[data-guest="true"] #plan-setup-open{background:#d81a14;border-color:#ef4444;color:#fff;box-shadow:0 6px 20px #e1060025}
+    #guest-register:hover,#header-actions[data-guest="true"] #plan-setup-open:hover{background:#b91c1c}
+    #guest-login,#header-actions[data-guest="true"] #account-open{border:1px solid #67676f;background:#202027;color:#fff}
+    #guest-login:hover,#header-actions[data-guest="true"] #account-open:hover{background:#292930;border-color:#a1a1aa}
+    .guest-auth-panel button:focus-visible,#guest-demo-link:focus-visible{outline:2px solid #fff;outline-offset:3px}
+    #guest-demo-link{text-align:center;color:#c4c4cc;font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:6px;min-height:32px}
+    #guest-demo-label{display:inline-flex;align-items:center;border:1px solid #f8717148;background:#c921181b;color:#fca5a5;font-size:11px;line-height:1.2;font-weight:700;letter-spacing:.07em;padding:5px 8px;border-radius:6px}
+    #guest-demo-note{max-width:780px;font-size:13px;line-height:1.6;color:#e4e4e7;margin-top:8px}
+    #plan-demo-section{scroll-margin-top:94px}
+    @media(max-width:720px){
+      #guest-welcome{grid-template-columns:1fr;gap:14px;margin-bottom:24px;padding:18px;border-radius:15px}
+      #guest-welcome-title{font-size:clamp(31px,8.5vw,43px)}
+      .guest-welcome-copy{font-size:13px;line-height:1.5;margin-top:9px}
+      .guest-auth-panel{gap:8px}
+      .guest-auth-panel button{min-height:46px;font-size:14px;padding:10px}
+      #plan-demo-section{scroll-margin-top:12px}
+    }
     .modal-backdrop{visibility:hidden}
     .modal-backdrop.open{visibility:visible}
     body:has(.modal-backdrop.open),body:has(dialog[open]){overflow:hidden}
@@ -447,7 +469,7 @@
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg> Menu
       </button>
       <!-- Pravá část: Odpočet + Akce -->
-      <div id="header-actions" class="flex flex-wrap items-center gap-2 sm:gap-3">
+      <div id="header-actions" data-guest="true" class="flex flex-wrap items-center gap-2 sm:gap-3">
         <div id="header-countdown" hidden class="flex items-center gap-2 rounded-lg border border-doksy-red/40 bg-doksy-red/10 px-3 py-1.5">
           <span class="h-2 w-2 rounded-full bg-doksy-redBright animate-pulse"></span>
           <span id="countdown-label" class="text-xs font-medium text-doksy-secondary">Do závodu:</span>
@@ -455,8 +477,8 @@
         </div>
 
         <a id="validator-nav" href="#validator" class="rounded-lg border border-white/15 bg-doksy-panel px-3 py-1.5 text-xs font-semibold text-doksy-secondary transition hover:border-doksy-red/60 hover:text-white">Rozšířené nastavení validátoru</a>
-        <button id="plan-setup-open" type="button" class="rounded-lg border border-doksy-red/50 bg-doksy-red/15 px-3 py-1.5 text-xs font-bold text-white">Nastavit vlastní plán</button>
-        <button id="account-open" type="button" class="rounded-lg border border-doksy-red/50 bg-doksy-red/15 px-3 py-1.5 text-xs font-bold text-white">Účet a synchronizace</button>
+        <button id="plan-setup-open" type="button" class="rounded-lg border border-doksy-red/50 bg-doksy-red/15 px-3 py-1.5 text-xs font-bold text-white">Vytvořit účet</button>
+        <button id="account-open" type="button" class="rounded-lg border border-doksy-red/50 bg-doksy-red/15 px-3 py-1.5 text-xs font-bold text-white">Přihlásit se</button>
         <button
           id="btn-export"
           type="button"
@@ -486,19 +508,35 @@
 
   <main id="plan-page" class="mx-auto max-w-[1600px] px-4 pb-16 pt-6 sm:px-6">
 
+    <section id="guest-welcome" aria-labelledby="guest-welcome-title">
+      <div>
+        <h2 id="guest-welcome-title">Vytvoř si vlastní tréninkový plán.</h2>
+        <p class="guest-welcome-copy">Založ si účet, vyber průměrný počet hodin týdně a datum, kdy chceš být ve formě. Selfcoach sestaví tvůj osobní plán. Tréninky můžeš upravovat a jejich plnění se ti ukládá do účtu – i při přechodu na mobil.</p>
+      </div>
+      <div class="guest-auth-panel">
+        <button id="guest-register" type="button">Vytvořit účet a vlastní plán <span aria-hidden="true">→</span></button>
+        <button id="guest-login" type="button">Přihlásit se k existujícímu účtu</button>
+        <button id="guest-demo-link" type="button" class="!min-h-0 !p-1 !text-xs !font-semibold">Nejdřív si vyzkoušet ukázku</button>
+      </div>
+    </section>
+
     <!-- =========================================================
-         2. HERO SEKCE + KPI KARTY + INTERAKTIVNÍ GRAF OBJEMU
+         2. UKÁZKA NEBO OSOBNÍ PLÁN + KPI + INTERAKTIVNÍ GRAF OBJEMU
          ========================================================= -->
-    <section class="mb-7">
+    <section id="plan-demo-section" class="mb-7">
       <div class="mb-5 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
-          <p class="mb-1 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-doksy-red">
-            <span class="inline-block h-[2px] w-6 bg-doksy-red"></span>
-            Moderní periodizace pro hobby triatlonistu
-          </p>
+          <div class="mb-2 flex flex-wrap items-center gap-2">
+            <p class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-doksy-red">
+              <span class="inline-block h-[2px] w-6 bg-doksy-red"></span>
+              Moderní periodizace pro hobby triatlonistu
+            </p>
+            <span id="guest-demo-label">TESTOVACÍ PLÁN</span>
+          </div>
           <h1 id="plan-hero-title" class="font-display text-4xl font-extrabold uppercase tracking-wide text-white sm:text-5xl">
             Ukázkový tréninkový plán
           </h1>
+          <p id="guest-demo-note">Toto je pouze interaktivní ukázka, ne tvůj osobní tréninkový plán. Vyzkoušej přesouvání, úpravy a označování tréninků nebo týdenní validátor. Změny v ukázce zůstávají jen v tomto prohlížeči. Pro vlastní plán si vytvoř účet nebo se přihlas.</p>
           <p class="mt-2 max-w-3xl text-sm leading-relaxed text-doksy-secondary">
             Postaveno na <strong class="text-white">3-zónovém Seilerově modelu</strong> (polarizovaný základ → pyramidální specifika, rytmus 3:1).
             Výchozí rozpis je doporučený. <strong class="text-white">Uprav délku, složení i rozložení tréninků podle sebe</strong> — validátor průběžně kontroluje zařazené jednotky.
@@ -2101,6 +2139,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       validatorRules: {...DEFAULT_RULES},
       planSettings:null,
       legacyRaceAccount:false,
+      accountSignedIn:false,
       plan: createDefaultPlan(),
       activePhaseId: 'p1',
       activeFilter: 'all',
@@ -2349,7 +2388,13 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     function isDemoRace(item){return item.isRace&&!state.planSettings&&!showLegacyRace();}
     function displayWorkoutTitle(item){return item.isRace&&showLegacyRace()?'CHALLENGE CESENATICO 100':isDemoRace(item)?'Ukázkový závod':item.title;}
     function renderCountdown() {
-      const settings=state.planSettings,legacy=showLegacyRace();
+      const settings=state.planSettings,legacy=showLegacyRace(),guest=!state.accountSignedIn;
+      document.getElementById('guest-welcome').hidden=!guest;
+      document.getElementById('guest-demo-label').hidden=!guest;
+      document.getElementById('guest-demo-note').hidden=!guest;
+      document.getElementById('guest-demo-note').textContent=settings?'Toto je zkušební režim bez účtu. Změny v tomto plánu zůstávají pouze v tomto prohlížeči. Vytvoř si účet nebo se přihlas a pokračuj s vlastním uloženým plánem.':'Toto je pouze interaktivní ukázka, ne tvůj osobní tréninkový plán. Vyzkoušej přesouvání, úpravy a označování tréninků nebo týdenní validátor. Změny v ukázce zůstávají jen v tomto prohlížeči. Pro vlastní plán si vytvoř účet nebo se přihlas.';
+      document.getElementById('header-actions').dataset.guest=String(guest);
+      if(guest)document.getElementById('account-open').textContent='Přihlásit se';
       const demo=!settings&&!legacy,goal=settings?.targetDate||(legacy?'2027-05-16':null),race=settings?settings.mode==='race':legacy;
       const link=document.getElementById('legacy-race-link');
       link.hidden=!legacy;
@@ -2362,8 +2407,8 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       document.getElementById('countdown-text').textContent=demo?'':diffDays>0?diffDays+' dní':diffDays===0?'DNES!':race?'PO ZÁVODĚ':'PO CÍLI';
       const weeks=state.plan.flatMap(p=>p.weeks);
       document.getElementById('plan-header-dates').textContent=settings?dateRange(settings.startDate,goal)+' · '+weeks.length+' kalendářních týdnů':legacy?'1. 1. 2027 – 16. 5. 2027 · 20 týdnů':'Ukázka · '+weeks.length+' týdnů';
-      document.getElementById('plan-hero-title').textContent=settings?'Tvůj tréninkový plán':legacy?'Původní tréninkový plán – Triatlon 2027':'Ukázkový tréninkový plán';
-      document.getElementById('plan-setup-open').textContent=settings?'Nastavení nového plánu':'Vytvořit vlastní plán';
+      document.getElementById('plan-hero-title').textContent=guest?(settings?'Zkušební tréninkový plán':'Ukázkový tréninkový plán'):settings?'Tvůj tréninkový plán':legacy?'Původní tréninkový plán – Triatlon 2027':'Ukázkový tréninkový plán';
+      document.getElementById('plan-setup-open').textContent=guest?'Vytvořit účet':settings?'Nastavení nového plánu':'Vytvořit vlastní plán';
       document.getElementById('goal-kpi-label').textContent=demo?'Tvůj cíl':race?'Cílový závod':'Cílové datum';
       document.getElementById('goal-kpi-date').textContent=demo?'Nastav si cíl':dateCZ(goal);
       document.getElementById('goal-kpi-name').textContent=demo?'Vytvoř vlastní tréninkový plán':legacy?'Challenge Cesenatico 100 · 2/80/18 km':(race?'Konkrétní závod':'Forma na sezónu')+' · '+settings.tier+' h / týden';
@@ -3292,7 +3337,11 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     }
     function setupBindings(){
       const el=id=>document.getElementById(id);
-      el('plan-setup-open').onclick=()=>{setMobileMenu(false);openPlanSetup(false);};
+      const openAuth=mode=>{setMobileMenu(false);if(window.selfcoachOpenAccount)window.selfcoachOpenAccount(mode);else showToast('Přihlášení se načítá, zkus to za chvíli.');};
+      el('guest-register').onclick=()=>openAuth('register');
+      el('guest-login').onclick=()=>openAuth('login');
+      el('guest-demo-link').onclick=()=>el('plan-demo-section').scrollIntoView({block:'start'});
+      el('plan-setup-open').onclick=()=>{setMobileMenu(false);if(!state.accountSignedIn)openAuth('register');else openPlanSetup(false);};
       el('mobile-menu-toggle').onclick=()=>setMobileMenu(el('mobile-menu-toggle').getAttribute('aria-expanded')!=='true');
       el('mobile-week-select').onchange=()=>selectMobileWeek(el('mobile-week-select').value,true);
       el('mobile-week-prev').onclick=()=>moveMobileWeek(-1);
@@ -3519,9 +3568,10 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
   #account-dialog .auth-link{background:transparent;border:0;padding:8px 0;color:#ff9797}
   #account-dialog .auth-info{padding:10px 12px;border:1px solid #494950;background:#1f1f24;border-radius:8px}
   #account-dialog .auth-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}</style>
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><strong style="font-size:20px">Účet a synchronizace</strong><button id="account-close" aria-label="Zavřít">×</button></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><strong id="account-dialog-title" style="font-size:20px">Přihlásit se</strong><button id="account-close" aria-label="Zavřít">×</button></div>
   <p id="account-status" role="status" aria-live="polite">Načítám přihlášení…</p>
   <section id="account-guest-controls">
+    <p id="account-guest-intro" style="font-size:13px;line-height:1.5;color:#d4d4d8;margin:8px 0">Přihlas se ke svému osobnímu plánu nebo si založ nový účet.</p>
     <div class="auth-modes" aria-label="Typ účtu">
       <button id="account-mode-login" type="button" aria-pressed="true" disabled>Přihlásit se</button>
       <button id="account-mode-register" type="button" aria-pressed="false" disabled>Vytvořit účet</button>
@@ -3585,7 +3635,7 @@ async function isNamedRaceAccount(u){
 const authMessage = el('account-auth-message'), emailInput = el('account-email'), passwordInput = el('account-password'), confirmInput = el('account-password-confirm');
 const loginMode = el('account-mode-login'), registerButton = el('account-mode-register'), form = el('account-email-form'), verifyPanel=el('account-verify');
 function notice(message=''){authMessage.textContent=message;authMessage.hidden=!message;}
-function setMode(reg){registerMode=reg;loginMode.setAttribute('aria-pressed',String(!reg));registerButton.setAttribute('aria-pressed',String(reg));el('account-confirm-wrap').hidden=!reg;confirmInput.disabled=!reg;confirmInput.required=reg;passwordInput.autocomplete=reg?'new-password':'current-password';passwordInput.minLength=reg?8:0;el('account-email-submit').textContent=reg?'Vytvořit účet':'Přihlásit se';el('account-reset-password').hidden=reg;passwordInput.value='';confirmInput.value='';notice();}
+function setMode(reg){registerMode=reg;el('account-dialog-title').textContent=reg?'Vytvořit účet':'Přihlásit se';el('account-guest-intro').textContent=reg?'Po registraci a potvrzení e-mailu si nastavíš svůj týdenní objem a cílové datum. S Google účtem můžeš pokračovat přímo.':'Přihlas se ke svému osobnímu plánu nebo si založ nový účet.';login.textContent=reg?'Pokračovat přes Google':'Přihlásit se přes Google';loginMode.setAttribute('aria-pressed',String(!reg));registerButton.setAttribute('aria-pressed',String(reg));el('account-confirm-wrap').hidden=!reg;confirmInput.disabled=!reg;confirmInput.required=reg;passwordInput.autocomplete=reg?'new-password':'current-password';passwordInput.minLength=reg?8:0;el('account-email-submit').textContent=reg?'Vytvořit účet':'Přihlásit se';el('account-reset-password').hidden=reg;passwordInput.value='';confirmInput.value='';notice();}
 function emailError(e){const code=e?.code;return ({
  'auth/email-already-in-use':'Tento e-mail už má účet. Přihlas se, použij Google, nebo obnov heslo.',
  'auth/invalid-email':'Zadej platnou e-mailovou adresu.',
@@ -3614,10 +3664,11 @@ const current = () => activePlanPayload();
 const defaultState = () => ({planSettings:null,plan:createDefaultPlan(),activePhaseId:'p1',validatorRules:{...DEFAULT_RULES}});
 const snap = () => JSON.stringify(current());
 const cacheKey = uid => STORAGE_KEY+':account:'+uid;
-function tell(message, label) { status.textContent = message; open.textContent = label || (user?'Účet a synchronizace':'Účet a synchronizace'); }
+function tell(message, label) { status.textContent = message; open.textContent = user?(label||'Účet a synchronizace'):'Přihlásit se'; }
 function controls(){
  const unverified=!!user&&!user.emailVerified;
  el('account-guest-controls').hidden=!!user;
+ el('account-dialog-title').textContent=user?'Účet a synchronizace':registerMode?'Vytvořit účet':'Přihlásit se';
  verifyPanel.hidden=!unverified;
  login.disabled=authBusy||!authSettled;
  loginMode.disabled=registerButton.disabled=el('account-email-fields').disabled=authBusy||!authSettled;
@@ -3631,7 +3682,8 @@ function apply(value,allowLegacyRace=legacyRaceAccount){ const v=normalizeAccoun
 function cache(){try{if(user)localStorage.setItem(cacheKey(user.uid), JSON.stringify({payload:pending??snap(),revision,pending:!!pending}));}catch(e){tell('Místní záloha selhala. Nezavírej stránku před synchronizací.','Účet • chyba zálohy');}}
 function readCache(uid){try{return JSON.parse(localStorage.getItem(cacheKey(uid))||'null');}catch{return null;}}
 function guest(){apply(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')||defaultState(),false);}
-open.onclick=()=>dlg.showModal();
+window.selfcoachOpenAccount=mode=>{if(!user)setMode(mode==='register');if(!dlg.open)dlg.showModal();};
+open.onclick=()=>window.selfcoachOpenAccount('login');
 el('account-close').onclick=()=>{if(!user||ready)dlg.close();};
 dlg.addEventListener('cancel',e=>{if(user&&!ready)e.preventDefault();});
 el('account-export').onclick=()=>el('btn-export').click();
@@ -3660,7 +3712,7 @@ async function flush(){
  finally{if(token===epoch){writing=false;controls();if(pending&&revision>base&&!conflict)timer=setTimeout(flush,100);}}
 }
 async function loadAccount(u){
- const token=++epoch;const setup=el('plan-setup');if(setup.open)setup.close();clearTimeout(timer);unsubscribe?.();unsubscribe=null;writing=false;ready=false;pending=null;conflict=false;revision=0;user=u;legacyRaceAccount=false;state.legacyRaceAccount=false;closeModal();closeWorkoutEditor();renderAll();controls();
+ const token=++epoch;const setup=el('plan-setup');if(setup.open)setup.close();clearTimeout(timer);unsubscribe?.();unsubscribe=null;writing=false;ready=false;pending=null;conflict=false;revision=0;user=u;state.accountSignedIn=!!u;legacyRaceAccount=false;state.legacyRaceAccount=false;closeModal();closeWorkoutEditor();renderAll();controls();
  if(!u){try{guest();}catch{apply(defaultState());}ready=true;tell('Režim hosta – změny zůstávají v tomto prohlížeči.');controls();return;}
  if(!u.emailVerified){
   tell('Ověřuji e-mail účtu…','Účet • ověření');if(!dlg.open)dlg.showModal();
@@ -3685,7 +3737,7 @@ async function loadAccount(u){
   }else{
    const g=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');
    if(backup?.pending)apply(JSON.parse(backup.payload));
-   else if(g&&confirm('Do nového účtu převést tréninky uložené v tomto prohlížeči?'))apply(g);
+   else if(g?.planSettings&&confirm('Do nového účtu převést vlastní plán uložený v tomto prohlížeči?'))apply(g);
    else {apply(defaultState());needsSetup=true;}
    pending=snap();
   }
