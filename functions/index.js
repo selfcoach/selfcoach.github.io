@@ -19,7 +19,7 @@ class HttpError extends Error{constructor(status,message){super(message);this.st
 function stripeClient(){
  const secret=KEY.value();
  if(!secret.startsWith(LIVE.value()?'sk_live_':'sk_test_')&&!secret.startsWith(LIVE.value()?'rk_live_':'rk_test_'))throw new Error('Stripe mode mismatch');
- return new Stripe(secret,{maxNetworkRetries:2,timeout:15000});
+ return new Stripe(secret,{apiVersion:'2026-12-16.endive',maxNetworkRetries:2,timeout:15000});
 }
 const priceIds=()=>({monthly:MONTH.value(),yearly:YEAR.value()});
 async function verified(req){
@@ -64,7 +64,7 @@ async function ensureCustomer(stripe,token){
  return c.id;
 }
 async function listSubscriptions(stripe,customer){
- const items=[];for await(const s of stripe.subscriptions.list({customer,status:'all',limit:100})){items.push(s);if(items.length>1000)throw new Error('Unexpected subscription count');}return items;
+ const items=[];for await(const s of stripe.subscriptions.list({customer,status:'all',limit:100,expand:['data.latest_invoice']})){items.push(s);if(items.length>1000)throw new Error('Unexpected subscription count');}return items;
 }
 // Refresh authoritative subscription state. A newer refresh supersedes a slower older one.
 async function reconcile(stripe,uid,customer){
@@ -75,7 +75,9 @@ async function reconcile(stripe,uid,customer){
   const next=(d.syncVersion||0)+1;tx.update(ref,{syncVersion:next});return next;
  });
  const subs=await listSubscriptions(stripe,customer);
- const paid=paidEntitlement(subs,customer,uid,priceIds());
+ const holds=await ref.collection('paymentReviews').where('hold','==',true).get();
+ const blockedInvoices=new Set(holds.docs.map(d=>d.data().invoiceId));
+ const paid=paidEntitlement(subs,customer,uid,priceIds(),Date.now(),blockedInvoices);
  await db.runTransaction(async tx=>{
   const d=(await tx.get(ref)).data();
   if(d?.customerId!==customer)throw new Error('Customer ownership mismatch');
@@ -85,11 +87,42 @@ async function reconcile(stripe,uid,customer){
  });
  return subs;
 }
+async function reviewPayment(stripe,event){
+ const obj=event.data.object,rawCharge=event.type==='charge.refunded'?obj:obj.charge;
+ const charge=typeof rawCharge==='string'?await stripe.charges.retrieve(rawCharge):rawCharge;
+ if(!charge)return;
+ const customer=typeof charge.customer==='string'?charge.customer:charge.customer?.id;
+ if(!customer)return;
+ const m=await mapping(customer).get();
+ if(!m.exists)return; // Only Selfcoach Stripe customers, never unrelated merchant payments.
+ const uid=m.data().uid,ref=billingRef(uid);
+ const pi=typeof charge.payment_intent==='string'?charge.payment_intent:charge.payment_intent?.id;
+ let invoiceIds=[];
+ if(pi){
+  for await(const p of stripe.invoicePayments.list({payment:{type:'payment_intent',payment_intent:pi},limit:100})){
+   const id=typeof p.invoice==='string'?p.invoice:p.invoice?.id;if(id)invoiceIds.push(id);
+  }
+ }
+ if(!invoiceIds.length&&charge.invoice)invoiceIds.push(typeof charge.invoice==='string'?charge.invoice:charge.invoice.id);
+ for(const id of new Set(invoiceIds)){
+  const invoice=await stripe.invoices.retrieve(id);
+  const subscription=invoice.parent?.subscription_details?.subscription??invoice.subscription;
+  if(!subscription)continue;
+  const sub=await stripe.subscriptions.retrieve(typeof subscription==='string'?subscription:subscription.id);
+  if(sub.metadata?.firebaseUid!==uid)continue;
+  // Partial refund / early fraud warning is recorded for manual review. Full refund or dispute
+  // freezes only this invoice's access; a subsequently paid, unrelated period is not blocked.
+  const hold=event.type==='charge.dispute.created'||(event.type==='charge.refunded'&&charge.refunded===true);
+  await ref.collection('paymentReviews').doc(event.id+'_'+id).set({eventId:event.id,type:event.type,invoiceId:id,chargeId:charge.id,hold,reviewRequired:true,receivedAt:ts(Date.now())},{merge:true});
+ }
+ await reconcile(stripe,uid,customer);
+}
 async function webhook(req,res){
  const stripe=stripeClient();let event;
  try{event=stripe.webhooks.constructEvent(req.rawBody,req.get('Stripe-Signature'),WEBHOOK.value());}
  catch{return res.status(400).send('Invalid signature');}
  if(event.livemode!==LIVE.value())return res.status(400).send('Mode mismatch');
+ if(['charge.dispute.created','charge.refunded','radar.early_fraud_warning.created'].includes(event.type)){await reviewPayment(stripe,event);return res.json({received:true});}
  const types=['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed',
   'customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed',
   'invoice.paid','invoice.payment_failed','invoice.voided','invoice.marked_uncollectible'];
@@ -141,7 +174,7 @@ exports.billing=onRequest({region:'europe-west1',secrets:[KEY,WEBHOOK],maxInstan
     if(s.mode==='subscription'&&s.metadata?.firebaseUid===uid&&s.metadata?.tier===tier&&s.url)return res.json({url:s.url});
     if(s.mode==='subscription'&&s.metadata?.firebaseUid===uid)await stripe.checkout.sessions.expire(s.id);
    }
-   const session=await stripe.checkout.sessions.create({mode:'subscription',customer,payment_method_types:['card'],
+   const session=await stripe.checkout.sessions.create({mode:'subscription',customer,integration_identifier:'selfcoach-web-kzmrqfvt',
     line_items:[{price:price.id,quantity:1}],client_reference_id:uid,metadata:{firebaseUid:uid,tier},
     subscription_data:{metadata:{firebaseUid:uid,tier}},success_url:ORIGIN.value()+'/?billing=success',
     cancel_url:ORIGIN.value()+'/?billing=canceled',allow_promotion_codes:false});

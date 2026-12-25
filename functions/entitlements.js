@@ -15,10 +15,10 @@ function validPrice(price,tier){
  const expected=PRICES[tier];
  return !!expected&&price?.currency==='czk'&&price.unit_amount===expected.amount&&price.recurring?.interval===expected.interval&&price.recurring?.interval_count===1&&price.recurring?.usage_type==='licensed';
 }
-function paidEntitlement(subscriptions,customer,uid,priceIds,now=Date.now()){
+function paidEntitlement(subscriptions,customer,uid,priceIds,now=Date.now(),blockedInvoices=new Set()){
  let best={paidUntil:0,plan:null,cancelAtPeriodEnd:false};
  for(const sub of subscriptions){
-  if((typeof sub.customer==='string'?sub.customer:sub.customer?.id)!==customer||sub.metadata?.firebaseUid!==uid||!['active','trialing'].includes(sub.status))continue;
+  if((typeof sub.customer==='string'?sub.customer:sub.customer?.id)!==customer||sub.metadata?.firebaseUid!==uid||sub.status!=='active'||sub.latest_invoice?.status!=='paid'||blockedInvoices.has(sub.latest_invoice.id))continue;
   for(const item of sub.items?.data??[]){
    const plan=Object.keys(priceIds).find(k=>priceIds[k]===item.price?.id);
    if(!plan||!validPrice(item.price,plan)||item.quantity!==1)continue;
