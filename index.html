@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Selfcoach – osobní tréninkový plán</title>
+  <title>Selfcoach – trénuj podle sebe, týden po týdnu</title>
+  <meta name="description" content="Tréninkový plán pro triatlon podle tvého života. Upravuj si tréninky sám, sleduj plnění týdenních cílů a nech Selfcoach hlídat jejich rozložení. 30 dní zdarma." />
 
   <!-- Google Fonts: Barlow Condensed (sportovní nadpisy/čísla) & Inter (čitelnost) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -307,10 +308,22 @@
     #header-actions[data-locked="true"] #header-countdown,#header-actions[data-locked="true"] #validator-nav,#header-actions[data-locked="true"] #plan-setup-open,#header-actions[data-locked="true"] #btn-export,#header-actions[data-locked="true"] #header-import,#header-actions[data-locked="true"] #btn-reset-all{display:none!important}
     #btn-export:disabled,#setup-backup:disabled{opacity:.45;cursor:not-allowed}
     #legacy-race-link[hidden],#header-countdown[hidden],#guest-welcome[hidden],#guest-demo-note[hidden],#guest-demo-label[hidden]{display:none!important}
-    #guest-welcome{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(240px,.75fr);gap:clamp(20px,4vw,48px);align-items:center;margin-bottom:28px;padding:clamp(20px,3vw,40px);border:1px solid rgba(255,66,60,.32);border-radius:20px;background:radial-gradient(ellipse at 100% 0%,rgba(225,6,0,.15),transparent 65%),#101015}
-    #guest-welcome-title{font-family:'Barlow Condensed',system-ui,sans-serif;font-size:clamp(34px,4.2vw,60px);font-weight:800;line-height:1.04;letter-spacing:-.01em;max-width:680px;color:#fff}
-    .guest-welcome-copy{max-width:620px;margin-top:12px;color:#d4d4d8;font-size:14px;line-height:1.6}
-    .guest-auth-panel{display:flex;flex-direction:column;gap:10px;min-width:0}
+    #guest-welcome{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(270px,.65fr);gap:clamp(20px,3vw,40px);align-items:center;margin-bottom:14px;padding:clamp(22px,3vw,44px);border:1px solid rgba(255,66,60,.32);border-radius:20px;background:radial-gradient(ellipse at 85% 0%,rgba(225,6,0,.13),transparent 65%),#101015}
+    .guest-welcome-main{min-width:0}
+    .guest-eyebrow{display:flex;align-items:center;gap:9px;margin:0 0 12px;color:#ff9b96;text-transform:uppercase;letter-spacing:.11em;font-size:11px;font-weight:700}
+    .guest-eyebrow::before{content:"";width:22px;height:2px;flex-shrink:0;background:#f54842}
+    #guest-welcome-title{font-family:'Barlow Condensed',system-ui,sans-serif;font-size:clamp(37px,5.1vw,76px);font-weight:800;line-height:.98;letter-spacing:-.025em;max-width:760px;color:#fff;margin:0}
+    #guest-welcome-title span{display:block;color:#ff625d}
+    .guest-welcome-copy{max-width:680px;margin:17px 0 0;color:#d4d4d8;font-size:clamp(14px,1.2vw,17px);line-height:1.55}
+    .guest-welcome-copy strong{color:#fff;font-weight:700}
+    .guest-auth-panel{display:flex;flex-direction:column;gap:10px;min-width:0;padding:clamp(15px,2vw,25px);border:1px solid #ffffff20;background:#18181e;border-radius:16px}
+    .guest-offer-label{font-size:11px;color:#d4d4d8;letter-spacing:.09em;text-transform:uppercase;font-weight:700;margin:0}
+    .guest-price{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin:0;color:#fff}
+    .guest-price strong{font-family:'Barlow Condensed',system-ui,sans-serif;font-size:clamp(38px,3.8vw,56px);font-weight:800;line-height:1;letter-spacing:-.02em}
+    .guest-price span{font-size:14px;color:#b9b9c3;font-weight:600}
+    .guest-price-compare{font-size:13px;line-height:1.5;color:#d4d4d8;margin:0}
+    .guest-price-alternative{font-size:12px;color:#b9b9c3;line-height:1.4;margin:0}
+    .guest-register-note{font-size:12px;line-height:1.4;color:#d4d4d8;text-align:center;margin:0}
     .guest-auth-panel button{width:100%;display:flex;justify-content:center;align-items:center;gap:8px;min-height:48px;border-radius:10px;padding:12px 16px;font-size:15px;font-weight:700;line-height:1.35;text-align:center;transition:background .15s,border-color .15s}
     #guest-register,#header-actions[data-guest="true"] #plan-setup-open{background:#d81a14;border-color:#ef4444;color:#fff;box-shadow:0 6px 20px #e1060025}
     #guest-register:hover,#header-actions[data-guest="true"] #plan-setup-open:hover{background:#b91c1c}
@@ -318,15 +331,25 @@
     #guest-login:hover,#header-actions[data-guest="true"] #account-open:hover{background:#292930;border-color:#a1a1aa}
     .guest-auth-panel button:focus-visible,#guest-demo-link:focus-visible{outline:2px solid #fff;outline-offset:3px}
     #guest-demo-link{text-align:center;color:#c4c4cc;font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:6px;min-height:32px}
+    .guest-principles{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;border-top:1px solid #ffffff1a;padding-top:20px}
+    .guest-principle{min-width:0;border-left:2px solid #f54842;padding-left:13px}
+    .guest-principle h3{margin:0 0 5px;color:#fff;font-weight:700;font-size:13px;line-height:1.35}
+    .guest-principle p{margin:0;color:#b9b9c3;font-size:12px;line-height:1.5}
+    .guest-terms-note{color:#a1a1aa;font-size:12px;line-height:1.5;margin:0 0 26px}
+    #guest-pricing[hidden]{display:none!important}
     #guest-demo-label{display:inline-flex;align-items:center;border:1px solid #f8717148;background:#c921181b;color:#fca5a5;font-size:11px;line-height:1.2;font-weight:700;letter-spacing:.07em;padding:5px 8px;border-radius:6px}
     #guest-demo-note{max-width:780px;font-size:13px;line-height:1.6;color:#e4e4e7;margin-top:8px}
     #plan-demo-section{scroll-margin-top:94px}
     @media(max-width:720px){
-      #guest-welcome{grid-template-columns:1fr;gap:14px;margin-bottom:24px;padding:18px;border-radius:15px}
-      #guest-welcome-title{font-size:clamp(31px,8.5vw,43px)}
-      .guest-welcome-copy{font-size:13px;line-height:1.5;margin-top:9px}
-      .guest-auth-panel{gap:8px}
+      #guest-welcome{grid-template-columns:1fr;gap:16px;margin-bottom:12px;padding:18px;border-radius:15px}
+      #guest-welcome-title{font-size:clamp(37px,10.5vw,52px)}
+      .guest-eyebrow{font-size:10px;margin-bottom:9px}
+      .guest-welcome-copy{font-size:14px;line-height:1.5;margin-top:12px}
+      .guest-auth-panel{gap:8px;padding:15px}
       .guest-auth-panel button{min-height:46px;font-size:14px;padding:10px}
+      .guest-principles{grid-template-columns:1fr;gap:13px;padding-top:16px}
+      .guest-principle h3{margin-bottom:3px}
+      .guest-terms-note{font-size:11px;margin-bottom:22px}
       #plan-demo-section{scroll-margin-top:12px}
     }
     .modal-backdrop{visibility:hidden}
@@ -538,21 +561,42 @@
   <main id="plan-page" class="mx-auto max-w-[1600px] px-4 pb-16 pt-6 sm:px-6">
 
     <section id="guest-welcome" aria-labelledby="guest-welcome-title">
-      <div>
-        <h2 id="guest-welcome-title">Vytvoř si vlastní tréninkový plán.</h2>
-        <p class="guest-welcome-copy">Založ si účet, vyber průměrný počet hodin týdně a datum, kdy chceš být ve formě. Selfcoach sestaví tvůj osobní plán. Tréninky můžeš upravovat a jejich plnění se ti ukládá do účtu – i při přechodu na mobil.</p>
+      <div class="guest-welcome-main">
+        <p class="guest-eyebrow">Tréninkový plánovač pro triatlon</p>
+        <h2 id="guest-welcome-title">Trénuj podle sebe.<span>Týden po týdnu.</span></h2>
+        <p class="guest-welcome-copy">Práce, rodina, počasí. Ne každý den můžeš trénovat podle rozpisu. <strong>Rozhodující je dlouhodobá konzistence, ne dokonalý kalendář.</strong></p>
+        <p class="guest-welcome-copy">Selfcoach ti sestaví plán k tvému cíli. Ty si tréninky přizpůsobíš svému životu a Selfcoach průběžně kontroluje, jestli jejich rozložení, intenzita a plánovaný objem dávají smysl.</p>
       </div>
       <div class="guest-auth-panel">
+        <p class="guest-offer-label">Celý rok tréninku podle sebe</p>
+        <p class="guest-price"><strong>1 990 Kč</strong><span>/ rok</span></p>
+        <p class="guest-price-compare">Cena srovnatelná s jedním měsícem některých základních trenérských balíčků. Pro sportovce, kteří se chtějí vést sami.</p>
+        <p class="guest-price-alternative">V přepočtu cca 166 Kč/měsíc při roční platbě. Nebo 199 Kč měsíčně.</p>
         <button id="guest-register" type="button">Vyzkoušet 30 dní zdarma <span aria-hidden="true">→</span></button>
+        <p class="guest-register-note">Bez platební karty a bez automatického stržení po zkoušce.</p>
         <button id="guest-login" type="button">Přihlásit se k existujícímu účtu</button>
-        <button id="guest-demo-link" type="button" class="!min-h-0 !p-1 !text-xs !font-semibold">Nejdřív si vyzkoušet ukázku</button>
+        <button id="guest-demo-link" type="button" class="!min-h-0 !p-1 !text-xs !font-semibold">Vyzkoušet interaktivní ukázku</button>
+      </div>
+      <div class="guest-principles" aria-label="Jak Selfcoach funguje">
+        <div class="guest-principle">
+          <h3>Tvůj cíl, tvůj objem</h3>
+          <p>Vyber datum, kdy chceš být ve formě, a kolik hodin týdně chceš trénovat. Dostaneš strukturovaný plán.</p>
+        </div>
+        <div class="guest-principle">
+          <h3>Poskládej si vlastní týden</h3>
+          <p>Přesouvej, přidávej, zkracuj nebo vynechávej tréninky podle práce, rodiny a regenerace.</p>
+        </div>
+        <div class="guest-principle">
+          <h3>Selfcoach hlídá strukturu</h3>
+          <p>Sleduj odtrénované hodiny týden po týdnu. Validátor upozorní na nevhodné kombinace a odchylky od doporučeného objemu.</p>
+        </div>
       </div>
     </section>
 
     <!-- =========================================================
          2. UKÁZKA NEBO OSOBNÍ PLÁN + KPI + INTERAKTIVNÍ GRAF OBJEMU
          ========================================================= -->
-    <p id="guest-pricing" class="mb-5 text-sm text-doksy-secondary">Prvních 30 dní zdarma bez platební karty. Poté 199 Kč měsíčně nebo 1 990 Kč ročně – bez reklam a bez automatického stržení po skončení zkoušky. Po skončení přístupu se vlastní plán uzamkne. Export celého plánu je dostupný jen s placeným předplatným.</p>
+    <p id="guest-pricing" class="guest-terms-note">Bez reklam. Po skončení přístupu se vlastní plán uzamkne; export celého plánu je dostupný jen s placeným předplatným. Rozložení kontroluje automatický validátor, nikoli osobní trenér.</p>
     <section id="plan-demo-section" class="mb-7">
       <div class="mb-5 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
@@ -566,7 +610,7 @@
           <h1 id="plan-hero-title" class="font-display text-4xl font-extrabold uppercase tracking-wide text-white sm:text-5xl">
             Ukázkový tréninkový plán
           </h1>
-          <p id="guest-demo-note">Toto je pouze interaktivní ukázka, ne tvůj osobní tréninkový plán. Vyzkoušej přesouvání, úpravy a označování tréninků nebo týdenní validátor. Změny v ukázce zůstávají jen v tomto prohlížeči. Pro vlastní plán si vytvoř účet nebo se přihlas.</p>
+          <p id="guest-demo-note">Toto je pouze interaktivní ukázka, ne tvůj osobní tréninkový plán. Přesuň nebo uprav trénink a sleduj plánovaný a splněný týdenní objem i doporučení validátoru. Změny v ukázce zůstávají jen v tomto prohlížeči. Vlastní plán si vytvoříš po registraci.</p>
           <p class="mt-2 max-w-3xl text-sm leading-relaxed text-doksy-secondary">
             Postaveno na <strong class="text-white">3-zónovém Seilerově modelu</strong> (polarizovaný základ → pyramidální specifika, rytmus 3:1).
             Výchozí rozpis je doporučený. <strong class="text-white">Uprav délku, složení i rozložení tréninků podle sebe</strong> — validátor průběžně kontroluje zařazené jednotky.
@@ -2429,7 +2473,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       document.getElementById('guest-pricing').hidden=!guest;
       document.getElementById('guest-demo-label').hidden=!guest;
       document.getElementById('guest-demo-note').hidden=!guest;
-      document.getElementById('guest-demo-note').textContent=settings?'Toto je zkušební režim bez účtu. Změny v tomto plánu zůstávají pouze v tomto prohlížeči. Vytvoř si účet nebo se přihlas a pokračuj s vlastním uloženým plánem.':'Toto je pouze interaktivní ukázka, ne tvůj osobní tréninkový plán. Vyzkoušej přesouvání, úpravy a označování tréninků nebo týdenní validátor. Změny v ukázce zůstávají jen v tomto prohlížeči. Pro vlastní plán si vytvoř účet nebo se přihlas.';
+      document.getElementById('guest-demo-note').textContent=settings?'Toto je zkušební režim bez účtu. Změny v tomto plánu zůstávají pouze v tomto prohlížeči. Vytvoř si účet nebo se přihlas a pokračuj s vlastním uloženým plánem.':'Toto je pouze interaktivní ukázka, ne tvůj osobní tréninkový plán. Přesuň nebo uprav trénink a sleduj plánovaný a splněný týdenní objem i doporučení validátoru. Změny v ukázce zůstávají jen v tomto prohlížeči. Vlastní plán si vytvoříš po registraci.';
       document.getElementById('header-actions').dataset.guest=String(guest);
       if(guest)document.getElementById('account-open').textContent='Přihlásit se';
       const demo=!settings&&!legacy,goal=settings?.targetDate||(legacy?'2027-05-16':null),race=settings?settings.mode==='race':legacy;
