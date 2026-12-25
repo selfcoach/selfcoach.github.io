@@ -1,0 +1,21 @@
+'use strict';
+// Build only the production billing function and Firestore rules. No hosting or GitHub publication.
+const fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'..'),[out,mode]=process.argv.slice(2);
+if(!out||!['bootstrap','enable','rules'].includes(mode))throw Error('Use bootstrap, enable or rules.');
+const dir=path.resolve(out);
+if(fs.existsSync(path.join(dir,'firebase.json')))throw Error('Use a fresh output directory.');
+fs.mkdirSync(path.join(dir,'functions'),{recursive:true});
+let code=fs.readFileSync(path.join(root,'functions','index.js'),'utf8');
+const needle="const LIVE=defineBoolean('STRIPE_LIVE_MODE',{default:false});";
+if(!code.includes(needle)||code.indexOf(needle)!==code.lastIndexOf(needle))throw Error('Unexpected function source; review before launch.');
+code=code.replace(needle,'const LIVE=Object.freeze({value:()=>true});');
+fs.writeFileSync(path.join(dir,'functions','index.js'),code);
+fs.copyFileSync(path.join(root,'functions','entitlements.js'),path.join(dir,'functions','entitlements.js'));
+const pkg=JSON.parse(fs.readFileSync(path.join(root,'functions','package.json'),'utf8'));delete pkg.scripts;
+fs.writeFileSync(path.join(dir,'functions','package.json'),JSON.stringify(pkg,null,2)+'\n');
+fs.writeFileSync(path.join(dir,'functions','.env.selfcoach-b0622'),'SELFCOACH_ORIGIN=https://selfcoach.github.io\nSELFCOACH_LIVE_CHECKOUT_ENABLED='+(mode==='enable'?'true':'false')+'\n',{mode:0o600});
+fs.copyFileSync(path.join(root,'firestore.rules'),path.join(dir,'firestore.rules'));
+fs.writeFileSync(path.join(dir,'firebase.json'),JSON.stringify({functions:{source:'functions',runtime:'nodejs22',codebase:'selfcoach-live'},firestore:{rules:'firestore.rules'}},null,2)+'\n');
+fs.writeFileSync(path.join(dir,'.firebaserc'),JSON.stringify({projects:{default:'selfcoach-b0622'}},null,2)+'\n');
+console.log('Prepared production Firebase billing: '+mode+' (no Hosting deployment).');
