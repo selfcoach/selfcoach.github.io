@@ -3665,7 +3665,10 @@ window.selfcoachCanEditPlan=()=>!!user&&ready&&user.emailVerified&&hasAccess();
 async function billingCall(route,body={},account=user){
  if(!account?.emailVerified)throw Error('Nejdřív ověř svůj e-mail.');
  const jwt=await authApi.getIdToken(account);
- const resp=await fetch('/api/billing/'+route,{method:'POST',headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});
+ // Keep the existing GitHub Pages domain; authentication tokens are sent only to our own Firebase function.
+ const SELFCOACH_LIVE_BILLING_V1='https://europe-west1-selfcoach-b0622.cloudfunctions.net/billing';
+ const billingBase=location.origin==='https://selfcoach.github.io'?SELFCOACH_LIVE_BILLING_V1:'/api/billing';
+ const resp=await fetch(billingBase+'/'+route,{method:'POST',headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});
  let data;try{data=await resp.json();}catch{throw Error('Platby nejsou na této adrese dostupné.');}
  if(!resp.ok)throw Error(data.error||'Předplatné se nepodařilo ověřit.');
  return data;
@@ -3680,10 +3683,10 @@ function renderBilling(){
  else if(!access){heading='Ověřuji předplatné';description='Dokud stav neověříme, můžeš si prohlížet a exportovat svůj plán.';}
  else if(active&&access.kind==='trial'){heading='Zkušební období zdarma';description='Přístup do '+billingDate(access.trialEndsAt)+' · bez platební karty a bez automatické platby.';}
  else if(active&&access.kind==='paid'){heading='Předplatné aktivní';description=(access.plan==='yearly'?'Roční tarif':'Měsíční tarif')+' · přístup do '+billingDate(access.paidUntil)+(access.cancelAtPeriodEnd?' · automatické obnovení zrušeno.':' · automatické obnovení.');}
- else {heading='Bezplatné období / předplatné skončilo';description='Tvůj plán je zachovaný. Pro další úpravy a zaznamenávání tréninků aktivuj předplatné.';}
+ else {heading='Bezplatné období / předplatné skončilo';description=access?.checkoutEnabled===false?'Tvůj plán je zachovaný. Prodej předplatného ještě není aktivní.':'Tvůj plán je zachovaný. Pro další úpravy a zaznamenávání tréninků aktivuj předplatné.';}
  title.textContent=heading;detail.textContent=description+(access?.testMode?' · TESTOVACÍ REŽIM – bez reálných plateb.':'');
  el('billing-error').textContent=billingError;el('billing-error').hidden=!billingError;
- const offer=verified&&!!access&&!active;
+ const offer=verified&&!!access&&!active&&access.checkoutEnabled!==false;
  for(const id of ['billing-monthly','billing-yearly']){el(id).hidden=!offer;el(id).disabled=billingBusy;}
  el('billing-payment-note').hidden=!offer;
  el('billing-portal').hidden=!(verified&&access?.hasCustomer);el('billing-portal').disabled=billingBusy;
