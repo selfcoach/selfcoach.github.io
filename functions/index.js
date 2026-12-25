@@ -10,7 +10,9 @@ const {TRIAL_MS,millis,entitlement,validPrice,paidEntitlement}=require('./entitl
 initializeApp();
 const db=getFirestore(), auth=getAuth();
 const KEY=defineSecret('STRIPE_SECRET_KEY'), WEBHOOK=defineSecret('STRIPE_WEBHOOK_SECRET');
-const MONTH=defineString('STRIPE_MONTHLY_PRICE_ID'), YEAR=defineString('STRIPE_YEARLY_PRICE_ID');
+const MONTH=defineString('STRIPE_MONTHLY_PRICE_ID',{default:''}), YEAR=defineString('STRIPE_YEARLY_PRICE_ID',{default:''});
+// Public Stripe catalog identifiers, not credentials. Active only in live mode.
+const LIVE_CATALOG=Object.freeze({monthly:'price_1UqcMd1ddc8jlar7MSL8VJ5F',yearly:'price_1UqcMl1ddc8jlar7oc2LYv2A',portal:'bpc_1UqcMP1ddc8jlar7D1dhPNVY'});
 const ORIGIN=defineString('SELFCOACH_ORIGIN',{default:'https://selfcoach-b0622.web.app'});
 const LIVE=defineBoolean('STRIPE_LIVE_MODE',{default:false});
 const billingRef=uid=>db.collection('billing').doc(uid), mapping=id=>db.collection('stripeCustomers').doc(id);
@@ -21,7 +23,14 @@ function stripeClient(){
  if(!secret.startsWith(LIVE.value()?'sk_live_':'sk_test_')&&!secret.startsWith(LIVE.value()?'rk_live_':'rk_test_'))throw new Error('Stripe mode mismatch');
  return new Stripe(secret,{apiVersion:'2026-12-16.endive',maxNetworkRetries:2,timeout:15000});
 }
-const priceIds=()=>({monthly:MONTH.value(),yearly:YEAR.value()});
+function priceIds(){
+ const live=LIVE.value();
+ const monthly=MONTH.value().trim()||(live?LIVE_CATALOG.monthly:'');
+ const yearly=YEAR.value().trim()||(live?LIVE_CATALOG.yearly:'');
+ if(!monthly.startsWith('price_')||!yearly.startsWith('price_')||monthly===yearly)throw new Error('Stripe price configuration missing or invalid');
+ if(!live&&[monthly,yearly].some(x=>x===LIVE_CATALOG.monthly||x===LIVE_CATALOG.yearly))throw new Error('Live prices must never be used in a test sandbox');
+ return {monthly,yearly};
+}
 async function verified(req){
  const match=/^Bearer (.+)$/.exec(req.get('Authorization')||'');
  if(!match)throw new HttpError(401,'Přihlas se.');
@@ -155,7 +164,7 @@ exports.billing=onRequest({region:'europe-west1',secrets:[KEY,WEBHOOK],maxInstan
   const stripe=stripeClient();
   if(route==='portal'){
    if(!data.customerId)throw new HttpError(409,'Zatím nemáš předplatné.');
-   const portal=await stripe.billingPortal.sessions.create({customer:data.customerId,return_url:ORIGIN.value()+'/'});
+   const portal=await stripe.billingPortal.sessions.create({customer:data.customerId,return_url:ORIGIN.value()+'/',...(LIVE.value()?{configuration:LIVE_CATALOG.portal}:{})});
    return res.json({url:portal.url});
   }
   const tier=req.body?.tier, ids=priceIds();
@@ -176,7 +185,8 @@ exports.billing=onRequest({region:'europe-west1',secrets:[KEY,WEBHOOK],maxInstan
    }
    const session=await stripe.checkout.sessions.create({mode:'subscription',customer,integration_identifier:'selfcoach-web-kzmrqfvt',
     line_items:[{price:price.id,quantity:1}],client_reference_id:uid,metadata:{firebaseUid:uid,tier},
-    subscription_data:{metadata:{firebaseUid:uid,tier}},success_url:ORIGIN.value()+'/?billing=success',
+    billing_address_collection:'required',customer_update:{address:'auto',name:'auto'},name_collection:{individual:{enabled:true,optional:false},business:{enabled:true,optional:true}},
+    subscription_data:{billing_mode:{type:'flexible'},metadata:{firebaseUid:uid,tier}},success_url:ORIGIN.value()+'/?billing=success',
     cancel_url:ORIGIN.value()+'/?billing=canceled',allow_promotion_codes:false});
    return res.json({url:session.url});
   }finally{await release();}
