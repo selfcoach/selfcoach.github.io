@@ -20,9 +20,9 @@ Produkt `selfcoach-subscription`, oba opakované tarify aktivní:
 
 ## Stripe sandbox — ověřeno 25. 12. 2026\n\n- Účet selfcoach test: `acct_1Uqcr012c32Deb09` (livemode=false).\n- Měsíční 199 Kč: `price_1Uqcre12c32Deb09lE6ADluI`.\n- Roční 1 990 Kč: `price_1Uqcrc12c32Deb09nrpeoj4r`.\n- Portál: `bpc_1UqcrH12c32Deb09cZ19K0Uz`, historie faktur, platební metody, aktualizace údajů, zrušení na konci období.\n- Reálný požadavek na vytvoření testovací Checkout Session vrátil chybu kvůli výchozím Stripe Managed Payments (merchant-of-record); přidáno `managed_payments: {enabled:false}` pro dohodnutý přímý prodej. Opakování požadavku úspěšně vytvořilo a otevřelo testovací Checkout na 199 Kč. Firestore přístup a skutečné doručování webhooků zatím nenasazeno.\n\n## Nutné před spuštěním
 1. Stripe: ověřit účet obchodníka, údaje, bankovní účet a schopnost přijímat platby. Nevkládat klíče do HTML/GitHubu. Potvrdit měsíční a roční cenu (CZK, včetně nastavení případných daní), obchodní podmínky, ochranu osobních údajů, fakturaci, informace o automatickém obnovování a zrušení.
-2. Firebase: projekt selfcoach-b0622 je na Blaze. Dne 25. 12. 2026 byl v konzoli vytvořen a potvrzen spend cap 200 Kč měsíčně pro Cloud Run Functions. Jde o omezení této konkrétní služby, nikoli pevný strop všech nákladů projektu; zastavení může mít zpoždění. Celkový rozpočet projektu v Google Cloud Billing dosud nebylo možné ověřit ani upravit. Frontend hostovat přes Firebase Hosting; GitHub slouží pouze jako repozitář.
+2. Firebase: projekt selfcoach-b0622 je na Blaze. Dne 25. 12. 2026 byl v konzoli vytvořen a potvrzen spend cap 200 Kč měsíčně pro Cloud Run Functions. Jde o omezení této konkrétní služby, nikoli pevný strop všech nákladů projektu; zastavení může mít zpoždění. Celkový rozpočet projektu v Google Cloud Billing dosud nebylo možné ověřit ani upravit. Ostrý frontend zůstává na https://selfcoach.github.io, odkud volá přímo ověřenou Firebase HTTP funkci s CORS výhradně pro selfcoach.github.io. Firebase Hosting se používá pouze pro izolovanou testovací stránku.
 3. Pro kompletní staging Firebase doporučuje samostatný projekt. Pro omezený test plateb bez vytváření dalšího fakturovaného projektu je připravena izolovaná funkce billingSandbox, vlastní Hosting site, test-only secret names, povinný seznam ověřených testovacích e-mailů a samostatné Firestore kolekce billingSandbox a stripeSandboxCustomers. Nemění se produkční plány ani pravidla. Sandbox build je vynuceně test mode (nelze ho přepnout do live mode).
-4. V testovacím sandboxu jsou již ověřené odpovídající dvě testovací opakované ceny a portál. Ostré ceny a portál už byly vytvořeny a ověřeny; jsou přednastaveny v backendu pro live mode. Nastavit webhook pro billing endpoint (URL produkce: https://selfcoach-b0622.web.app/api/billing/webhook). Události: checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, customer.subscription.paused, customer.subscription.resumed, invoice.paid, invoice.payment_failed, invoice.voided, invoice.marked_uncollectible, charge.dispute.created, charge.refunded, radar.early_fraud_warning.created. Rizikové události ukládá server do billing/{uid}/paymentReviews; plně vrácená platba nebo spor pozastaví přístup z dotčené faktury, částečné vrácení a varování jsou označeny ke kontrole správcem. Před spuštěním ověřit správu těchto případů a postup ručního vyřešení.
+4. V testovacím sandboxu jsou již ověřené odpovídající dvě testovací opakované ceny a portál. Ostré ceny a portál už byly vytvořeny a ověřeny; jsou přednastaveny v backendu pro live mode. Nastavit webhook pro billing endpoint (plánovaná URL produkce: https://europe-west1-selfcoach-b0622.cloudfunctions.net/billing/webhook; ověřit přesnou URL po nasazení funkce). Události: checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, customer.subscription.paused, customer.subscription.resumed, invoice.paid, invoice.payment_failed, invoice.voided, invoice.marked_uncollectible, charge.dispute.created, charge.refunded, radar.early_fraud_warning.created. Rizikové události ukládá server do billing/{uid}/paymentReviews; plně vrácená platba nebo spor pozastaví přístup z dotčené faktury, částečné vrácení a varování jsou označeny ke kontrole správcem. Před spuštěním ověřit správu těchto případů a postup ručního vyřešení.
 5. Udržovat Stripe restricted API key s minimálními oprávněními a webhook signing secret pouze v Google Secret Manager pomocí Firebase CLI. Nebudou součástí repozitáře. V projektu testovat a až po potvrzeném live ověření použít production secrets. 
    
 ## Nasazení po schválení
@@ -40,7 +40,7 @@ Při deploy nastav SELFCOACH_ORIGIN (bez koncového lomítka) a STRIPE_LIVE_MODE
 ```sh
 firebase deploy --only hosting,firestore:rules --project <ověřený-projekt>
 ```
-Před produkčním přepnutím uložit aktuální pravidla a zálohu dat, otestovat přihlášení Google i e-mailem, ověření e-mailu a návrat z Checkout; přidat správné autorizované domény Firebase Authentication. Přesměrovat starý GitHub Pages web na kanonický Firebase Hosting až po kontrole funkčního nasazení. Při rollbacku zároveň obnovit stará pravidla a starý frontend.
+Před produkčním přepnutím uložit aktuální pravidla a zálohu dat, otestovat přihlášení Google i e-mailem, ověření e-mailu a návrat z Checkout; přidat správné autorizované domény Firebase Authentication. Nový GitHub Pages index publikovat až po nasazení a ověření platebního backendu, stávající doména zůstává zachována. Při rollbacku zároveň obnovit stará pravidla a starý frontend.
  
 ## Testy
 ```sh
@@ -63,3 +63,29 @@ bash scripts/deploy-sandbox.sh
 Skript vyžaduje ověřený e-mail Firebase testera a omezený Stripe sandbox API klíč. Vkládat pouze do zabezpečeného promptu Firebase CLI, nikdy do chatu nebo zdrojového kódu. První fáze nasadí izolovanou funkci s dočasným náhodným webhook signing secretem, který nemůže ověřit reálné Stripe webhooky. Až po ověření přesné URL nasazeného endpointu vytvořit Stripe sandbox webhook s událostmi výše, zadat jeho skutečný signing secret do Firebase CLI a znovu nasadit pouze testovací funkci. Skript nepublikuje Firestore rules ani hlavní Hosting site. Upozorňujeme, že stejný Firebase projekt znamená sdílenou fakturaci a Auth (pro test je nutné povolené ověřené přihlášení).
 
 Sandbox API smoke test: měsíční Checkout se vykreslil se Sandbox označením a cenou 199 Kč; samostatná roční simulovaná úhrada na testovací kartu 1 990 Kč vytvořila aktivní předplatné a uhrazenou fakturu (livemode=false), zrušení na konci období a Customer Portal fungují. Přímá odpověď Stripe prošla serverovou funkcí paidEntitlement. Nejde o end-to-end ověření Firebase webhooku; ten zatím není nasazen.
+
+## Zjednodušené ostré nasazení (zachování selfcoach.github.io)
+
+Na přání provozovatele je připravena jednodušší cesta naostro. Testovací hosting není podmínkou pro bootstrap ostré funkce. V ostrém Stripe byly ověřeny oba aktivní tarify i portál. Reálné platby nespouštěj před funkčním podpisovým webhookem a zveřejněním obchodních a provozovatelských informací.
+
+Z přihlášeného terminálu s oficiálním Firebase CLI, Node.js a Git (klíče zadávat výhradně do zabezpečeného Firebase CLI promptu):
+
+```sh
+git clone --branch subscription-web --single-branch https://github.com/selfcoach/selfcoach.github.io.git selfcoach-live
+cd selfcoach-live
+bash scripts/deploy-live.sh bootstrap
+```
+
+Bootstrap nasazuje výhradně ostrou funkci s `SELFCOACH_LIVE_CHECKOUT_ENABLED=false`, žádný Hosting ani Firestore pravidla. Používá CORS jen pro původní doménu GitHub Pages. Po potvrzení, že skutečný HTTP endpoint běží, vytvořit webhook v LIVE Stripe s událostmi z tohoto README, bezpečně nastavit reálný signing secret a:
+
+```sh
+bash scripts/deploy-live.sh enable
+```
+
+Skript vyžaduje výslovné potvrzení reálných předplatných a hotových zákaznických informací. Teprve po úspěšné kontrole backendu a webhooku publikovat `index.html` z subscription-web na main, ověřit zachování stávajících dat a přihlášení. Po zveřejnění a ověření frontendové verze:
+
+```sh
+bash scripts/deploy-live.sh rules
+```
+
+Poslední krok před aktualizací pravidel zkontroluje dostupnost a live režim funkce, že Checkout je povolený, a že veřejný HTML obsahuje marker nové verze. Vyžaduje vlastní potvrzení. Nadále zachovat možnost rollbacku původního frontendu a pravidel. Poznámka: kód algoritmu je ve veřejném statickém klientu; serverová omezení chrání účty a synchronizaci, nikoliv zdrojový kód algoritmu.
