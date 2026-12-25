@@ -10,3 +10,5 @@ legal.html
 
 # Temporary Google GitHub Actions identity credentials (never commit)
 gha-creds-*.json
+
+.firebase-ci-release/

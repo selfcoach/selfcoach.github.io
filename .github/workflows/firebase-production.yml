@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 30
     env:
       PROJECT: selfcoach-b0622
-      RELEASE_DIR: ${{ runner.temp }}/selfcoach-production
+      RELEASE_DIR: ${{ github.workspace }}/.firebase-ci-release
       FIREBASE_CLI_DISABLE_UPDATE_CHECK: 'true'
       SELFCOACH_PUBLIC_SUPPORT_PHONE: ${{ vars.SELFCOACH_PUBLIC_SUPPORT_PHONE }}
     steps:
