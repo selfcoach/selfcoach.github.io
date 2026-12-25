@@ -2,7 +2,7 @@
 // Build the production release without putting customer data or secrets in the bundle.
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),[out,mode]=process.argv.slice(2);
-if(!out||!['bootstrap','hosting','enable','rules'].includes(mode))throw Error('Use bootstrap, hosting, enable or rules.');
+if(!out||!['bootstrap','hosting','enable','rules','hosting-update'].includes(mode))throw Error('Use bootstrap, hosting, enable, rules or hosting-update.');
 const dir=path.resolve(out);
 const origin='https://selfcoach-b0622.web.app';
 if(fs.existsSync(path.join(dir,'firebase.json')))throw Error('Use a fresh output directory.');
@@ -21,7 +21,7 @@ const pkg=JSON.parse(fs.readFileSync(path.join(root,'functions','package.json'),
 fs.writeFileSync(path.join(dir,'functions','package.json'),JSON.stringify(pkg,null,2)+'\n');
 fs.writeFileSync(path.join(dir,'functions','.env.selfcoach-b0622'),[
  'SELFCOACH_ORIGIN='+origin,
- 'SELFCOACH_LIVE_CHECKOUT_ENABLED='+(mode==='enable'?'true':'false'),
+ 'SELFCOACH_LIVE_CHECKOUT_ENABLED='+(['enable','hosting-update'].includes(mode)?'true':'false'),
  'STRIPE_MONTHLY_PRICE_ID=price_1UqcMd1ddc8jlar7MSL8VJ5F',
  'STRIPE_YEARLY_PRICE_ID=price_1UqcMl1ddc8jlar7oc2LYv2A',
  'STRIPE_PORTAL_CONFIGURATION_ID=bpc_1UqcMP1ddc8jlar7D1dhPNVY',
@@ -43,9 +43,10 @@ html=replaceOne(html,'<head>','<head>\n<script>if(location.hostname==="selfcoach
 const legalPath=path.join(root,'legal.html');
 if(fs.existsSync(legalPath)){
  const legal=fs.readFileSync(legalPath,'utf8');
- if(!legal.includes('SELFCOACH_PUBLIC_TERMS_V1')||/\[DOPLNIT[^\]]*\]/i.test(legal))throw Error('Incomplete merchant terms; do not activate.');
+ if(!legal.includes('SELFCOACH_PUBLIC_TERMS_V1')||/__(MERCHANT_[A-Z_]+|SUPPORT_PHONE)__/.test(legal)||/\[DOPLNIT[^\]]*\]/i.test(legal))throw Error('Incomplete merchant terms; do not activate.');
  fs.writeFileSync(path.join(dir,'public','legal.html'),legal);
- html=replaceOne(html,'<footer class="border-t border-white/10 py-6 text-center text-xs text-doksy-muted">','<footer class="border-t border-white/10 py-6 text-center text-xs text-doksy-muted"><p class="mb-2"><a class="underline" href="/legal.html">Obchodní podmínky, ochrana soukromí a kontakt</a></p>');
+ html=replaceOne(html,'<footer class="border-t border-white/10 py-6 text-center text-xs text-doksy-muted">','<footer class="border-t border-white/10 py-6 text-center text-xs text-doksy-muted"><nav aria-label="Právní informace" class="mb-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 px-4 text-sm text-doksy-secondary"><a class="underline hover:text-white" href="/legal.html#podminky">Obchodní podmínky</a><a class="underline hover:text-white" href="/legal.html#platby">Platby a předplatné</a><a class="underline hover:text-white" href="/legal.html#odstoupeni">Odstoupení a reklamace</a><a class="underline hover:text-white" href="/legal.html#soukromi">Soukromí</a><a class="underline hover:text-white" href="/legal.html#cookies">Cookies</a><a class="underline hover:text-white" href="/legal.html#provozovatel">Kontakt</a></nav>');
+ html=replaceOne(html,'<a id="validator-nav"','<a id="legal-nav" href="/legal.html" class="rounded-lg border border-white/15 bg-doksy-panel px-3 py-1.5 text-xs font-semibold text-doksy-secondary transition hover:border-doksy-red/60 hover:text-white">Právní informace</a><a id="validator-nav"');
  html=replaceOne(html,'Platba se provádí bezpečně přes Stripe.','<a class="underline" href="/legal.html">Obchodní podmínky</a> · Platba se provádí bezpečně přes Stripe.');
  html=replaceOne(html,'<p id="billing-payment-note" hidden class="w-full text-xs text-doksy-secondary">','<p id="billing-payment-note" hidden class="w-full text-xs text-doksy-secondary"><label class="flex items-start gap-2 mb-2 text-sm"><input id="billing-accept-terms" type="checkbox" class="mt-1 h-4 w-4"><span>Souhlasím s <a class="underline" href="/legal.html" target="_blank" rel="noopener">obchodními podmínkami</a> a pravidelným obnovováním zvoleného tarifu.</span></label>');
  html=replaceOne(html,"if(billingBusy||!user?.emailVerified)return;","if(billingBusy||!user?.emailVerified)return;\n if(tier!=='portal'&&!el('billing-accept-terms').checked){billingError='Před pokračováním potvrď obchodní podmínky.';renderBilling();return;}");
@@ -53,8 +54,9 @@ if(fs.existsSync(legalPath)){
  html=replaceOne(html,"const token=++epoch;const setup=el('plan-setup');","const token=++epoch;el('billing-accept-terms').checked=false;const setup=el('plan-setup');");
  html=replaceOne(html,'<button id="guest-login"','<p class="text-xs text-doksy-secondary"><a class="underline" href="/legal.html#soukromi">Informace o ochraně soukromí</a></p><button id="guest-login"');
 
-}else if(mode==='hosting'||mode==='enable'||mode==='rules')throw Error('Before public hosting/activation, add approved legal.html with actual seller identity, consumer terms and privacy information.');
+}else if(['hosting','enable','rules','hosting-update'].includes(mode))throw Error('Before public hosting/activation, add approved legal.html with actual seller identity, consumer terms and privacy information.');
 fs.writeFileSync(path.join(dir,'public','index.html'),html);
+if(mode==='hosting-update'){delete cfg.functions;delete cfg.firestore;fs.rmSync(path.join(dir,'functions'),{recursive:true,force:true});fs.rmSync(path.join(dir,'firestore.rules'),{force:true});}
 fs.writeFileSync(path.join(dir,'firebase.json'),JSON.stringify(cfg,null,2)+'\n');
 fs.writeFileSync(path.join(dir,'.firebaserc'),JSON.stringify({projects:{default:'selfcoach-b0622'}},null,2)+'\n');
 console.log('Prepared production Firebase release: '+mode+'; canonical origin '+origin);
