@@ -1,0 +1,6 @@
+functions/node_modules/
+functions/.env*
+functions/.secret.local
+.firebase/
+firebase-debug.log*
+public/index.html

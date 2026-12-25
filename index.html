@@ -506,6 +506,22 @@
     </div>
   </header>
 
+  <section id="billing-banner" hidden aria-label="Předplatné" class="mx-auto max-w-[1600px] px-4 pt-4 sm:px-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/15 bg-[#16161d] p-4">
+      <div class="min-w-0 flex-1">
+        <p id="billing-title" class="font-display text-lg font-bold text-white" role="status">Ověřuji předplatné…</p>
+        <p id="billing-detail" class="mt-1 text-sm text-doksy-secondary"></p>
+        <p id="billing-error" hidden role="alert" class="mt-1 text-sm text-red-300"></p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="billing-monthly" hidden type="button" class="rounded-lg bg-white px-4 py-3 text-sm font-bold text-black">199 Kč / měsíc</button>
+        <button id="billing-yearly" hidden type="button" class="rounded-lg border border-white/25 px-4 py-3 text-sm font-bold text-white">1 990 Kč / rok</button>
+        <button id="billing-portal" hidden type="button" class="rounded-lg border border-white/25 px-4 py-3 text-sm font-bold text-white">Správa předplatného</button>
+        <button id="billing-retry" type="button" class="rounded-lg border border-white/20 px-4 py-3 text-sm font-semibold">Ověřit stav</button>
+      </div>
+      <p id="billing-payment-note" hidden class="w-full text-xs text-doksy-secondary">Platba se provádí bezpečně přes Stripe. Zvolený tarif se automaticky obnovuje, dokud jej nezrušíš. Při zrušení máš přístup do konce zaplaceného období.</p>
+    </div>
+  </section>
   <main id="plan-page" class="mx-auto max-w-[1600px] px-4 pb-16 pt-6 sm:px-6">
 
     <section id="guest-welcome" aria-labelledby="guest-welcome-title">
@@ -514,7 +530,7 @@
         <p class="guest-welcome-copy">Založ si účet, vyber průměrný počet hodin týdně a datum, kdy chceš být ve formě. Selfcoach sestaví tvůj osobní plán. Tréninky můžeš upravovat a jejich plnění se ti ukládá do účtu – i při přechodu na mobil.</p>
       </div>
       <div class="guest-auth-panel">
-        <button id="guest-register" type="button">Vytvořit účet a vlastní plán <span aria-hidden="true">→</span></button>
+        <button id="guest-register" type="button">Vyzkoušet 30 dní zdarma <span aria-hidden="true">→</span></button>
         <button id="guest-login" type="button">Přihlásit se k existujícímu účtu</button>
         <button id="guest-demo-link" type="button" class="!min-h-0 !p-1 !text-xs !font-semibold">Nejdřív si vyzkoušet ukázku</button>
       </div>
@@ -523,6 +539,7 @@
     <!-- =========================================================
          2. UKÁZKA NEBO OSOBNÍ PLÁN + KPI + INTERAKTIVNÍ GRAF OBJEMU
          ========================================================= -->
+    <p id="guest-pricing" class="mb-5 text-sm text-doksy-secondary">Prvních 30 dní zdarma bez platební karty. Poté 199 Kč měsíčně nebo 1 990 Kč ročně – bez reklam a bez automatického stržení po skončení zkoušky.</p>
     <section id="plan-demo-section" class="mb-7">
       <div class="mb-5 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
@@ -2235,7 +2252,10 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     }
 
     // Obnovení jediného týdne, včetně původních ID, dnů a rozpisů.
+    function canEditPlan(){return !state.accountSignedIn||window.selfcoachCanEditPlan?.()===true;}
+    function requirePlanEdit(){if(canEditPlan())return true;showToast('Pro úpravy plánu potřebuješ aktivní zkušební období nebo předplatné.');return false;}
     function resetWeek(weekNum) {
+      if(!requirePlanEdit())return false;
       const ref = findWeekRef(weekNum);
       if (!ref) return false;
       const recommended = recommendedPlan().find(p => p.id === ref.phase.id)?.weeks.find(w => w.num === weekNum);
@@ -2339,16 +2359,18 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       document.getElementById('validator-layout-count').textContent=layout+' / '+LAYOUT_RULES.length+' aktivní';
       document.getElementById('validator-volume-count').textContent=volume+' / '+VOLUME_RULES.length+' aktivní';
       document.getElementById('validator-volume-link-count').textContent='('+volume+'/'+VOLUME_RULES.length+')';
-      document.getElementById('validator-enable-all').disabled=enabled===VALIDATOR_RULES.length;
-      document.getElementById('validator-disable-all').disabled=enabled===0;
-      document.getElementById('validator-volume-enable').disabled=volume===VOLUME_RULES.length;
-      document.getElementById('validator-volume-disable').disabled=volume===0;
+      document.getElementById('validator-enable-all').disabled=!canEditPlan()||enabled===VALIDATOR_RULES.length;
+      document.getElementById('validator-disable-all').disabled=!canEditPlan()||enabled===0;
+      document.getElementById('validator-volume-enable').disabled=!canEditPlan()||volume===VOLUME_RULES.length;
+      document.getElementById('validator-volume-disable').disabled=!canEditPlan()||volume===0;
     }
     function setAllValidatorRules(enabled){
+      if(!requirePlanEdit())return false;
       state.validatorRules=Object.fromEntries(VALIDATOR_RULES.map(rule=>[rule.id,enabled]));
       saveState();renderAll();
     }
     function setVolumeValidatorRules(enabled){
+      if(!requirePlanEdit())return false;
       for(const rule of VOLUME_RULES)state.validatorRules[rule.id]=enabled;
       saveState();renderAll();
     }
@@ -2362,8 +2384,9 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
         const badge=(kind)=>'<span class="rounded px-1.5 py-0.5 text-[10px] font-bold '+(kind==='warn'?'bg-red-500/15 text-red-300':'bg-amber-500/15 text-amber-300')+'">'+(kind==='warn'?'Varování':'Tip')+'</span>';
         const badges=rule.severity==='dynamic'?badge('tip')+badge('warn'):badge(rule.severity);
         label.innerHTML='<input type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-red-600" '+(state.validatorRules[rule.id]?'checked':'')+'><span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-1.5"><span class="text-xs font-semibold text-white">'+rule.title+'</span>'+badges+'</span><span class="mt-1 block text-[11px] leading-relaxed text-doksy-secondary">'+rule.desc.replaceAll('<','&lt;').replaceAll('>','&gt;')+'</span></span>';
-        const checkbox=label.querySelector('input');checkbox.dataset.ruleId=rule.id;
+        const checkbox=label.querySelector('input');checkbox.dataset.ruleId=rule.id;checkbox.disabled=!canEditPlan();
         checkbox.addEventListener('change',e=>{
+          if(!requirePlanEdit()){e.currentTarget.checked=state.validatorRules[rule.id];return;}
           state.validatorRules[rule.id]=e.currentTarget.checked;
           saveState();
           // Neznovuvytváříme ovládací prvky, aby zůstal fokus a otevřené nastavení.
@@ -2390,6 +2413,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     function renderCountdown() {
       const settings=state.planSettings,legacy=showLegacyRace(),guest=!state.accountSignedIn;
       document.getElementById('guest-welcome').hidden=!guest;
+      document.getElementById('guest-pricing').hidden=!guest;
       document.getElementById('guest-demo-label').hidden=!guest;
       document.getElementById('guest-demo-note').hidden=!guest;
       document.getElementById('guest-demo-note').textContent=settings?'Toto je zkušební režim bez účtu. Změny v tomto plánu zůstávají pouze v tomto prohlížeči. Vytvoř si účet nebo se přihlas a pokračuj s vlastním uloženým plánem.':'Toto je pouze interaktivní ukázka, ne tvůj osobní tréninkový plán. Vyzkoušej přesouvání, úpravy a označování tréninků nebo týdenní validátor. Změny v ukázce zůstávají jen v tomto prohlížeči. Pro vlastní plán si vytvoř účet nebo se přihlas.';
@@ -2636,7 +2660,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const card = document.createElement('div');
       const isDim = item.day!==UNASSIGNED_DAY && !matchesFilter(item, state.activeFilter);
       card.className = `workout-card ${getCardClasses(item)} ${item.completed ? 'completed' : ''} ${isDim ? 'dimmed' : ''}`;
-      card.draggable = !item.isRace;
+      card.draggable = !item.isRace&&canEditPlan();
       card.dataset.workoutId = item.id;
       card.dataset.weekNum = week.num;
       card.title=item.isRace?displayWorkoutTitle(item):(item.title+" · Plán "+formatMinutes(item.duration)+(item.completed&&item.actualHours!=null?" · Skutečně "+hoursLabel(item.actualHours*60)+" h":"")+(item.brickId?" · Propojený brick":""));
@@ -2818,6 +2842,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
             </button>
           </div>
         `;
+        if(!canEditPlan()){queue.querySelector('.add-workout').disabled=true;queue.querySelector('.reset-week').disabled=true;}
         queue.querySelector('.add-workout').addEventListener('click',()=>openWorkoutEditor(week.num));
         queue.querySelector('.reset-week').addEventListener('click',()=>resetWeek(week.num));
         for(const item of week.workouts.filter(x=>x.day===UNASSIGNED_DAY))queue.querySelector('.unassigned-cards').appendChild(makeWorkoutCard(item,week));
@@ -2851,6 +2876,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     let draggedWeekNum = null;
 
     function onDragStart(e) {
+      if(!requirePlanEdit()){e.preventDefault();return;}
       draggedWorkoutId = e.currentTarget.dataset.workoutId;
       draggedWeekNum = Number(e.currentTarget.dataset.weekNum);
       e.currentTarget.classList.add('dragging');
@@ -2897,6 +2923,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     }
 
     function moveWorkoutToDay(workoutId, targetDay) {
+      if(!requirePlanEdit())return false;
       const ref = findWorkoutRef(workoutId);
       if (!ref || ref.workout.isRace || !Number.isInteger(targetDay) || targetDay<0 || targetDay>6) return;
       const locked = ref.week.lockedDays || [];
@@ -2936,11 +2963,11 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       document.getElementById('modal-day-label').textContent = workout.day===UNASSIGNED_DAY?'Nezařazeno':DAY_FULL[workout.day];
       document.getElementById('modal-detail').textContent = isDemoRace(workout)?'Ukázkový závodní den. Datum svého cíle si nastavíš při vytváření vlastního plánu.':workout.detail || 'Bez vlastního rozpisu.';
       document.getElementById('modal-brick-note').hidden=!workout.brickId;
-      document.getElementById('modal-plan-actions').hidden=workout.isRace;
+      document.getElementById('modal-plan-actions').hidden=workout.isRace||!canEditPlan();
       document.getElementById('modal-delete-workout').textContent=workout.brickId?'Odstranit brick':'Odstranit trénink';
       document.getElementById('modal-unassigned-note').hidden=workout.day!==UNASSIGNED_DAY;
       const hoursForm = document.getElementById('modal-hours-form');
-      hoursForm.hidden = workout.isRace || workout.day===UNASSIGNED_DAY;
+      hoursForm.hidden = workout.isRace || workout.day===UNASSIGNED_DAY||!canEditPlan();
       document.getElementById('modal-hours').value = workout.actualHours ?? '';
 
       const noteWrap = document.getElementById('modal-note-wrap');
@@ -2959,7 +2986,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
 
       // Tlačítko Splněno
       const doneBtn = document.getElementById('modal-toggle-done');
-      doneBtn.hidden=workout.day===UNASSIGNED_DAY;
+      doneBtn.hidden=workout.day===UNASSIGNED_DAY||!canEditPlan();
       if (workout.completed) {
         doneBtn.className = 'flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-500/15 px-4 py-3 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-500/25';
         doneBtn.textContent = '✓ Splněno (kliknutím zrušit)';
@@ -2969,7 +2996,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       }
 
       // Tlačítka pro přesun na jiný den
-      document.getElementById('modal-move-section').hidden = workout.isRace;
+      document.getElementById('modal-move-section').hidden = workout.isRace||!canEditPlan();
       const moveDays = document.getElementById('modal-move-days');
       moveDays.innerHTML = '';
       const locked = week.lockedDays || [];
@@ -3140,6 +3167,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       activeEditor=null;
     }
     function openWorkoutEditor(weekNum,workoutId=null){
+      if(!requirePlanEdit())return false;
       const week=findWeekRef(weekNum)?.week, item=workoutId?findWorkoutRef(workoutId)?.workout:null;
       if(!week||(workoutId&&!item)||item?.isRace)return;
       if(!item&&[0,1,2,3,4,5,6].every(d=>blockedDay(week,d))){showToast('V tomto týdnu už není tréninkový den.');return;}
@@ -3237,6 +3265,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       }
     }
     function saveWorkoutEditor(type,duration,detail,brickZone='Z2'){
+      if(!requirePlanEdit())return false;
       if(!activeEditor)return false;
       const {weekNum,workoutId}=activeEditor,ref=findWeekRef(weekNum),existing=workoutId?findWorkoutRef(workoutId):null;
       if(!ref||(workoutId&&(!existing||existing.week!==ref.week||existing.workout.isRace))||!legalDuration(duration)||!legalDetail(detail))return false;
@@ -3278,6 +3307,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       return true;
     }
     function deleteWorkout(id){
+      if(!requirePlanEdit())return false;
       const ref=findWorkoutRef(id);
       if(!ref||ref.workout.isRace)return false;
       const members=brickMembers(ref.week,ref.workout),isPair=members.length===2,hasCompleted=members.some(x=>x.completed);
@@ -3307,6 +3337,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
 
     let setupStart=null,setupZone='Europe/Prague',setupEpoch=null,setupExisting=true;
     function openPlanSetup(newAccount=false){
+      if(!requirePlanEdit())return;
       if(window.selfcoachCanConfigure&&!window.selfcoachCanConfigure()){showToast('Počkej na načtení účtu a synchronizaci.');return;}
       closeModal();closeWorkoutEditor();
       setupZone=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Prague';
@@ -3432,6 +3463,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       });
       const actualHoursInput = document.getElementById('modal-hours');
       document.getElementById('modal-toggle-done').addEventListener('click', () => {
+        if(!requirePlanEdit())return;
         if (!activeModalWorkoutId) return;
         const ref = findWorkoutRef(activeModalWorkoutId);
         if (!ref || ref.workout.day===UNASSIGNED_DAY) return;
@@ -3445,7 +3477,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
         renderAll();
       });
       document.getElementById('modal-hours-form').addEventListener('submit', (e) => {
-        e.preventDefault();
+        e.preventDefault();if(!requirePlanEdit())return;
         if (!activeModalWorkoutId) return;
         const ref = findWorkoutRef(activeModalWorkoutId);
         if (!ref || ref.workout.isRace || ref.workout.day===UNASSIGNED_DAY || !actualHoursInput.reportValidity()) return;
@@ -3470,6 +3502,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
 
       // Reset aktivní fáze
       document.getElementById('btn-reset-phase').addEventListener('click', () => {
+        if(!requirePlanEdit())return;
         const fresh = recommendedPlan();
         const idx = state.plan.findIndex((p) => p.id === state.activePhaseId);
         if (idx !== -1) {
@@ -3483,6 +3516,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
 
       // Reset celého plánu
       document.getElementById('btn-reset-all').addEventListener('click', () => {
+        if(!requirePlanEdit())return;
         if(!confirm('Obnovit celý doporučený plán? Vlastní tréninky, úpravy a splnění budou odstraněny.'))return;
         state.plan = recommendedPlan();
         state.validatorRules = {...DEFAULT_RULES};
@@ -3507,13 +3541,14 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
 
       // Import JSON
       document.getElementById('input-import').addEventListener('change', (e) => {
+        if(!state.accountSignedIn||!requirePlanEdit()){e.target.value='';showToast('Import vlastního plánu je dostupný v aktivním účtu.');return;}
         const file = e.target.files?.[0];
         if (!file) return;
         const accountAtImport = window.selfcoachAccountIdentity?.();
         const reader = new FileReader();
         reader.onload = () => {
           try {
-            if (accountAtImport !== window.selfcoachAccountIdentity?.()) { showToast('Účet se změnil. Import spusť znovu.'); return; }
+            if (!requirePlanEdit()||accountAtImport !== window.selfcoachAccountIdentity?.()) { showToast('Účet se změnil. Import spusť znovu.'); return; }
             const parsed = JSON.parse(String(reader.result));
             if (!parsed || !Array.isArray(parsed.plan)) {
               showToast('Neplatný formát JSON souboru.');
@@ -3623,6 +3658,79 @@ const login = el('account-login'), logout = el('account-logout'), retry = el('ac
 let user = null, ref = null, unsubscribe = null, ready = false, writing = false, pending = null, revision = 0, conflict = false, timer, epoch = 0, authSettled = false;
 let auth, api, db, authApi, authBusy=false, registerMode=false;
 let legacyRaceAccount=false;
+let billingAccess=null,billingBusy=false,billingRefreshId=0,billingError='',billingPerf=0,lastEditAllowed=false;
+const billingDate=ms=>new Intl.DateTimeFormat('cs-CZ',{dateStyle:'medium',timeStyle:'short'}).format(new Date(ms));
+function hasAccess(){return !!billingAccess?.active&&billingAccess.accessUntil>billingAccess.serverNow+(performance.now()-billingPerf);}
+window.selfcoachCanEditPlan=()=>!!user&&ready&&user.emailVerified&&hasAccess();
+async function billingCall(route,body={},account=user){
+ if(!account?.emailVerified)throw Error('Nejdřív ověř svůj e-mail.');
+ const jwt=await authApi.getIdToken(account);
+ const resp=await fetch('/api/billing/'+route,{method:'POST',headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});
+ let data;try{data=await resp.json();}catch{throw Error('Platby nejsou na této adrese dostupné.');}
+ if(!resp.ok)throw Error(data.error||'Předplatné se nepodařilo ověřit.');
+ return data;
+}
+function renderBilling(){
+ const signed=!!user,allowed=window.selfcoachCanEditPlan(),verified=signed&&user.emailVerified;
+ el('billing-banner').hidden=!signed;
+ const title=el('billing-title'),detail=el('billing-detail');
+ const access=billingAccess,active=hasAccess();
+ let heading,description;
+ if(!verified){heading='Ověř svůj e-mail';description='30 dní zdarma začne prvním ověřeným přihlášením.';}
+ else if(!access){heading='Ověřuji předplatné';description='Dokud stav neověříme, můžeš si prohlížet a exportovat svůj plán.';}
+ else if(active&&access.kind==='trial'){heading='Zkušební období zdarma';description='Přístup do '+billingDate(access.trialEndsAt)+' · bez platební karty a bez automatické platby.';}
+ else if(active&&access.kind==='paid'){heading='Předplatné aktivní';description=(access.plan==='yearly'?'Roční tarif':'Měsíční tarif')+' · přístup do '+billingDate(access.paidUntil)+(access.cancelAtPeriodEnd?' · automatické obnovení zrušeno.':' · automatické obnovení.');}
+ else {heading='Bezplatné období / předplatné skončilo';description='Tvůj plán je zachovaný. Pro další úpravy a zaznamenávání tréninků aktivuj předplatné.';}
+ title.textContent=heading;detail.textContent=description+(access?.testMode?' · TESTOVACÍ REŽIM – bez reálných plateb.':'');
+ el('billing-error').textContent=billingError;el('billing-error').hidden=!billingError;
+ const offer=verified&&!!access&&!active;
+ for(const id of ['billing-monthly','billing-yearly']){el(id).hidden=!offer;el(id).disabled=billingBusy;}
+ el('billing-payment-note').hidden=!offer;
+ el('billing-portal').hidden=!(verified&&access?.hasCustomer);el('billing-portal').disabled=billingBusy;
+ el('billing-retry').hidden=!verified;el('billing-retry').disabled=billingBusy;
+ // Read-only controls remain visible but disabled. Existing details and exports stay accessible.
+ const locked=signed&&!allowed;
+ for(const id of ['btn-reset-all','btn-reset-phase','plan-setup-open','input-import'])el(id).disabled=locked;
+ el('account-import').disabled=!signed||locked;
+ if(lastEditAllowed!==allowed){
+  if(locked){closeModal();closeWorkoutEditor();if(el('plan-setup').open)el('plan-setup').close();}
+  lastEditAllowed=allowed;renderAll();
+ }
+ if(locked){
+  for(const node of document.querySelectorAll('.add-workout,.reset-week,#validator-enable-all,#validator-disable-all,#validator-volume-enable,#validator-volume-disable'))node.disabled=true;
+ }
+}
+async function refreshBilling(account=user,force=false){
+ if(!account?.emailVerified)return false;
+ const token=epoch,refreshId=++billingRefreshId;
+ try{
+  const result=await billingCall('access',{refresh:force||new URLSearchParams(location.search||'').has('billing')},account);
+  if(token!==epoch||refreshId!==billingRefreshId)return false;
+  billingAccess=result;billingPerf=performance.now();billingError='';
+ }catch(e){if(token!==epoch||refreshId!==billingRefreshId)return false;billingError=e.message;}
+ renderBilling();return hasAccess();
+}
+async function beginBilling(tier){
+ if(billingBusy||!user?.emailVerified)return;
+ const token=epoch;
+ billingBusy=true;billingError='';renderBilling();
+ try{
+  const data=await billingCall(tier==='portal'?'portal':'checkout',tier==='portal'?{}:{tier});
+  if(token!==epoch)return;
+  const url=new URL(data.url);
+  if(url.protocol!=='https:'||!['checkout.stripe.com','billing.stripe.com'].includes(url.hostname))throw Error('Neplatná platební adresa.');
+  location.assign(url.href);
+ }catch(e){if(token===epoch)billingError=e.message;}
+ finally{if(token===epoch){billingBusy=false;renderBilling();}}
+}
+el('billing-monthly').onclick=()=>beginBilling('monthly');
+el('billing-yearly').onclick=()=>beginBilling('yearly');
+el('billing-portal').onclick=()=>beginBilling('portal');
+el('billing-retry').onclick=async()=>{if(await refreshBilling(user,true)&&pending)flush();};
+setInterval(()=>{if(user?.emailVerified)renderBilling();},30000);
+setInterval(()=>{if(user?.emailVerified)refreshBilling();},300000);
+window.addEventListener('focus',()=>{if(user?.emailVerified)refreshBilling();});
+
 // Výjimka pro jediný ověřený účet; ve veřejném zdrojovém kódu není e-mail ani UID.
 const namedRaceAccountHash="469f0413020c06a558daec6f364ada1c3affa408b343adc5834218ddeacd03bb";
 async function isNamedRaceAccount(u){
@@ -3651,7 +3759,7 @@ function emailError(e){const code=e?.code;return ({
  'auth/popup-blocked':'Povol vyskakovací okna pro Google přihlášení.',
  'auth/popup-closed-by-user':'Přihlášení bylo zrušeno.'
  })[code]||'Akce se nezdařila. Zkus to znovu za chvíli.';}
-const actionSettings={url:'https://selfcoach.github.io/',handleCodeInApp:false};
+const actionSettings={url:location.origin+'/',handleCodeInApp:false};
 async function sendVerification(u){await authApi.sendEmailVerification(u,actionSettings);notice('Ověřovací odkaz byl odeslán na '+u.email+'. Otevři ho a pak se vrať do Selfcoach.');}
 async function authAction(fn){if(authBusy||!authSettled||!auth)return;authBusy=true;controls();notice();try{await fn();}catch(e){notice(emailError(e));}finally{authBusy=false;controls();}}
 loginMode.onclick=()=>setMode(false);registerButton.onclick=()=>setMode(true);
@@ -3676,7 +3784,8 @@ function controls(){
  logout.hidden=!user;logout.disabled=authBusy;
  retry.hidden=!user || unverified || conflict || (ready&&!pending);
  cloud.hidden=!conflict;local.hidden=!conflict;
- el('account-import').disabled=!!user&&!ready;
+ el('account-import').disabled=!user||!ready||!hasAccess();
+ local.disabled=!hasAccess();
 }
 function apply(value,allowLegacyRace=legacyRaceAccount){ const v=normalizeAccountPlan(value); closeModal(); closeWorkoutEditor(); state.legacyRaceAccount=!!user&&allowLegacyRace===true;state.planSettings=v.planSettings;state.plan=v.plan;state.activePhaseId=v.activePhaseId;state.validatorRules=v.validatorRules;state.activeFilter='all';renderAll(); }
 function cache(){try{if(user)localStorage.setItem(cacheKey(user.uid), JSON.stringify({payload:pending??snap(),revision,pending:!!pending}));}catch(e){tell('Místní záloha selhala. Nezavírej stránku před synchronizací.','Účet • chyba zálohy');}}
@@ -3689,15 +3798,15 @@ dlg.addEventListener('cancel',e=>{if(user&&!ready)e.preventDefault();});
 el('account-export').onclick=()=>el('btn-export').click();
 el('account-import').onclick=()=>el('input-import').click();
 window.selfcoachAccountIdentity=()=>epoch;
-window.selfcoachCanConfigure=()=>!user||(ready&&!conflict&&user.emailVerified);
+window.selfcoachCanConfigure=()=>!!user&&ready&&!conflict&&user.emailVerified&&hasAccess();
 window.selfcoachSave=()=>{
  if(!user)return false;
- if(!ready||!user.emailVerified)return true;
+ if(!ready||!user.emailVerified||!hasAccess())return true;
  pending=snap();cache();tell('Změny čekají na uložení…','Účet • ukládám'); controls();
  clearTimeout(timer); if(ready&&!conflict)timer=setTimeout(flush,250);return true;
 };
 async function flush(){
- if(!user||!user.emailVerified||!ready||!pending||writing||conflict)return;
+ if(!user||!user.emailVerified||!ready||!pending||writing||conflict||!hasAccess())return;
  const token=epoch, payload=pending, base=revision, target=ref;writing=true;
  try{
   const next=await api.runTransaction(db,async tx=>{
@@ -3708,12 +3817,12 @@ async function flush(){
   if(token!==epoch)return;
   revision=next;if(pending===payload)pending=null;cache();
   tell(pending?'Ukládám další změny…':'Uloženo v cloudu • '+user.email,pending?'Účet • ukládám':'Účet • uloženo');
- }catch(e){if(token!==epoch)return; if(e.message==='conflict'){conflict=true;tell('Na jiném zařízení vznikla novější verze. Vyber, kterou zachovat. Místní změny jsou zálohované.','Účet • konflikt'); if(!dlg.open)dlg.showModal();}else tell('Uložení se nezdařilo. Změny zůstávají místně, zkus synchronizaci znovu.','Účet • neuloženo');}
+ }catch(e){if(token!==epoch)return; if(e.message==='conflict'){conflict=true;tell('Na jiném zařízení vznikla novější verze. Vyber, kterou zachovat. Místní změny jsou zálohované.','Účet • konflikt'); if(!dlg.open)dlg.showModal();}else {tell('Uložení se nezdařilo. Změny zůstávají místně, zkus synchronizaci znovu.','Účet • neuloženo');if(e?.code==='permission-denied')refreshBilling(user,true);}}
  finally{if(token===epoch){writing=false;controls();if(pending&&revision>base&&!conflict)timer=setTimeout(flush,100);}}
 }
 async function loadAccount(u){
- const token=++epoch;const setup=el('plan-setup');if(setup.open)setup.close();clearTimeout(timer);unsubscribe?.();unsubscribe=null;writing=false;ready=false;pending=null;conflict=false;revision=0;user=u;state.accountSignedIn=!!u;legacyRaceAccount=false;state.legacyRaceAccount=false;closeModal();closeWorkoutEditor();renderAll();controls();
- if(!u){try{guest();}catch{apply(defaultState());}ready=true;tell('Režim hosta – změny zůstávají v tomto prohlížeči.');controls();return;}
+ const token=++epoch;const setup=el('plan-setup');if(setup.open)setup.close();clearTimeout(timer);unsubscribe?.();unsubscribe=null;writing=false;ready=false;pending=null;conflict=false;revision=0;user=u;billingAccess=null;billingBusy=false;billingError='';++billingRefreshId;state.accountSignedIn=!!u;legacyRaceAccount=false;state.legacyRaceAccount=false;closeModal();closeWorkoutEditor();apply(defaultState(),false);controls();renderBilling();
+ if(!u){try{guest();}catch{apply(defaultState());}ready=true;tell('Režim hosta – změny zůstávají v tomto prohlížeči.');controls();renderBilling();return;}
  if(!u.emailVerified){
   tell('Ověřuji e-mail účtu…','Účet • ověření');if(!dlg.open)dlg.showModal();
   try{await authApi.reload(u);if(token!==epoch)return;if(u.emailVerified)await authApi.getIdToken(u,true);}catch(e){}
@@ -3724,7 +3833,7 @@ async function loadAccount(u){
  const backup=readCache(u.uid);ref=api.doc(db,'plans',u.uid);
  tell('Načítám plán účtu '+u.email+'…','Účet • načítám');if(!dlg.open)dlg.showModal();
  try{
-  const remote=await api.getDocFromServer(ref);if(token!==epoch)return;
+  const [remote]=await Promise.all([api.getDocFromServer(ref),refreshBilling(u)]);if(token!==epoch)return;
   let needsSetup=false;
   if(remote.exists()){
    const d=remote.data(),stored=JSON.parse(d.payload);revision=d.revision;
@@ -3737,13 +3846,15 @@ async function loadAccount(u){
   }else{
    const g=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');
    if(backup?.pending)apply(JSON.parse(backup.payload));
-   else if(g?.planSettings&&confirm('Do nového účtu převést vlastní plán uložený v tomto prohlížeči?'))apply(g);
+   else if(hasAccess()&&g?.planSettings&&confirm('Do nového účtu převést vlastní plán uložený v tomto prohlížeči?'))apply(g);
    else {apply(defaultState());needsSetup=true;}
-   pending=snap();
+   if(hasAccess()||backup?.pending)pending=snap();
   }
-  ready=true;cache();controls();
-  if(needsSetup&&!conflict){if(dlg.open)dlg.close();openPlanSetup(true);}
+  ready=true;if(hasAccess()||backup?.pending||remote.exists())cache();controls();renderBilling();
+  if(needsSetup&&!conflict&&hasAccess()){if(dlg.open)dlg.close();openPlanSetup(true);}
+  else if(dlg.open)dlg.close();
   if(conflict)tell('Existuje novější cloudová verze. Vyber, kterou zachovat.','Účet • konflikt');
+  else if(!hasAccess())tell('Plán je dostupný pro čtení a export. Pro úpravy aktivuj předplatné.','Účet • pouze čtení');
   else if(pending){tell('Ukládám plán…','Účet • ukládám');flush();}
   else tell('Uloženo v cloudu • '+u.email,'Účet • uloženo');
   unsubscribe=api.onSnapshot(ref,{includeMetadataChanges:true},doc=>{
@@ -3755,9 +3866,9 @@ async function loadAccount(u){
 }
 retry.onclick=()=>ready?flush():loadAccount(user);
 cloud.onclick=async()=>{if(!confirm('Nahradit neuložené změny verzí v cloudu?'))return;localStorage.removeItem(cacheKey(user.uid));await loadAccount(user);};
-local.onclick=async()=>{if(!confirm('Nahradit novější cloudovou verzi touto místní verzí?'))return;try{const token=epoch,target=ref;const d=await api.getDocFromServer(target);if(token!==epoch)return;revision=d.exists()?d.data().revision:0;conflict=false;controls();await flush();}catch{tell('Cloud není dostupný. Změny zůstávají místně.','Účet • neuloženo');}};
+local.onclick=async()=>{if(!hasAccess())return;if(!confirm('Nahradit novější cloudovou verzi touto místní verzí?'))return;try{const token=epoch,target=ref;const d=await api.getDocFromServer(target);if(token!==epoch)return;revision=d.exists()?d.data().revision:0;conflict=false;controls();await flush();}catch{tell('Cloud není dostupný. Změny zůstávají místně.','Účet • neuloženo');}};
 logout.onclick=async()=>{if(writing){tell('Počkej na dokončení ukládání.');return;}if(pending&&!confirm('Změny ještě nejsou v cloudu. Odhlásit se a ponechat je v tomto prohlížeči?'))return;notice();try{await authApi.signOut(auth);}catch(e){notice(emailError(e));}};
-window.addEventListener('online',()=>{if(user&&ready&&pending)flush();});
+window.addEventListener('online',async()=>{if(user&&await refreshBilling()&&ready&&pending)flush();});
 window.addEventListener('beforeunload',e=>{if(user&&pending){e.preventDefault();e.returnValue='';}});
 try{
  const root='https://www.gstatic.com/firebasejs/12.6.0/';

@@ -1,0 +1,5 @@
+{
+ "functions":{"source":"functions","runtime":"nodejs22"},
+ "firestore":{"rules":"firestore.rules"},
+ "hosting":{"public":"public","predeploy":"node scripts/stage-hosting.cjs","ignore":["firebase.json","**/.*","**/node_modules/**"],"rewrites":[{"source":"/api/billing/**","function":{"functionId":"billing","region":"europe-west1"}}],"headers":[{"source":"/index.html","headers":[{"key":"Cache-Control","value":"no-cache"}]}]}
+}

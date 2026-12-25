@@ -1,0 +1,101 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync(__dirname+'/index.html','utf8');
+class Element{
+ constructor(){this.value='';this.listeners={};this.hidden=false;this.open=false;this.children=[];this.dataset={};this.style={};this.classList={add(){},remove(){},toggle(){}};this._html='';this.textContent='';this.attributes={};this.map=new Map();}
+ set innerHTML(v){this._html=v;this.children=[];} get innerHTML(){return this._html;} getAttribute(k){return this.attributes[k]??null;} scrollIntoView(){this.scrolled=true;} appendChild(e){this.children.push(e);return e;} replaceChildren(...e){this.children=e;} get valueAsNumber(){return this.value===''?NaN:Number(this.value);} set valueAsNumber(x){this.value=String(x);} addEventListener(event,fn){(this.listeners[event]??=[]).push(fn);} fire(event){for(const fn of this.listeners[event]||[])fn({currentTarget:this,target:this,preventDefault(){}});} setAttribute(k,v){this.attributes[k]=v;} removeAttribute(k){delete this.attributes[k];} querySelector(id){if(id==='.week-days'){const days=this.children.find(c=>c.className==='week-days');if(days)return days;}if(!this.map.has(id))this.map.set(id,new Element);return this.map.get(id);} querySelectorAll(){return [];} showModal(){this.open=true;} close(){this.open=false;} reportValidity(){return true;} focus(){}
+}
+const els=new Map(),storage=new Map(),callbacks={};
+const doc={getElementById(id){if(!els.has(id))els.set(id,new Element);return els.get(id)},querySelectorAll(q){return q==='.week-row'?(els.get('weeks-container')?.children||[]):[]},createElement(){return new Element},addEventListener(e,fn){callbacks[e]=fn}};
+const sandbox={document:doc,console,URLSearchParams,TextEncoder,crypto:require('node:crypto').webcrypto,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setTimeout(){},clearTimeout(){},setInterval(){},performance:{now:()=>0},fetch:async()=>({ok:true,json:async()=>({active:true,kind:"trial",trialEndsAt:Date.now()+2592000000,accessUntil:Date.now()+2592000000,serverNow:Date.now(),testMode:true})}),confirm:()=>true,window:{addEventListener(){},scrollTo(){},matchMedia(q){return {matches:q.includes('max-width')&&sandbox.width<=1023}}},width:390,location:{hash:''},requestAnimationFrame:f=>f(),Date,Intl};
+const ctx=vm.createContext(sandbox);const run=code=>vm.runInContext(code,ctx);
+const sc=[...html.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)][2][1];run(sc);
+
+
+const el=id=>doc.getElementById(id);
+callbacks.DOMContentLoaded();
+assert.equal(el('guest-welcome').hidden,false);
+assert.equal(el('guest-demo-label').hidden,false);
+assert.equal(el('guest-demo-note').hidden,false);
+assert.match(el('guest-demo-note').textContent,/pouze interaktivní ukázka/);
+assert.equal(el('plan-setup-open').textContent,'Vytvořit účet');
+assert.equal(el('account-open').textContent,'Přihlásit se');
+assert.equal(el('header-actions').dataset.guest,'true');
+const legacy=JSON.parse(run("JSON.stringify(activePlanPayload())"));
+const settings={startDate:'2026-12-24',targetDate:'2027-05-16',tier:10,mode:'rides_peak',timeZone:'Europe/Prague',algorithmVersion:'5-periodization'};
+const actual=JSON.parse(run("(()=>{const settings="+JSON.stringify(settings)+";const plan=recommendedPlan(settings);plan[0].weeks[0].workouts[0].completed=true;return JSON.stringify(activePlanPayload(plan,'p1',DEFAULT_RULES,settings))})()"));
+const docs=new Map([['old',{payload:JSON.stringify(actual),revision:2}]]);
+sandbox.stubApi={
+ doc:(db,col,id)=>id,
+ getDocFromServer:async key=>({exists:()=>docs.has(key),data:()=>docs.get(key)}),
+ onSnapshot:()=>()=>{},
+ serverTimestamp:()=>0,
+ runTransaction:async(db,fn)=>fn({get:async key=>({exists:()=>docs.has(key),data:()=>docs.get(key)}),set:(key,val)=>docs.set(key,val)})
+};
+sandbox.localStorage.removeItem=k=>storage.delete(k);
+const mod=[...html.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)][3][1];
+run('(()=>{'+mod.slice(0,mod.indexOf("try{\n const root='https://www.gstatic.com/firebasejs/"))+'\napi=stubApi;authApi={getIdToken:async()=>"test-token"};window.testLoadAccount=loadAccount;window.testFlush=flush;})();');
+const signed=id=>({uid:id,email:id+'@example.invalid',emailVerified:true});
+(async()=>{
+ el('guest-register').onclick();
+ assert(el('account-dialog').open);
+ assert.equal(el('account-mode-register').getAttribute('aria-pressed'),'true');
+ assert.equal(el('account-dialog-title').textContent,'Vytvořit účet');
+ assert.equal(el('account-confirm-wrap').hidden,false);
+ el('account-dialog').close();
+ el('guest-login').onclick();
+ assert(el('account-dialog').open);
+ assert.equal(el('account-mode-login').getAttribute('aria-pressed'),'true');
+ assert.equal(el('account-dialog-title').textContent,'Přihlásit se');
+ assert.equal(el('account-confirm-wrap').hidden,true);
+ el('account-dialog').close();
+ el('plan-setup-open').onclick();
+ assert(el('account-dialog').open);assert(!el('plan-setup').open);
+ assert.equal(el('account-mode-register').getAttribute('aria-pressed'),'true');
+ el('account-dialog').close();
+ el('account-open').onclick();assert(el('account-dialog').open);
+ assert.equal(el('account-mode-login').getAttribute('aria-pressed'),'true');el('account-dialog').close();
+ el('guest-demo-link').onclick();assert(el('plan-demo-section').scrolled);
+ // Existing account stays in its own plan.
+ await sandbox.window.testLoadAccount(signed('old'));
+ assert(el('guest-welcome').hidden&&el('guest-demo-label').hidden&&el('guest-demo-note').hidden);
+ assert.equal(el('plan-hero-title').textContent,'Tvůj tréninkový plán');
+ assert.equal(el('plan-setup-open').textContent,'Nastavení nového plánu');
+ assert.equal(run('state.plan[0].weeks[0].workouts[0].completed'),true);
+ // Sign out restores demo, then a new account should open setup even if someone tried the demo.
+ await sandbox.window.testLoadAccount(null);assert(!el('guest-welcome').hidden);
+ storage.set(run('STORAGE_KEY'),JSON.stringify(legacy));
+ sandbox.confirm=()=>{throw Error('Demo must not prompt to migrate');};
+ await sandbox.window.testLoadAccount(signed('new'));
+ assert(el('plan-setup').open);assert(!el('account-dialog').open);
+ assert(el('guest-welcome').hidden);assert.equal(run('state.planSettings'),null);
+ // Existing real locally-generated custom plan still migrates on explicit approval.
+ await sandbox.window.testLoadAccount(null);
+ storage.set(run('STORAGE_KEY'),JSON.stringify(actual));
+ let prompts=0;sandbox.confirm=()=>{prompts++;return true;};
+ await sandbox.window.testLoadAccount(signed('new-custom'));
+ assert.equal(prompts,1);assert.equal(run('state.planSettings.targetDate'),settings.targetDate);
+ assert(el('guest-welcome').hidden);
+ // Expiration is read-only, preserves the existing plan and no cloud writes.
+ const paidSource=docs.get('old').payload;
+ sandbox.fetch=async()=>({ok:true,json:async()=>({active:false,kind:'expired',trialEndsAt:Date.now()-1000,accessUntil:Date.now()-1000,serverNow:Date.now(),testMode:true,hasCustomer:false})});
+ await sandbox.window.testLoadAccount(signed('old'));
+ assert.equal(sandbox.window.selfcoachCanEditPlan(),false);
+ assert.equal(el('billing-monthly').hidden,false);
+ assert.equal(el('billing-yearly').hidden,false);
+ assert.match(el('billing-title').textContent,/skončilo/);
+ assert.equal(el('plan-setup-open').disabled,true);
+ assert.equal(run('state.plan[0].weeks[0].workouts[0].completed'),true);
+ assert.equal(run('resetWeek(1)'),false);
+ assert.equal(run('deleteWorkout(state.plan[0].weeks[0].workouts[0].id)'),false);
+ await sandbox.window.testFlush();
+ assert.equal(docs.get('old').payload,paidSource);
+ // Renewal unlocks the same account data.
+ sandbox.fetch=async()=>({ok:true,json:async()=>({active:true,kind:'paid',plan:'monthly',paidUntil:Date.now()+2592000000,accessUntil:Date.now()+2592000000,serverNow:Date.now(),testMode:true,hasCustomer:true})});
+ await sandbox.window.testLoadAccount(signed('old'));
+ assert.equal(sandbox.window.selfcoachCanEditPlan(),true);
+ assert.equal(el('billing-monthly').hidden,true);
+ assert.equal(el('billing-portal').hidden,false);
+ assert.equal(run('state.plan[0].weeks[0].workouts[0].completed'),true);
+ assert.equal(el('plan-setup-open').disabled,false);
+ console.log('PASS guest / trial / account isolation / expiry read-only / renewal without data loss');
+})().catch(err=>{console.error(err);process.exitCode=1;});

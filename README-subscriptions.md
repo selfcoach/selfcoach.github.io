@@ -1,0 +1,41 @@
+# Selfcoach — webové předplatné (připravená integrace)
+ 
+**Větev subscription-web není produkční nasazení.** Stávající GitHub Pages web a Firestore pravidla ponechat beze změny, dokud není ověřen celé platební tok.
+ 
+## Chování
+- 30 dní od prvního ověřeného přihlášení po aktivaci plateb (nové i stávající účty). Čas nastavuje server. Bez karty, bez automatického stržení peněz.
+- Po skončení zkušebního období 199 Kč / měsíc nebo 1 990 Kč / rok. Předplatné založí uživatel výslovně přes Stripe Checkout. Automatické obnovování a zrušení v Stripe Customer Portal; přístup do konce zaplaceného období.
+- V případě expirace plán zůstane ke čtení a exportu; úpravy jsou uzamčené, Firestore zápis zamítá server podle request.time. Nemění se existující dokumenty plans ani přihlašovací účty.
+- Při selhání ověření plateb není možné upravovat účet; demo je nadále volně dostupné. Zrušení platby neotevírá předplatné; potvrzená platba a aktualizace stavu přicházejí přes Stripe webhook.
+- Server chrání synchronizaci, nikoliv zdrojový kód algoritmu: původní generátor je již veřejný, zůstává v klientu. Je-li požadováno zcela serverové poskytování algoritmu, jde o další refaktor, který je nezbytné otestovat na všech variantách plánu.
+ 
+## Nutné před spuštěním
+1. Stripe: ověřit účet obchodníka, údaje, bankovní účet a schopnost přijímat platby. Nevkládat klíče do HTML/GitHubu. Potvrdit měsíční a roční cenu (CZK, včetně nastavení případných daní), obchodní podmínky, ochranu osobních údajů, fakturaci, informace o automatickém obnovování a zrušení.
+2. Firebase: projekt selfcoach-b0622 je na Spark. Pro Functions je nutné schválit a aktivovat Blaze. Nastavit upozornění na rozpočet v Google Cloud Billing (upozornění není pevný limit), kontrolovat využití. Frontend hostovat přes Firebase Hosting; GitHub slouží pouze jako repozitář.
+3. Nejdříve testovací Stripe sandbox a samostatný testovací Firebase projekt (pouze testovací účty). Při testování změnit výchozí projekt a Firebase client config v kopii index.html, nastavit odpovídající SELFCOACH_ORIGIN a STRIPE_LIVE_MODE=false. Nikdy nezapínat testovací Stripe webhook / testovací předplatné na produkčním projektu!
+4. Ve Stripe vytvořit produkt Selfcoach a dvě opakované ceny 199 CZK / month a 1990 CZK / year; zpřístupnit Customer Portal pro správu způsobu platby a zrušení na konci období. Získat identifikátory price_… z příslušného módu. Nastavit webhook pro billing endpoint (URL produkce: https://selfcoach-b0622.web.app/api/billing/webhook). Události: checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, customer.subscription.paused, customer.subscription.resumed, invoice.paid, invoice.payment_failed, invoice.voided, invoice.marked_uncollectible.
+5. Udržovat Stripe secret key a webhook signing secret pouze v Google Secret Manager pomocí Firebase CLI. Nebudou součástí repozitáře. V projektu testovat a až po potvrzeném live ověření použít production secrets. 
+   
+## Nasazení po schválení
+V checkoutu této větve, s Firebase CLI přihlášeným k ověřenému projektu:
+```sh
+cd functions
+npm install
+npm test
+cd ..
+firebase functions:secrets:set STRIPE_SECRET_KEY --project <ověřený-projekt>
+firebase functions:secrets:set STRIPE_WEBHOOK_SECRET --project <ověřený-projekt>
+firebase deploy --only functions:billing --project <ověřený-projekt>
+```
+Při deploy nastav STRIPE_MONTHLY_PRICE_ID, STRIPE_YEARLY_PRICE_ID, SELFCOACH_ORIGIN (bez koncového lomítka), STRIPE_LIVE_MODE. Live klíče a ceny pouze v produkci. Nastavit webhookový endpoint a ověřit endpoint před zpřístupněním webu. Dále deploy Hosting a pravidel koordinovaně, aby se stávající klient neposílal na neaktivní API:
+```sh
+firebase deploy --only hosting,firestore:rules --project <ověřený-projekt>
+```
+Před produkčním přepnutím uložit aktuální pravidla a zálohu dat, otestovat přihlášení Google i e-mailem, ověření e-mailu a návrat z Checkout; přidat správné autorizované domény Firebase Authentication. Přesměrovat starý GitHub Pages web na kanonický Firebase Hosting až po kontrole funkčního nasazení. Při rollbacku zároveň obnovit stará pravidla a starý frontend.
+ 
+## Testy
+```sh
+node --test tests/entitlements.test.js
+node guest-audit.cjs
+```
+Lokální testy jsou s mockovaným Stripe/Firebase přístupem; neprokazují skutečné doručení webhooku nebo provedení platby. Před publikací otestovat v Stripe sandboxu úspěšnou/zamítnutou platbu, vypršení 30 dnů, zrušení/obnovení, opakovaný webhook, náhodný/verifikačně neplatný webhook, zákaz zápisu do billing, cizího plánu a expirovaného vlastního plánu, návrat z Checkout, mobil, zachování existujícího plánu. Spustit Firestore Emulator test pravidel. V produkci nespouštět žádné testovací platby.

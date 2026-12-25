@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function owner(uid) {
+   return request.auth != null && request.auth.uid == uid && request.auth.token.email_verified == true;
+  }
+  function canEdit(uid) {
+   return exists(/databases/$(database)/documents/billing/$(uid))
+    && get(/databases/$(database)/documents/billing/$(uid)).data.accessUntil > request.time;
+  }
+  match /plans/{uid} {
+   allow get: if owner(uid);
+   allow create, update: if owner(uid) && canEdit(uid)
+    && request.resource.data.keys().hasOnly(['payload','revision','updatedAt'])
+    && request.resource.data.payload is string
+    && request.resource.data.payload.size() <= 300000
+    && request.resource.data.revision is int
+    && request.resource.data.revision > 0
+    && request.resource.data.updatedAt == request.time;
+  }
+  match /billing/{uid} { allow read, write: if false; }
+  match /stripeCustomers/{id} { allow read, write: if false; }
+ }
+}
