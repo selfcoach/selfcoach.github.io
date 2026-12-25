@@ -6,11 +6,11 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync(require.resolve('../functions/index.js'),'utf8');
 const {TRIAL_MS}=require('../functions/entitlements');
-function fixture(){
+function fixture(liveMode=false){
  const db=new Map(), deleted=Symbol('deleted'), ts=n=>({toMillis:()=>n});
  let event, subs=[], customerCalls=0, checkoutCalls=0, sessions=[];
  const origin='https://selfcoach-b0622.web.app';
- const conf={STRIPE_SECRET_KEY:'sk_test_mock',STRIPE_WEBHOOK_SECRET:'whsec_mock',STRIPE_MONTHLY_PRICE_ID:'price_month',STRIPE_YEARLY_PRICE_ID:'price_year'};
+ const conf={STRIPE_LIVE_MODE:liveMode,STRIPE_SECRET_KEY:liveMode?'sk_live_mock':'sk_test_mock',STRIPE_WEBHOOK_SECRET:'whsec_mock',STRIPE_MONTHLY_PRICE_ID:'price_month',STRIPE_YEARLY_PRICE_ID:'price_year',SELFCOACH_SANDBOX_TESTERS:'owner@example.test,other@example.test'};
  const snapshot=path=>({exists:db.has(path),data:()=>db.has(path)?{...db.get(path)}:undefined});
  function write(path,fields){const d={...db.get(path)};for(const [k,v] of Object.entries(fields)){if(v===deleted)delete d[k];else d[k]=v;}db.set(path,d);}
  function ref(path){return {path,get:async()=>snapshot(path),collection:name=>collection(path+'/'+name),set:async fields=>write(path,fields)};}
@@ -43,21 +43,21 @@ function fixture(){
   const res={set:()=>{},status:n=>{result.status=n;return res;},json:d=>{result.body=d;return res;},send:d=>{result.body=d;return res;}};
   await exports.billing(req,res);return result;
  }
- const expire=()=>write('billing/owner',{trialEndsAt:ts(Date.now()-1000),accessUntil:ts(Date.now()-1000)});
+ const expire=()=>write('billingSandbox/owner',{trialEndsAt:ts(Date.now()-1000),accessUntil:ts(Date.now()-1000)});
  const paid=(over={})=>({customer:'cus_mock',metadata:{firebaseUid:'owner'},status:'active',latest_invoice:{id:'in_mock',status:'paid'},items:{data:[{price:price('price_month'),quantity:1,current_period_end:Math.floor(Date.now()/1000)+86400}]},...over});
  const hook=async(type='invoice.paid',livemode=false,signature='mock-valid')=>{event={type,livemode,data:{object:{customer:'cus_mock'}}};return request('webhook',{headers:{'Stripe-Signature':signature}});};
  return {request,expire,paid,hook,db,counts:()=>({customerCalls,checkoutCalls}),setSubs:v=>{subs=v;}};
 }
 test('routing rejects unauthenticated, unverified, wrong origin and non-POST requests',async()=>{
  const f=fixture();
- for(const [opts,status] of [[{headers:{Authorization:''}},401],[{headers:{Authorization:'Bearer invalid'}},401],[{headers:{Authorization:'Bearer unverified'}},403],[{headers:{Origin:'https://other.example.test'}},403],[{method:'GET'},405]])assert.equal((await f.request('access',opts)).status,status);
+ for(const [opts,status] of [[{headers:{Authorization:''}},401],[{headers:{Authorization:'Bearer invalid'}},401],[{headers:{Authorization:'Bearer unverified'}},403],[{headers:{Authorization:'Bearer unauthorized'}},403],[{headers:{Origin:'https://other.example.test'}},403],[{method:'GET'},405]])assert.equal((await f.request('access',opts)).status,status);
  assert.equal(f.db.size,0);
 });
 test('trial starts once per verified user, never creates Stripe customer or Checkout during trial',async()=>{
  const f=fixture(), first=await f.request('access'), later=await f.request('access');
  assert.equal(first.status,200);assert.equal(first.body.kind,'trial');assert.equal(first.body.remainingDays,30);
  assert.equal(first.body.trialEndsAt,later.body.trialEndsAt);assert.equal(first.body.testMode,true);
- const other=await f.request('access',{headers:{Authorization:'Bearer other'}});assert.equal(other.body.kind,'trial');assert.equal(f.db.size,2);
+ const other=await f.request('access',{headers:{Authorization:'Bearer other'}});assert.equal(other.body.kind,'trial');assert.equal(f.db.size,2);assert.equal(f.db.has('billing/owner'),false);
  assert.equal((await f.request('checkout',{body:{tier:'monthly'}})).status,409);
  assert.equal(f.counts().customerCalls,0);assert.equal(f.counts().checkoutCalls,0);
 });
@@ -80,4 +80,19 @@ test('invalid signature and live event do not unlock; authentic mock paid webhoo
  assert.equal((await f.request('checkout',{body:{tier:'monthly'}})).status,409);
  f.setSubs([f.paid({latest_invoice:{id:'in_mock',status:'open'}})]);
  await f.hook('invoice.payment_failed');assert.equal((await f.request('access')).body.kind,'expired');
+});
+
+test('sandbox-only trial expiration cannot alter production billing or an unrelated account',async()=>{
+ const f=fixture();await f.request('access');f.db.set('billing/owner',{accessUntil:'production'});await f.request('access',{headers:{Authorization:'Bearer other'}});
+ const other=f.db.get('billingSandbox/other').trialEndsAt.toMillis();
+ const expired=await f.request('expire-trial');assert.equal(expired.status,200);assert.equal(expired.body.kind,'expired');
+ assert.equal(f.db.get('billing/owner').accessUntil,'production');
+ assert.equal(f.db.get('billingSandbox/other').trialEndsAt.toMillis(),other);
+ assert.equal((await f.request('expire-trial',{headers:{Authorization:'Bearer unauthorized'}})).status,403);
+});
+
+test('production does not expose sandbox expiration or test flags',async()=>{
+ const f=fixture(true);const a=await f.request('access');assert.equal(a.body.testMode,false);
+ assert.equal(f.db.has('billing/owner'),true);assert.equal(f.db.has('billingSandbox/owner'),false);
+ assert.equal((await f.request('expire-trial')).status,404);
 });
