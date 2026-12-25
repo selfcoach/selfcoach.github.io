@@ -302,6 +302,10 @@
     .workout-time{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex-shrink:0}
     .workout-done-mark{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;color:#91e7b5}
     .workout-card:focus-visible,#volume-chart button:focus-visible{outline:2px solid white;outline-offset:2px}
+    /* Paywall is independent of page navigation and responsive layout. */
+    #plan-page[hidden],#validator-page[hidden],#billing-locked-note[hidden]{display:none!important}
+    #header-actions[data-locked="true"] #header-countdown,#header-actions[data-locked="true"] #validator-nav,#header-actions[data-locked="true"] #plan-setup-open,#header-actions[data-locked="true"] #btn-export,#header-actions[data-locked="true"] #header-import,#header-actions[data-locked="true"] #btn-reset-all{display:none!important}
+    #btn-export:disabled,#setup-backup:disabled{opacity:.45;cursor:not-allowed}
     #legacy-race-link[hidden],#header-countdown[hidden],#guest-welcome[hidden],#guest-demo-note[hidden],#guest-demo-label[hidden]{display:none!important}
     #guest-welcome{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(240px,.75fr);gap:clamp(20px,4vw,48px);align-items:center;margin-bottom:28px;padding:clamp(20px,3vw,40px);border:1px solid rgba(255,66,60,.32);border-radius:20px;background:radial-gradient(ellipse at 100% 0%,rgba(225,6,0,.15),transparent 65%),#101015}
     #guest-welcome-title{font-family:'Barlow Condensed',system-ui,sans-serif;font-size:clamp(34px,4.2vw,60px);font-weight:800;line-height:1.04;letter-spacing:-.01em;max-width:680px;color:#fff}
@@ -480,7 +484,7 @@
         <button id="plan-setup-open" type="button" class="rounded-lg border border-doksy-red/50 bg-doksy-red/15 px-3 py-1.5 text-xs font-bold text-white">Vytvořit účet</button>
         <button id="account-open" type="button" class="rounded-lg border border-doksy-red/50 bg-doksy-red/15 px-3 py-1.5 text-xs font-bold text-white">Přihlásit se</button>
         <button
-          id="btn-export"
+          id="btn-export" disabled
           type="button"
           class="rounded-lg border border-white/12 bg-doksy-panel px-2.5 py-1.5 text-xs font-medium text-doksy-secondary transition hover:border-white/30 hover:text-white"
           title="Exportovat celý plán a splnění do JSON souboru"
@@ -522,6 +526,13 @@
       <p id="billing-payment-note" hidden class="w-full text-xs text-doksy-secondary">Platba se provádí bezpečně přes Stripe. Zvolený tarif se automaticky obnovuje, dokud jej nezrušíš. Při zrušení máš přístup do konce zaplaceného období.</p>
     </div>
   </section>
+  <section id="billing-locked-note" hidden class="mx-auto max-w-[920px] px-4 py-10 sm:px-6" aria-labelledby="locked-heading">
+    <div class="rounded-2xl border border-white/15 bg-[#16161d] p-6 sm:p-9">
+      <h2 id="locked-heading" class="font-display text-3xl font-bold text-white">Tvůj plán je uzamčený</h2>
+      <p id="locked-description" class="mt-3 text-doksy-secondary">Po úspěšném zaplacení se tvůj plán odemkne včetně uložených změn a dokončených tréninků.</p>
+      <p class="mt-4 text-sm text-doksy-secondary">Potřebuješ pomoc s účtem nebo svými osobními údaji? <a class="underline" href="mailto:vlastikdesign@gmail.com">Kontaktuj podporu</a>.</p>
+    </div>
+  </section>
   <main id="plan-page" class="mx-auto max-w-[1600px] px-4 pb-16 pt-6 sm:px-6">
 
     <section id="guest-welcome" aria-labelledby="guest-welcome-title">
@@ -539,7 +550,7 @@
     <!-- =========================================================
          2. UKÁZKA NEBO OSOBNÍ PLÁN + KPI + INTERAKTIVNÍ GRAF OBJEMU
          ========================================================= -->
-    <p id="guest-pricing" class="mb-5 text-sm text-doksy-secondary">Prvních 30 dní zdarma bez platební karty. Poté 199 Kč měsíčně nebo 1 990 Kč ročně – bez reklam a bez automatického stržení po skončení zkoušky.</p>
+    <p id="guest-pricing" class="mb-5 text-sm text-doksy-secondary">Prvních 30 dní zdarma bez platební karty. Poté 199 Kč měsíčně nebo 1 990 Kč ročně – bez reklam a bez automatického stržení po skončení zkoušky. Po skončení přístupu se vlastní plán uzamkne. Export celého plánu je dostupný jen s placeným předplatným.</p>
     <section id="plan-demo-section" class="mb-7">
       <div class="mb-5 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
@@ -3325,8 +3336,10 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       setMobileMenu(false);
       const volume=location.hash==='#validator-volume';
       const advanced=location.hash==='#validator'||volume;
-      document.getElementById('plan-page').hidden=advanced;
-      document.getElementById('validator-page').hidden=!advanced;
+      const visible=window.selfcoachCanViewPlan?.()!==false;
+      document.getElementById('plan-page').hidden=!visible||advanced;
+      document.getElementById('validator-page').hidden=!visible||!advanced;
+      if(!visible)return;
       const nav=document.getElementById('validator-nav');
       nav.href=advanced?'#plan':'#validator';
       nav.textContent=advanced?'Tréninkový plán':'Rozšířené nastavení validátoru';
@@ -3529,6 +3542,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
 
       // Export JSON
       document.getElementById('btn-export').addEventListener('click', () => {
+        if(window.selfcoachCanExportPlan?.()!==true){showToast('Export celého plánu je dostupný jen s aktivním placeným předplatným.');return;}
         const blob = new Blob([JSON.stringify(activePlanPayload(), null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -3588,7 +3602,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
   <p id="setup-preview" class="text-sm text-doksy-secondary"></p>
   <p class="text-xs text-doksy-secondary">Doporučený model pro 6–52 týdnů; vhodnost zátěže vždy přizpůsob své kondici.</p>
   <p id="setup-error" role="alert" class="text-sm text-red-300" hidden></p>
-  <div class="flex flex-wrap gap-2"><button id="setup-submit" type="submit" class="flex-1 rounded-xl bg-white px-4 py-3 font-bold text-black">Vytvořit tréninkový plán</button><button type="button" id="setup-backup" class="rounded-xl border border-white/20 px-3 py-3 text-sm">Záloha stávajícího plánu</button></div>
+  <div class="flex flex-wrap gap-2"><button id="setup-submit" type="submit" class="flex-1 rounded-xl bg-white px-4 py-3 font-bold text-black">Vytvořit tréninkový plán</button><button type="button" id="setup-backup" disabled class="rounded-xl border border-white/20 px-3 py-3 text-sm">Záloha stávajícího plánu</button></div>
  </form>
 </dialog>
 
@@ -3648,9 +3662,9 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
   <strong>Jak pokračovat na mobilu nebo jiném účtu</strong>
   <p>Na mobilu otevři <a href="https://selfcoach.github.io/" style="color:#ff6969">selfcoach.github.io</a> a přihlas se stejným účtem (e-mailem a heslem nebo přes Google). Po úspěšné synchronizaci se načtou tvoje splněné, přesunuté i vlastní tréninky a jejich délky.</p>
   <p>Přecházíš z původního webu? Otevři <a href="https://selfcoach.ai.studio/" target="_blank" rel="noopener" style="color:#ff6969">původní Selfcoach</a>, exportuj JSON a importuj jej sem po přihlášení.</p>
-  <p>Jiný účet má samostatný plán. Chceš-li jej přenést, exportuj JSON, přihlas se druhým účtem a soubor importuj. Import nahradí plán právě přihlášeného účtu.</p>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="account-export">Export zálohy JSON</button><button id="account-import">Import zálohy JSON</button></div>
-  <p>Bez přihlášení se změny ukládají jen v tomto prohlížeči. Počkej na stav „Uloženo v cloudu“, než zavřeš stránku nebo přejdeš na jiné zařízení.</p>
+  <p>Jiný účet má samostatný plán. Export celého plánu do JSON je dostupný pouze s aktivním placeným předplatným. Pro přenos na jiné zařízení stačí přihlášení stejným účtem. Import do účtu s aktivním přístupem nahradí jeho plán.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="account-export" disabled>Export zálohy JSON</button><button id="account-import">Import zálohy JSON</button></div>
+  <p>Bez přihlášení se změny v ukázce ukládají jen v tomto prohlížeči. Počkej na stav „Uloženo v cloudu“, než zavřeš stránku nebo přejdeš na jiné zařízení.</p>
 </dialog><script type="module">
 const el = id => document.getElementById(id);
 const dlg = el('account-dialog'), status = el('account-status'), open = el('account-open');
@@ -3658,10 +3672,26 @@ const login = el('account-login'), logout = el('account-logout'), retry = el('ac
 let user = null, ref = null, unsubscribe = null, ready = false, writing = false, pending = null, revision = 0, conflict = false, timer, epoch = 0, authSettled = false;
 let auth, api, db, authApi, authBusy=false, registerMode=false;
 let legacyRaceAccount=false;
-let billingAccess=null,billingBusy=false,billingRefreshId=0,billingError='',billingPerf=0,lastEditAllowed=false;
+let billingAccess=null,billingBusy=false,billingRefreshId=0,billingError='',billingPerf=0,lastEditAllowed=false,lastPlanVisible=null,loadingAccount=false,billingExpiryTimer;
 const billingDate=ms=>new Intl.DateTimeFormat('cs-CZ',{dateStyle:'medium',timeStyle:'short'}).format(new Date(ms));
 function hasAccess(){return !!billingAccess?.active&&billingAccess.accessUntil>billingAccess.serverNow+(performance.now()-billingPerf);}
+// SELFCOACH_PAID_PLAN_GATE_V2
 window.selfcoachCanEditPlan=()=>!!user&&ready&&user.emailVerified&&hasAccess();
+window.selfcoachCanViewPlan=()=>!user||window.selfcoachCanEditPlan();
+window.selfcoachCanExportPlan=()=>window.selfcoachCanEditPlan()&&billingAccess?.kind==='paid';
+function renderExportControls(){
+ const canExport=window.selfcoachCanExportPlan();
+ for(const id of ['btn-export','setup-backup','account-export']){const n=el(id);n.disabled=!canExport;n.title=canExport?'Exportovat celý plán a splnění do JSON souboru':'Export je dostupný jen s aktivním placeným předplatným.';}
+}
+function suspendPlan(){
+ // Preserve pending local changes; never overwrite or delete the stored server plan.
+ clearTimeout(timer);
+ unsubscribe?.();unsubscribe=null;
+ ready=false;legacyRaceAccount=false;state.legacyRaceAccount=false;
+ closeModal();closeWorkoutEditor();if(el('plan-setup').open)el('plan-setup').close();
+ try{if(user&&!pending){const b=readCache(user.uid);if(!b?.pending)localStorage.removeItem(cacheKey(user.uid));}}catch{}
+ apply(defaultState(),false);
+}
 async function billingCall(route,body={},account=user){
  if(!account?.emailVerified)throw Error('Nejdřív ověř svůj e-mail.');
  const jwt=await authApi.getIdToken(account);
@@ -3674,16 +3704,18 @@ async function billingCall(route,body={},account=user){
  return data;
 }
 function renderBilling(){
- const signed=!!user,allowed=window.selfcoachCanEditPlan(),verified=signed&&user.emailVerified;
+ const signed=!!user,verified=signed&&user.emailVerified;
+ if(signed&&ready&&!hasAccess())suspendPlan();
+ const allowed=window.selfcoachCanEditPlan();
  el('billing-banner').hidden=!signed;
  const title=el('billing-title'),detail=el('billing-detail');
  const access=billingAccess,active=hasAccess();
  let heading,description;
  if(!verified){heading='Ověř svůj e-mail';description='30 dní zdarma začne prvním ověřeným přihlášením.';}
- else if(!access){heading='Ověřuji předplatné';description='Dokud stav neověříme, můžeš si prohlížet a exportovat svůj plán.';}
- else if(active&&access.kind==='trial'){heading='Zkušební období zdarma';description='Přístup do '+billingDate(access.trialEndsAt)+' · bez platební karty a bez automatické platby.';}
+ else if(!access){heading='Ověřuji předplatné';description='Tvůj vlastní plán se zobrazí po ověření aktivního přístupu.';}
+ else if(active&&access.kind==='trial'){heading='Zkušební období zdarma';description='Přístup do '+billingDate(access.trialEndsAt)+' · bez platební karty a bez automatické platby. Export je součástí placeného tarifu.';}
  else if(active&&access.kind==='paid'){heading='Předplatné aktivní';description=(access.plan==='yearly'?'Roční tarif':'Měsíční tarif')+' · přístup do '+billingDate(access.paidUntil)+(access.cancelAtPeriodEnd?' · automatické obnovení zrušeno.':' · automatické obnovení.');}
- else {heading='Bezplatné období / předplatné skončilo';description=access?.checkoutEnabled===false?'Tvůj plán je zachovaný. Prodej předplatného ještě není aktivní.':'Tvůj plán je zachovaný. Pro další úpravy a zaznamenávání tréninků aktivuj předplatné.';}
+ else {heading='Bezplatné období / předplatné skončilo';description=access?.checkoutEnabled===false?'Tvůj plán je bezpečně uložený a uzamčený. Prodej předplatného ještě není aktivní.':'Tvůj plán je bezpečně uložený a uzamčený. Pro jeho zobrazení, úpravy a export aktivuj předplatné.';}
  title.textContent=heading;detail.textContent=description+(access?.testMode?' · TESTOVACÍ REŽIM – bez reálných plateb.':'');
  el('billing-error').textContent=billingError;el('billing-error').hidden=!billingError;
  const offer=verified&&!!access&&!active&&access.checkoutEnabled!==false;
@@ -3691,19 +3723,30 @@ function renderBilling(){
  el('billing-payment-note').hidden=!offer;
  el('billing-portal').hidden=!(verified&&access?.hasCustomer);el('billing-portal').disabled=billingBusy;
  el('billing-retry').hidden=!verified;el('billing-retry').disabled=billingBusy;
- // Read-only controls remain visible but disabled. Existing details and exports stay accessible.
  const locked=signed&&!allowed;
+ renderExportControls();
+ el('header-actions').dataset.locked=String(locked);
+ el('billing-locked-note').hidden=!locked;
+ el('locked-heading').textContent=!verified?'Ověř svůj e-mail':!access?'Ověřujeme přístup':active?'Načítáme tvůj plán':'Tvůj plán je uzamčený';
+ el('locked-description').textContent=!verified?'Po potvrzení e-mailu se spustí 30denní zkušební období.':!access?'Bez ověření předplatného se vlastní plán nenačte.':active?'Plán se načítá z tvého účtu. Pokud načítání selže, zkus ověřit stav znovu.':'Po úspěšném zaplacení se tvůj plán odemkne včetně uložených změn a dokončených tréninků.';
+ if(locked){el('header-countdown').hidden=true;el('legacy-race-link').hidden=true;el('plan-header-dates').textContent='Přístup k plánu';}
+ const visible=!signed||allowed;
+ if(visible!==lastPlanVisible){lastPlanVisible=visible;renderPageRoute();}
+ clearTimeout(billingExpiryTimer);
+ if(active&&access){const remaining=access.accessUntil-access.serverNow-(performance.now()-billingPerf);if(remaining>0)billingExpiryTimer=setTimeout(renderBilling,Math.min(2147483000,remaining+10));}
+
  for(const id of ['btn-reset-all','btn-reset-phase','plan-setup-open','input-import'])el(id).disabled=locked;
  el('account-import').disabled=!signed||locked;
  if(lastEditAllowed!==allowed){
   if(locked){closeModal();closeWorkoutEditor();if(el('plan-setup').open)el('plan-setup').close();}
   lastEditAllowed=allowed;renderAll();
+  if(locked){el('header-countdown').hidden=true;el('legacy-race-link').hidden=true;el('plan-header-dates').textContent='Přístup k plánu';}
  }
  if(locked){
   for(const node of document.querySelectorAll('.add-workout,.reset-week,#validator-enable-all,#validator-disable-all,#validator-volume-enable,#validator-volume-disable'))node.disabled=true;
  }
 }
-async function refreshBilling(account=user,force=false){
+async function refreshBilling(account=user,force=false,reloadUnlocked=true){
  if(!account?.emailVerified)return false;
  const token=epoch,refreshId=++billingRefreshId;
  try{
@@ -3711,7 +3754,9 @@ async function refreshBilling(account=user,force=false){
   if(token!==epoch||refreshId!==billingRefreshId)return false;
   billingAccess=result;billingPerf=performance.now();billingError='';
  }catch(e){if(token!==epoch||refreshId!==billingRefreshId)return false;billingError=e.message;}
- renderBilling();return hasAccess();
+ renderBilling();
+ if(reloadUnlocked&&hasAccess()&&!ready&&!loadingAccount&&token===epoch)await loadAccount(account);
+ return hasAccess();
 }
 async function beginBilling(tier){
  if(billingBusy||!user?.emailVerified)return;
@@ -3788,16 +3833,17 @@ function controls(){
  retry.hidden=!user || unverified || conflict || (ready&&!pending);
  cloud.hidden=!conflict;local.hidden=!conflict;
  el('account-import').disabled=!user||!ready||!hasAccess();
+ renderExportControls();
  local.disabled=!hasAccess();
 }
 function apply(value,allowLegacyRace=legacyRaceAccount){ const v=normalizeAccountPlan(value); closeModal(); closeWorkoutEditor(); state.legacyRaceAccount=!!user&&allowLegacyRace===true;state.planSettings=v.planSettings;state.plan=v.plan;state.activePhaseId=v.activePhaseId;state.validatorRules=v.validatorRules;state.activeFilter='all';renderAll(); }
-function cache(){try{if(user)localStorage.setItem(cacheKey(user.uid), JSON.stringify({payload:pending??snap(),revision,pending:!!pending}));}catch(e){tell('Místní záloha selhala. Nezavírej stránku před synchronizací.','Účet • chyba zálohy');}}
+function cache(){try{if(user){if(pending)localStorage.setItem(cacheKey(user.uid),JSON.stringify({payload:pending,revision,pending:true}));else localStorage.removeItem(cacheKey(user.uid));}}catch(e){tell('Místní záloha selhala. Nezavírej stránku před synchronizací.','Účet • chyba zálohy');}}
 function readCache(uid){try{return JSON.parse(localStorage.getItem(cacheKey(uid))||'null');}catch{return null;}}
 function guest(){apply(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')||defaultState(),false);}
 window.selfcoachOpenAccount=mode=>{if(!user)setMode(mode==='register');if(!dlg.open)dlg.showModal();};
 open.onclick=()=>window.selfcoachOpenAccount('login');
-el('account-close').onclick=()=>{if(!user||ready)dlg.close();};
-dlg.addEventListener('cancel',e=>{if(user&&!ready)e.preventDefault();});
+el('account-close').onclick=()=>dlg.close();
+dlg.addEventListener('cancel',()=>{});
 el('account-export').onclick=()=>el('btn-export').click();
 el('account-import').onclick=()=>el('input-import').click();
 window.selfcoachAccountIdentity=()=>epoch;
@@ -3824,7 +3870,8 @@ async function flush(){
  finally{if(token===epoch){writing=false;controls();if(pending&&revision>base&&!conflict)timer=setTimeout(flush,100);}}
 }
 async function loadAccount(u){
- const token=++epoch;const setup=el('plan-setup');if(setup.open)setup.close();clearTimeout(timer);unsubscribe?.();unsubscribe=null;writing=false;ready=false;pending=null;conflict=false;revision=0;user=u;billingAccess=null;billingBusy=false;billingError='';++billingRefreshId;state.accountSignedIn=!!u;legacyRaceAccount=false;state.legacyRaceAccount=false;closeModal();closeWorkoutEditor();apply(defaultState(),false);controls();renderBilling();
+ const token=++epoch;const setup=el('plan-setup');if(setup.open)setup.close();clearTimeout(timer);unsubscribe?.();unsubscribe=null;writing=false;ready=false;pending=null;conflict=false;revision=0;user=u;billingAccess=null;billingBusy=false;billingError='';++billingRefreshId;state.accountSignedIn=!!u;legacyRaceAccount=false;state.legacyRaceAccount=false;loadingAccount=true;closeModal();closeWorkoutEditor();apply(defaultState(),false);controls();renderBilling();
+ try{
  if(!u){try{guest();}catch{apply(defaultState());}ready=true;tell('Režim hosta – změny zůstávají v tomto prohlížeči.');controls();renderBilling();return;}
  if(!u.emailVerified){
   tell('Ověřuji e-mail účtu…','Účet • ověření');if(!dlg.open)dlg.showModal();
@@ -3833,16 +3880,24 @@ async function loadAccount(u){
   if(!u.emailVerified){tell('Přihlášený účet '+u.email+' ještě nemá ověřený e-mail.','Účet • ověření');controls();return;}
   controls();
  }
+ // Billing must create/verify entitlement BEFORE reading the Firestore plan.
+ await refreshBilling(u,false,false);if(token!==epoch)return;
+ if(!hasAccess()){
+  try{const b=readCache(u.uid);if(b&&!b.pending)localStorage.removeItem(cacheKey(u.uid));}catch{}
+  tell(billingAccess?'Plán uzamčen – aktivuj předplatné.':'Přístup se nepodařilo ověřit.','Účet • uzamčeno');
+  if(dlg.open)dlg.close();controls();renderBilling();return;
+ }
  const backup=readCache(u.uid);ref=api.doc(db,'plans',u.uid);
- tell('Načítám plán účtu '+u.email+'…','Účet • načítám');if(!dlg.open)dlg.showModal();
+ tell('Načítám plán účtu '+u.email+'…','Účet • načítám');
  try{
-  const [remote]=await Promise.all([api.getDocFromServer(ref),refreshBilling(u)]);if(token!==epoch)return;
+  const remote=await api.getDocFromServer(ref);if(token!==epoch)return;
+  if(!hasAccess()){if(dlg.open)dlg.close();renderBilling();return;}
   let needsSetup=false;
   if(remote.exists()){
    const d=remote.data(),stored=JSON.parse(d.payload);revision=d.revision;
    // Rozhoduje identita přihlášeného uživatele, nikoli datum registrace,
    // příznak ve starém JSONu nebo jeho import z jiného účtu.
-   const namedAccount=await isNamedRaceAccount(u);if(token!==epoch)return;
+   const namedAccount=await isNamedRaceAccount(u);if(token!==epoch)return;if(!hasAccess()){renderBilling();return;}
    legacyRaceAccount=namedAccount;
    apply(stored);
    if(backup?.pending){apply(JSON.parse(backup.payload));pending=snap();if(backup.revision!==revision)conflict=true;}
@@ -3857,15 +3912,16 @@ async function loadAccount(u){
   if(needsSetup&&!conflict&&hasAccess()){if(dlg.open)dlg.close();openPlanSetup(true);}
   else if(dlg.open)dlg.close();
   if(conflict)tell('Existuje novější cloudová verze. Vyber, kterou zachovat.','Účet • konflikt');
-  else if(!hasAccess())tell('Plán je dostupný pro čtení a export. Pro úpravy aktivuj předplatné.','Účet • pouze čtení');
+  else if(!hasAccess())tell('Plán uzamčen – aktivuj předplatné.','Účet • uzamčeno');
   else if(pending){tell('Ukládám plán…','Účet • ukládám');flush();}
   else tell('Uloženo v cloudu • '+u.email,'Účet • uloženo');
   unsubscribe=api.onSnapshot(ref,{includeMetadataChanges:true},doc=>{
-   if(token!==epoch||doc.metadata.fromCache||doc.metadata.hasPendingWrites||!doc.exists()||writing||doc.data().revision<=revision)return;
+   if(token!==epoch||!hasAccess()||!ready||doc.metadata.fromCache||doc.metadata.hasPendingWrites||!doc.exists()||writing||doc.data().revision<=revision)return;
    if(pending){conflict=true;controls();tell('Novější verze z jiného zařízení. Vyber verzi, kterou zachovat.','Účet • konflikt');if(!dlg.open)dlg.showModal();return;}
    revision=doc.data().revision;try{apply(JSON.parse(doc.data().payload));cache();tell('Aktualizováno z cloudu • '+u.email,'Účet • uloženo');}catch{tell('Cloudový plán se nepodařilo načíst.','Účet • chyba');}
-  },()=>tell('Živé spojení s cloudem není dostupné. Zkus obnovit stránku.','Účet • bez spojení'));
- }catch(e){if(token!==epoch)return;legacyRaceAccount=false;apply(defaultState(),false);tell('Plán účtu nelze načíst. Zkus to znovu nebo se odhlas. Původní data účtu nebyla změněna.','Účet • chyba');controls();}
+  },()=>{if(token===epoch){tell('Živé spojení s cloudem není dostupné. Ověř stav přístupu.','Účet • bez spojení');refreshBilling(user,true);}});
+ }catch(e){if(token!==epoch)return;legacyRaceAccount=false;ready=false;apply(defaultState(),false);tell('Plán účtu nelze načíst. Zkus ověřit stav znovu. Původní data účtu nebyla změněna.','Účet • chyba');if(dlg.open)dlg.close();controls();renderBilling();}
+ }finally{if(token===epoch)loadingAccount=false;}
 }
 retry.onclick=()=>ready?flush():loadAccount(user);
 cloud.onclick=async()=>{if(!confirm('Nahradit neuložené změny verzí v cloudu?'))return;localStorage.removeItem(cacheKey(user.uid));await loadAccount(user);};

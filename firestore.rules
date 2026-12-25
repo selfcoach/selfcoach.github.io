@@ -9,7 +9,7 @@ service cloud.firestore {
     && get(/databases/$(database)/documents/billing/$(uid)).data.accessUntil > request.time;
   }
   match /plans/{uid} {
-   allow get: if owner(uid);
+   allow get: if owner(uid) && canEdit(uid);
    allow create, update: if owner(uid) && canEdit(uid)
     && request.resource.data.keys().hasOnly(['payload','revision','updatedAt'])
     && request.resource.data.payload is string

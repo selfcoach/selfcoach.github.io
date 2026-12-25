@@ -1,14 +1,15 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const html=fs.readFileSync(__dirname+'/index.html','utf8');
+const html=fs.readFileSync(process.argv[2]||__dirname+'/index.html','utf8');
 class Element{
- constructor(){this.value='';this.listeners={};this.hidden=false;this.open=false;this.children=[];this.dataset={};this.style={};this.classList={add(){},remove(){},toggle(){}};this._html='';this.textContent='';this.attributes={};this.map=new Map();}
+ click(){this.fire('click');} constructor(){this.value='';this.listeners={};this.hidden=false;this.open=false;this.children=[];this.dataset={};this.style={};this.classList={add(){},remove(){},toggle(){}};this._html='';this.textContent='';this.attributes={};this.map=new Map();}
  set innerHTML(v){this._html=v;this.children=[];} get innerHTML(){return this._html;} getAttribute(k){return this.attributes[k]??null;} scrollIntoView(){this.scrolled=true;} appendChild(e){this.children.push(e);return e;} replaceChildren(...e){this.children=e;} get valueAsNumber(){return this.value===''?NaN:Number(this.value);} set valueAsNumber(x){this.value=String(x);} addEventListener(event,fn){(this.listeners[event]??=[]).push(fn);} fire(event){for(const fn of this.listeners[event]||[])fn({currentTarget:this,target:this,preventDefault(){}});} setAttribute(k,v){this.attributes[k]=v;} removeAttribute(k){delete this.attributes[k];} querySelector(id){if(id==='.week-days'){const days=this.children.find(c=>c.className==='week-days');if(days)return days;}if(!this.map.has(id))this.map.set(id,new Element);return this.map.get(id);} querySelectorAll(){return [];} showModal(){this.open=true;} close(){this.open=false;} reportValidity(){return true;} focus(){}
 }
+let downloads=0,clock=0,planReads=0;
 const els=new Map(),storage=new Map(),callbacks={};
 const doc={getElementById(id){if(!els.has(id))els.set(id,new Element);return els.get(id)},querySelectorAll(q){return q==='.week-row'?(els.get('weeks-container')?.children||[]):[]},createElement(){return new Element},addEventListener(e,fn){callbacks[e]=fn}};
-const sandbox={document:doc,console,URLSearchParams,TextEncoder,crypto:require('node:crypto').webcrypto,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setTimeout(){},clearTimeout(){},setInterval(){},performance:{now:()=>0},fetch:async()=>({ok:true,json:async()=>({active:true,kind:"trial",trialEndsAt:Date.now()+2592000000,accessUntil:Date.now()+2592000000,serverNow:Date.now(),testMode:true})}),confirm:()=>true,window:{addEventListener(){},scrollTo(){},matchMedia(q){return {matches:q.includes('max-width')&&sandbox.width<=1023}}},width:390,location:{hash:''},requestAnimationFrame:f=>f(),Date,Intl};
+const sandbox={document:doc,console,URLSearchParams,TextEncoder,crypto:require('node:crypto').webcrypto,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setTimeout(){},clearTimeout(){},setInterval(){},performance:{now:()=>clock},Blob:class{},URL:{createObjectURL:()=>{downloads++;return 'blob:test';},revokeObjectURL:()=>{}},fetch:async()=>({ok:true,json:async()=>({active:true,kind:"trial",trialEndsAt:Date.now()+2592000000,accessUntil:Date.now()+2592000000,serverNow:Date.now(),testMode:true})}),confirm:()=>true,window:{addEventListener(){},scrollTo(){},matchMedia(q){return {matches:q.includes('max-width')&&sandbox.width<=1023}}},width:390,location:{hash:''},requestAnimationFrame:f=>f(),Date,Intl};
 const ctx=vm.createContext(sandbox);const run=code=>vm.runInContext(code,ctx);
-const sc=[...html.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)][2][1];run(sc);
+const scripts=[...html.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)].map(x=>x[1]);const sc=scripts.find(x=>x.includes('function renderAll()'));assert(sc);run(sc);
 
 
 const el=id=>doc.getElementById(id);
@@ -26,14 +27,14 @@ const actual=JSON.parse(run("(()=>{const settings="+JSON.stringify(settings)+";c
 const docs=new Map([['old',{payload:JSON.stringify(actual),revision:2}]]);
 sandbox.stubApi={
  doc:(db,col,id)=>id,
- getDocFromServer:async key=>({exists:()=>docs.has(key),data:()=>docs.get(key)}),
+ getDocFromServer:async key=>{planReads++;return {exists:()=>docs.has(key),data:()=>docs.get(key)};},
  onSnapshot:()=>()=>{},
  serverTimestamp:()=>0,
  runTransaction:async(db,fn)=>fn({get:async key=>({exists:()=>docs.has(key),data:()=>docs.get(key)}),set:(key,val)=>docs.set(key,val)})
 };
 sandbox.localStorage.removeItem=k=>storage.delete(k);
-const mod=[...html.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)][3][1];
-run('(()=>{'+mod.slice(0,mod.indexOf("try{\n const root='https://www.gstatic.com/firebasejs/"))+'\napi=stubApi;authApi={getIdToken:async()=>"test-token"};window.testLoadAccount=loadAccount;window.testFlush=flush;})();');
+const mod=scripts.find(x=>x.includes('window.selfcoachCanViewPlan=')&&x.includes('const el = id =>'));assert(mod);
+run('(()=>{'+mod.slice(0,mod.indexOf("try{\n const root='https://www.gstatic.com/firebasejs/"))+'\napi=stubApi;authApi={getIdToken:async()=>"test-token"};window.testLoadAccount=loadAccount;window.testFlush=flush;window.testRenderBilling=renderBilling;window.testRefreshBilling=refreshBilling;})();');
 const signed=id=>({uid:id,email:id+'@example.invalid',emailVerified:true});
 (async()=>{
  el('guest-register').onclick();
@@ -58,6 +59,12 @@ const signed=id=>({uid:id,email:id+'@example.invalid',emailVerified:true});
  // Existing account stays in its own plan.
  await sandbox.window.testLoadAccount(signed('old'));
  assert(el('guest-welcome').hidden&&el('guest-demo-label').hidden&&el('guest-demo-note').hidden);
+ assert.equal(sandbox.window.selfcoachCanViewPlan(),true);
+ assert.equal(sandbox.window.selfcoachCanExportPlan(),false);
+ assert.equal(el('btn-export').disabled,true);
+ assert.equal(el('account-export').disabled,true);
+ assert.equal(el('setup-backup').disabled,true);
+ el('btn-export').fire('click');assert.equal(downloads,0);
  assert.equal(el('plan-hero-title').textContent,'Tvůj tréninkový plán');
  assert.equal(el('plan-setup-open').textContent,'Nastavení nového plánu');
  assert.equal(run('state.plan[0].weeks[0].workouts[0].completed'),true);
@@ -75,27 +82,46 @@ const signed=id=>({uid:id,email:id+'@example.invalid',emailVerified:true});
  await sandbox.window.testLoadAccount(signed('new-custom'));
  assert.equal(prompts,1);assert.equal(run('state.planSettings.targetDate'),settings.targetDate);
  assert(el('guest-welcome').hidden);
- // Expiration is read-only, preserves the existing plan and no cloud writes.
+ // Expiration locks all views and export, without reading or writing user plan.
  const paidSource=docs.get('old').payload;
  sandbox.fetch=async()=>({ok:true,json:async()=>({active:false,kind:'expired',trialEndsAt:Date.now()-1000,accessUntil:Date.now()-1000,serverNow:Date.now(),testMode:true,hasCustomer:false})});
+ const readsBeforeLock=planReads;
  await sandbox.window.testLoadAccount(signed('old'));
+ assert.equal(planReads,readsBeforeLock);
+ assert.equal(sandbox.window.selfcoachCanViewPlan(),false);
+ assert.equal(sandbox.window.selfcoachCanExportPlan(),false);
+ assert(el('plan-page').hidden&&el('validator-page').hidden&&!el('billing-locked-note').hidden);
+ sandbox.location.hash='#validator';run('renderPageRoute()');assert(el('validator-page').hidden);sandbox.location.hash='';
+ el('btn-export').fire('click');assert.equal(downloads,0);
  assert.equal(sandbox.window.selfcoachCanEditPlan(),false);
  assert.equal(el('billing-monthly').hidden,false);
  assert.equal(el('billing-yearly').hidden,false);
  assert.match(el('billing-title').textContent,/skončilo/);
  assert.equal(el('plan-setup-open').disabled,true);
- assert.equal(run('state.plan[0].weeks[0].workouts[0].completed'),true);
+ assert.equal(run('state.planSettings'),null);
  assert.equal(run('resetWeek(1)'),false);
  assert.equal(run('deleteWorkout(state.plan[0].weeks[0].workouts[0].id)'),false);
  await sandbox.window.testFlush();
  assert.equal(docs.get('old').payload,paidSource);
  // Renewal unlocks the same account data.
  sandbox.fetch=async()=>({ok:true,json:async()=>({active:true,kind:'paid',plan:'monthly',paidUntil:Date.now()+2592000000,accessUntil:Date.now()+2592000000,serverNow:Date.now(),testMode:true,hasCustomer:true})});
- await sandbox.window.testLoadAccount(signed('old'));
+ await sandbox.window.testRefreshBilling();
  assert.equal(sandbox.window.selfcoachCanEditPlan(),true);
+ assert.equal(sandbox.window.selfcoachCanExportPlan(),true);
+ assert.equal(el('plan-page').hidden,false);
+ assert.equal(el('billing-locked-note').hidden,true);
+ assert.equal(el('btn-export').disabled,false);
+ el('btn-export').fire('click');assert.equal(downloads,1);
  assert.equal(el('billing-monthly').hidden,true);
  assert.equal(el('billing-portal').hidden,false);
  assert.equal(run('state.plan[0].weeks[0].workouts[0].completed'),true);
  assert.equal(el('plan-setup-open').disabled,false);
- console.log('PASS guest / trial / account isolation / expiry read-only / renewal without data loss');
+ // Local expiry while page is open must erase view and lock re-navigation.
+ clock+=2592001000;sandbox.window.testRenderBilling();
+ assert.equal(sandbox.window.selfcoachCanViewPlan(),false);
+ assert.equal(sandbox.window.selfcoachCanExportPlan(),false);
+ assert(el('plan-page').hidden&&el('validator-page').hidden);
+ assert.equal(run('state.planSettings'),null);
+ assert.equal(docs.get('old').payload,paidSource);
+ console.log('PASS guest / trial export blocked / expired plan never read / renew enables export / open-page expiry / data preserved');
 })().catch(err=>{console.error(err);process.exitCode=1;});

@@ -12,7 +12,7 @@ test('exactly 30 days, expiry is exclusive, no renewal without payment',()=>{
  assert.equal(entitlement(d,now+TRIAL_MS-1).active,true);
  assert.equal(entitlement(d,now+TRIAL_MS).active,false);
 });
-test('existing plan remains read only after expiry, renew extends access',()=>{
+test('existing plan access expires and renew extends access',()=>{
  const d={trialEndsAt:now-1,paidUntil:now+86400000,plan:'monthly',cancelAtPeriodEnd:true};
  assert.equal(entitlement(d,now).kind,'paid');
  assert.equal(entitlement(d,now).cancelAtPeriodEnd,true);
