@@ -14,7 +14,7 @@ code=replaceOne(code,"const LIVE=defineBoolean('STRIPE_LIVE_MODE',{default:false
 code=replaceOne(code,"exports.billing=onRequest(","exports.billingSandbox=onRequest(");
 code=replaceOne(code,"maxInstances:5","maxInstances:2");
 fs.writeFileSync(path.join(dir,'functions','index.js'),code);
-fs.copyFileSync(path.join(root,'functions','entitlements.js'),path.join(dir,'functions','entitlements.js'));
+for(const f of ['entitlements.js','country-policy.js','country-policy.json'])fs.copyFileSync(path.join(root,'functions',f),path.join(dir,'functions',f));
 const pkg=JSON.parse(fs.readFileSync(path.join(root,'functions','package.json'),'utf8'));delete pkg.scripts;pkg.name='selfcoach-billing-sandbox';
 fs.writeFileSync(path.join(dir,'functions','package.json'),JSON.stringify(pkg,null,2)+'\n');
 fs.writeFileSync(path.join(dir,'functions','.env.selfcoach-b0622'),'SELFCOACH_ORIGIN=https://'+site+'.web.app\nSELFCOACH_SANDBOX_TESTERS='+emails.toLowerCase()+'\n',{mode:0o600});

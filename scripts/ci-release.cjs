@@ -16,7 +16,7 @@ function manifest(dir,commit){
  // This generated .env contains public IDs/settings only, never Secret Manager payloads.
  if(!read('functions/.env.selfcoach-b0622').toString().includes('SELFCOACH_LIVE_CHECKOUT_ENABLED=true'))throw Error('Checkout must remain enabled.');
  return {schema:1,project:'selfcoach-b0622',commit,
-  backend:digest([['config',JSON.stringify(cfg.functions)],...['functions/index.js','functions/entitlements.js','functions/package.json','functions/.env.selfcoach-b0622'].map(f=>[f,read(f)])]),
+  backend:digest([['config',JSON.stringify(cfg.functions)],...['functions/index.js','functions/entitlements.js','functions/country-policy.js','functions/country-policy.json','functions/package.json','functions/.env.selfcoach-b0622'].map(f=>[f,read(f)])]),
   rules:digest([['firestore.rules',read('firestore.rules')]])};
 }
 function choose(next,previous){

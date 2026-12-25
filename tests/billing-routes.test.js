@@ -8,7 +8,7 @@ const source=fs.readFileSync(require.resolve('../functions/index.js'),'utf8');
 const {TRIAL_MS}=require('../functions/entitlements');
 function fixture(liveMode=false,managedReady=false){
  const db=new Map(), deleted=Symbol('deleted'), ts=n=>({toMillis:()=>n});
- let event, subs=[], customerCalls=0, checkoutCalls=0, sessions=[];
+ let event, subs=[], customerCalls=0, checkoutCalls=0, sessions=[],accountInvoices=[],scanFail=false,lastCheckout=null;
  const origin='https://selfcoach-b0622.web.app';
  const conf={STRIPE_LIVE_MODE:liveMode,STRIPE_SECRET_KEY:liveMode?'sk_live_mock':'sk_test_mock',STRIPE_WEBHOOK_SECRET:'whsec_mock',STRIPE_MONTHLY_PRICE_ID:'price_month',STRIPE_YEARLY_PRICE_ID:'price_year',SELFCOACH_SANDBOX_TESTERS:'owner@example.test,other@example.test',SELFCOACH_MANAGED_PAYMENTS_READY:managedReady};
  const snapshot=path=>({exists:db.has(path),data:()=>db.has(path)?{...db.get(path)}:undefined});
@@ -17,11 +17,13 @@ function fixture(liveMode=false,managedReady=false){
  function collection(path){return {doc:id=>ref(path+'/'+id),where:(key,op,value)=>({get:async()=>({docs:[...db.keys()].filter(k=>k.startsWith(path+'/')&&db.get(k)[key]===value).map(snapshot)})})};}
  const store={collection,runTransaction:async callback=>callback({get:r=>r.get(),create:(r,d)=>{assert.equal(db.has(r.path),false);write(r.path,d);},update:(r,d)=>write(r.path,d),set:(r,d)=>write(r.path,d)})};
  const price=id=>({id,active:true,currency:'czk',unit_amount:id==='price_month'?19900:199000,recurring:{interval:id==='price_month'?'month':'year',interval_count:1,usage_type:'licensed'}});
+ const listSessions=opts=>{const rows=opts.customer?sessions.filter(s=>s.metadata.firebaseUid==='owner'):sessions;const p=Promise.resolve({data:rows});p[Symbol.asyncIterator]=async function*(){yield* rows;};return p;};
  const stripe={
+  invoices:{list:async function*(){if(scanFail)throw Error('scan inaccessible');yield* accountInvoices;}},
   customers:{create:async()=>{customerCalls++;return {id:'cus_mock'};}},
   subscriptions:{list:async function*(){yield* subs;}},
   prices:{retrieve:async id=>price(id)},
-  checkout:{sessions:{list:async()=>({data:sessions}),expire:async id=>{sessions=sessions.filter(s=>s.id!==id);},create:async opts=>{assert.equal(opts.managed_payments?.enabled,opts.metadata.billingRoute==='managed-international');checkoutCalls++;const s={id:'cs_'+checkoutCalls,url:'https://example.test/checkout/'+checkoutCalls,mode:opts.mode,metadata:opts.metadata};sessions.push(s);return s;}}},
+  checkout:{sessions:{list:listSessions,expire:async id=>{sessions=sessions.filter(s=>s.id!==id);},create:async opts=>{assert.equal(opts.managed_payments?.enabled,opts.metadata.billingRoute==='managed-international');checkoutCalls++;lastCheckout=opts;const s={id:'cs_'+checkoutCalls,url:'https://example.test/checkout/'+checkoutCalls,mode:opts.mode,metadata:opts.metadata};sessions.push(s);return s;}}},
   billingPortal:{sessions:{create:async opts=>({url:'https://example.test/portal/'+opts.customer})}},
   webhooks:{constructEvent:(_body,signature)=>{if(signature!=='mock-valid')throw new Error('Invalid signature');return event;}}
  };
@@ -32,7 +34,8 @@ function fixture(liveMode=false,managedReady=false){
   'firebase-admin/auth':{getAuth:()=>({verifyIdToken:async token=>{if(token==='invalid')throw new Error();return {uid:token,email:token+'@example.test',email_verified:token!=='unverified'};}})},
   'firebase-admin/firestore':{getFirestore:()=>store,Timestamp:{fromMillis:ts},FieldValue:{delete:()=>deleted}},
   stripe:function Stripe(){return stripe;},
-  './entitlements':require('../functions/entitlements')
+  './entitlements':require('../functions/entitlements'),
+  './country-policy':require('../functions/country-policy')
  };
  const exports={};
  vm.runInNewContext(source,{require:name=>mocks[name]??require(name),exports,console});
@@ -46,7 +49,7 @@ function fixture(liveMode=false,managedReady=false){
  const expire=()=>write('billingSandbox/owner',{trialEndsAt:ts(Date.now()-1000),accessUntil:ts(Date.now()-1000)});
  const paid=(over={})=>({customer:'cus_mock',metadata:{firebaseUid:'owner'},status:'active',latest_invoice:{id:'in_mock',status:'paid'},items:{data:[{price:price('price_month'),quantity:1,current_period_end:Math.floor(Date.now()/1000)+86400}]},...over});
  const hook=async(type='invoice.paid',livemode=false,signature='mock-valid')=>{event={type,livemode,data:{object:{customer:'cus_mock'}}};return request('webhook',{headers:{'Stripe-Signature':signature}});};
- return {request,expire,paid,hook,db,counts:()=>({customerCalls,checkoutCalls}),setSubs:v=>{subs=v;}};
+ return {request,expire,paid,hook,db,counts:()=>({customerCalls,checkoutCalls}),setSubs:v=>{subs=v;},setInvoices:v=>{accountInvoices=v;},failScan:()=>{scanFail=true;},lastCheckout:()=>lastCheckout};
 }
 test('routing rejects unauthenticated, unverified, wrong origin and non-POST requests',async()=>{
  const f=fixture();
@@ -101,10 +104,10 @@ test('production does not expose sandbox expiration or test flags',async()=>{
 test('billing country is mandatory; foreign checkout fails closed before approval and uses managed only when enabled',async()=>{
  const f=fixture();await f.request('access');f.expire();
  assert.equal((await f.request('checkout',{body:{tier:'monthly'}})).status,400);
- assert.equal((await f.request('checkout',{body:{tier:'monthly',billingCountry:'OTHER'}})).status,503);
+ assert.equal((await f.request('checkout',{body:{tier:'monthly',billingCountry:'GB'}})).status,503);
  assert.equal(f.counts().checkoutCalls,0);
  const enabled=fixture(false,true);await enabled.request('access');enabled.expire();
- const a=await enabled.request('checkout',{body:{tier:'monthly',billingCountry:'OTHER'}});
+ const a=await enabled.request('checkout',{body:{tier:'monthly',billingCountry:'GB'}});
  const b=await enabled.request('checkout',{body:{tier:'monthly',billingCountry:'CZ'}});
  assert.equal(a.status,200);assert.equal(b.status,200);assert.notEqual(a.body.url,b.body.url);
  assert.equal(enabled.counts().checkoutCalls,2);
@@ -124,4 +127,30 @@ test('withdrawal accepts verified notice without a trial or Stripe, stores recei
  const b=await f.request('withdrawal',{body});assert.equal(a.body.receivedAt,b.body.receivedAt);
  assert.equal(f.db.size,1);assert.equal((await f.request('withdrawal',{body:{...body,name:'Different'}})).status,409);
  assert.equal(f.counts().customerCalls,0);assert.equal((await f.request('withdrawal',{headers:{Authorization:'Bearer unverified'},body})).status,403);
+});
+
+test('Slovakia direct route scans invoices and reserves projected future payments',async()=>{
+ const f=fixture();await f.request('access');f.expire();
+ const r=await f.request('checkout',{body:{tier:'monthly',billingCountry:'SK'}});
+ assert.equal(r.status,200);assert.equal(f.lastCheckout().metadata.billingRoute,'direct-eu');
+ assert.equal(f.lastCheckout().adaptive_pricing.enabled,false);
+ assert.equal(f.db.get('billingTaxMonitoringSandbox/current').scanComplete,true);
+});
+test('US needs state, direct route tracks state, unknown data blocks direct',async()=>{
+ const f=fixture();await f.request('access');f.expire();
+ const body={tier:'monthly',billingCountry:'US'};
+ assert.equal((await f.request('checkout',{body})).status,400);
+ assert.equal((await f.request('checkout',{body:{...body,billingState:'NY'}})).status,200);
+ assert.equal(f.lastCheckout().metadata.billingState,'NY');
+ assert.equal(f.lastCheckout().metadata.billingRoute,'direct-us');
+ f.failScan();assert.equal((await f.request('checkout',{body:{...body,billingState:'CA'}})).status,503);
+});
+test('EU group cap blocks new direct session or falls back to approved managed route',async()=>{
+ for(const managed of [false,true]){
+  const f=fixture(false,managed);await f.request('access');f.expire();
+  f.setInvoices([{status:'paid',customer_address:{country:'DE'},currency:'czk',total:17900000}]);
+  const r=await f.request('checkout',{body:{tier:'monthly',billingCountry:'SK'}});
+  assert.equal(r.status,managed?200:503);
+  if(managed)assert.equal(f.lastCheckout().metadata.billingRoute,'managed-international');
+ }
 });

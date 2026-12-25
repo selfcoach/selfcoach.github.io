@@ -7,6 +7,7 @@ const {getFirestore,Timestamp,FieldValue}=require('firebase-admin/firestore');
 const {randomUUID}=require('node:crypto');
 const Stripe=require('stripe');
 const {TRIAL_MS,millis,entitlement,validPrice,paidEntitlement}=require('./entitlements');
+const {policy,validCountry,normalizeUSState,groupFor,modeFor,routeFor,decision,billingMismatch,scanStripe}=require('./country-policy');
 initializeApp();
 const db=getFirestore(), auth=getAuth();
 const KEY=defineSecret('STRIPE_SECRET_KEY'), WEBHOOK=defineSecret('STRIPE_WEBHOOK_SECRET');
@@ -23,7 +24,35 @@ const checkoutEnabled=()=>!LIVE.value()||CHECKOUT_READY.value();
 // Explicit opt-in only after production Managed Payments approval and end-to-end verification.
 const MANAGED_READY=defineBoolean('SELFCOACH_MANAGED_PAYMENTS_READY',{default:false});
 const managedReady=()=>MANAGED_READY.value()===true;
+const activePolicy=()=>LIVE.value()?policy:{...policy,foreignDirectReviewed:true};
 const SUPPORT='vlastikdesign@gmail.com';
+const taxStatusRef=()=>db.collection(LIVE.value()?'billingTaxMonitoring':'billingTaxMonitoringSandbox').doc('current');
+async function lockForeignGuard(){
+ const ref=db.collection(LIVE.value()?'billingTaxMonitoring':'billingTaxMonitoringSandbox').doc('checkoutLock'),owner=randomUUID();
+ await db.runTransaction(async tx=>{
+  const d=(await tx.get(ref)).data();
+  if(millis(d?.until)>Date.now())throw new HttpError(409,'Ověřuje se zahraniční platba. Zkus to za chvíli.');
+  tx.set(ref,{owner,until:ts(Date.now()+95000)});
+ });
+ return async()=>db.runTransaction(async tx=>{
+  const d=(await tx.get(ref)).data();if(d?.owner===owner)tx.set(ref,{owner:null,until:ts(0)});
+ });
+}
+async function inspectTaxGuard(stripe,tier,state=null){
+ const p=activePolicy();
+ try{
+  const totals=await scanStripe(stripe,p);
+  const eu=decision(totals,'eu',tier,p),usStates=Object.fromEntries(Object.keys(p.usStates).map(code=>[code,decision(totals,'us',tier,p,code)])),us=state?usStates[state]:null;
+  await taxStatusRef().set({computedAt:ts(Date.now()),totals,eu,usStates,policyVersion:p.version,scanComplete:totals.uncertain.length===0},{merge:true});
+  if(!eu.allow||eu.status==='warning'||Object.values(usStates).some(x=>!x.allow||x.status==='warning'))console.warn('Direct foreign checkout tax safety margin requires review');
+  return {eu,us};
+ }catch(e){
+  console.warn('Tax safety scan failed',e?.type||e?.code||e?.name||'Error');
+  try{await taxStatusRef().set({computedAt:ts(Date.now()),scanComplete:false,eu:{allow:false,reason:'scan-failed'},usStates:{}},{merge:true});}catch{}
+  return {eu:{allow:false,reason:'scan-failed'},us:{allow:false,reason:'scan-failed'}};
+ }
+}
+
 async function sendWithdrawalMail(receipt){
  if(!LIVE.value())return true; // Sandbox never emails real addresses.
  const token=await applicationDefault().getAccessToken();
@@ -147,7 +176,7 @@ async function reconcile(stripe,uid,customer){
  for(const sub of subs){
   const invoice=sub.latest_invoice,route=sub.metadata?.billingRoute,country=invoice?.customer_address?.country;
   if(invoice?.status!=='paid'||!route||!invoice.id)continue;
-  const mismatch=!country||(route==='direct-cz'&&country!=='CZ')||(route==='managed-international'&&country==='CZ');
+  const mismatch=billingMismatch(sub.metadata,country,invoice.customer_address?.state);
   if(mismatch){
    blockedInvoices.add(invoice.id);
    await ref.collection('paymentReviews').doc('billing_country_'+invoice.id).set({invoiceId:invoice.id,type:'billing_country_mismatch',hold:true,reviewRequired:true,receivedAt:ts(Date.now())},{merge:true});
@@ -208,6 +237,10 @@ async function webhook(req,res){
   const m=await mapping(customer).get();
   if(m.exists)await reconcile(stripe,m.data().uid,customer);
  }
+ // Every foreign/unknown paid invoice is a signal to re-evaluate the safety margin, including renewals.
+ if(event.type==='invoice.paid'&&event.data.object.customer_address?.country!=='CZ'&&event.data.object.id&&activePolicy().foreignDirectReviewed){
+  await inspectTaxGuard(stripe,'monthly');
+ }
  return res.json({received:true});
 }
 exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github.io'],secrets:[KEY,WEBHOOK],maxInstances:5,timeoutSeconds:90},async(req,res)=>{
@@ -234,7 +267,7 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
     try{await reconcile(stripeClient(),uid,data.customerId);data=(await billingRef(uid).get()).data();}
     catch{console.warn('Stripe refresh failed; using last verified expiry');}
    }
-   return res.json({ ...entitlement(data),testMode:!LIVE.value(),checkoutEnabled:checkoutEnabled(),managedPaymentsEnabled:managedReady(),serverNow:Date.now()});
+   return res.json({ ...entitlement(data),testMode:!LIVE.value(),checkoutEnabled:checkoutEnabled(),managedPaymentsEnabled:managedReady(),foreignDirectReviewed:activePolicy().foreignDirectReviewed,serverNow:Date.now()});
   }
   if(route==='checkout'&&!checkoutEnabled())throw new HttpError(503,'Prodej předplatného ještě není aktivní.');
   const stripe=stripeClient();
@@ -249,31 +282,45 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
   if(!Object.hasOwn(ids,tier))throw new HttpError(400,'Vyber tarif.');
   if(entitlement(data).kind==='trial')throw new HttpError(409,'Zkušební období ještě běží. Platba je možná až po jeho konci.');
   if(entitlement(data).kind==='paid')throw new HttpError(409,'Předplatné již máš. Použij správu předplatného.');
-  const country=req.body?.billingCountry;
-  if(!['CZ','OTHER'].includes(country))throw new HttpError(400,'Vyber skutečnou fakturační zemi.');
-  const managed=country==='OTHER';
-  if(managed&&!managedReady())throw new HttpError(503,'Zahraniční platby zatím nejsou aktivní. Vyčkej prosím nebo kontaktuj podporu.');
-  const billingRoute=managed?'managed-international':'direct-cz';
-  const release=await lock(uid);
+  const country=req.body?.billingCountry,p=activePolicy();
+  if(!validCountry(country))throw new HttpError(400,'Vyber skutečnou fakturační zemi (případně obnov stránku).');
+  const billingState=country==='US'?normalizeUSState(req.body?.billingState):'';
+  if(country==='US'&&!billingState)throw new HttpError(400,'Vyber skutečný stát fakturační adresy v USA.');
+  const requestedMode=modeFor(country,p,billingState);
+  if(requestedMode==='blocked')throw new HttpError(400,'Pro tuto zemi není předplatné dostupné.');
+  const guarded=requestedMode==='direct'&&country!=='CZ'&&p.foreignDirectReviewed&&!!groupFor(country);
+  const preliminary=routeFor(country,p,managedReady(),guarded,billingState);
+  if(preliminary.mode==='blocked')throw new HttpError(503,'Platbu pro tuto zemi zatím nelze bezpečně zpracovat. Kontaktuj podporu.');
+  const release=await lock(uid);let releaseGuard;
   try{
+   if(guarded)releaseGuard=await lockForeignGuard();
    const customer=await ensureCustomer(stripe,token);
    const subs=await reconcile(stripe,uid,customer);
    if(subs.some(s=>!['canceled','incomplete_expired'].includes(s.status)))throw new HttpError(409,'Už existuje rozpracované nebo aktivní předplatné. Použij správu předplatného.');
    const price=await stripe.prices.retrieve(ids[tier]);
    if(!price.active||!validPrice(price,tier))throw new Error('Price configuration mismatch');
    const sessions=await stripe.checkout.sessions.list({customer,status:'open',limit:100});
+   // For guarded checkouts, expire previous links before recomputing actual + reserved exposure.
+   // Other countries may reuse a session only if its exact country and mode still match current settings.
    for(const s of sessions.data){
-    if(s.mode==='subscription'&&s.metadata?.firebaseUid===uid&&s.metadata?.tier===tier&&s.metadata?.billingRoute===billingRoute&&s.url)return res.json({url:s.url});
-    if(s.mode==='subscription'&&s.metadata?.firebaseUid===uid)await stripe.checkout.sessions.expire(s.id);
+    if(s.mode!=='subscription'||s.metadata?.firebaseUid!==uid)continue;
+    if(!guarded&&s.metadata?.tier===tier&&s.metadata?.billingRoute===preliminary.route&&s.metadata?.billingCountry===country&&(s.metadata?.billingState||'')===billingState&&s.url)return res.json({url:s.url});
+    await stripe.checkout.sessions.expire(s.id);
    }
+   let allowed=false;
+   if(guarded){const margins=await inspectTaxGuard(stripe,tier,billingState);allowed=margins[groupFor(country)]?.allow===true;}
+   const selected=routeFor(country,p,managedReady(),allowed,billingState);
+   if(selected.mode==='blocked')throw new HttpError(503,'Přímou zahraniční platbu teď nelze bezpečně zpracovat (kontrola daňového limitu nebo chybějící údaje). Kontaktuj podporu.');
+   const managed=selected.mode==='managed',billingRoute=selected.route;
    const session=await stripe.checkout.sessions.create({mode:'subscription',customer,integration_identifier:'selfcoach-web-kzmrqfvt',
-    line_items:[{price:price.id,quantity:1}],client_reference_id:uid,metadata:{firebaseUid:uid,tier,billingRoute},
+    line_items:[{price:price.id,quantity:1}],client_reference_id:uid,metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState},
     billing_address_collection:'required',customer_update:{address:'auto',name:'auto'},name_collection:{individual:{enabled:true,optional:false},business:{enabled:true,optional:true}},
-    managed_payments:{enabled:managed}, // Never fall back to direct billing for declared foreign customers.
-    subscription_data:{billing_mode:{type:'flexible'},metadata:{firebaseUid:uid,tier,billingRoute}},success_url:ORIGIN.value()+'/?billing=success',
+    managed_payments:{enabled:managed}, // Explicit country-specific server decision.
+    ...(!managed&&country!=='CZ'?{adaptive_pricing:{enabled:false},expires_at:Math.floor(Date.now()/1000)+2100}:{}),
+    subscription_data:{billing_mode:{type:'flexible'},metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState}},success_url:ORIGIN.value()+'/?billing=success',
     cancel_url:ORIGIN.value()+'/?billing=canceled',allow_promotion_codes:false});
    return res.json({url:session.url});
-  }finally{await release();}
+  }finally{try{if(releaseGuard)await releaseGuard();}finally{await release();}}
  }catch(err){
   if(err instanceof HttpError)return res.status(err.status).json({error:err.message});
   console.error('Billing operation failed',err?.type||err?.code||err?.name||'Error');
