@@ -32,12 +32,29 @@ async function checkHealth(){
  if(!r.ok)throw Error('Live billing health HTTP '+r.status);
  const d=await r.json();if(d.status!=='ok'||d.liveMode!==true||d.checkoutEnabled!==true)throw Error('Live billing is not enabled. Deployment stopped.');
 }
+// Firebase Hosting can briefly serve the previous release after reporting success.
+// Verify the exact commit, never treat a stale manifest as successful.
+async function verifyPublished(commit,{get=request,pause=ms=>new Promise(resolve=>setTimeout(resolve,ms)),attempts=16,delayMs=5000,log=console.log}={}){
+ if(!/^[a-f0-9]{40}$/.test(commit))throw Error('Expected Git commit SHA.');
+ let reason='Release manifest is not live.';
+ for(let attempt=1;attempt<=attempts;attempt++){
+  try{
+   const r=await get(SITE+'/'+MANIFEST+'?commit='+commit+'&check='+Date.now()+'-'+attempt);
+   if(!r.ok)throw Error('Release manifest HTTP '+r.status);
+   const d=await r.json();
+   if(d.schema!==1||d.project!=='selfcoach-b0622')throw Error('Invalid published release manifest.');
+   if(d.commit===commit)return d;
+   reason='Published commit mismatch: '+(typeof d.commit==='string'&&/^[a-f0-9]{40}$/.test(d.commit)?d.commit:'unknown');
+  }catch(e){reason=e.message;}
+  if(attempt<attempts){log('Waiting for Firebase release ('+attempt+'/'+attempts+'): '+reason);await pause(delayMs);}
+ }
+ throw Error(reason+'; expected '+commit+' after '+attempts+' attempts.');
+}
 async function run(){
  const [command,dir,commit]=process.argv.slice(2);
  if(command==='health'){await checkHealth();console.log('Live Stripe backend: ON');return;}
  if(command==='verify'){
-  const r=await request(SITE+'/'+MANIFEST+'?commit='+commit);if(!r.ok)throw Error('Release manifest is not live.');
-  const d=await r.json();if(d.commit!==commit||d.project!=='selfcoach-b0622')throw Error('Published commit mismatch.');
+  await verifyPublished(commit);
   await checkHealth();console.log('Verified live deployment: '+commit);return;
  }
  if(command!=='prepare'||!dir)throw Error('Usage: ci-release.cjs prepare DIR SHA | health | verify UNUSED SHA');
@@ -54,4 +71,4 @@ async function run(){
  if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,'backend='+decision.backend+'\nrules='+decision.rules+'\n');
 }
 if(require.main===module)run().catch(e=>{console.error(e.message);process.exitCode=1;});
-module.exports={digest,manifest,choose};
+module.exports={digest,manifest,choose,verifyPublished};
