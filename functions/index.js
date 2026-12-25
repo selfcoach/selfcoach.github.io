@@ -17,7 +17,9 @@ const TEST_CATALOG=Object.freeze({monthly:'price_1Uqcre12c32Deb09lE6ADluI',yearl
 const PORTAL=defineString('STRIPE_PORTAL_CONFIGURATION_ID',{default:''});
 const ORIGIN=defineString('SELFCOACH_ORIGIN',{default:'https://selfcoach-b0622.web.app'});
 const LIVE=defineBoolean('STRIPE_LIVE_MODE',{default:false});
-const billingRef=uid=>db.collection('billing').doc(uid), mapping=id=>db.collection('stripeCustomers').doc(id);
+const TESTERS=defineString('SELFCOACH_SANDBOX_TESTERS',{default:''});
+// Never let test Stripe data authorize production plan writes.
+const billingRef=uid=>db.collection(LIVE.value()?'billing':'billingSandbox').doc(uid), mapping=id=>db.collection(LIVE.value()?'stripeCustomers':'stripeSandboxCustomers').doc(id);
 const ts=ms=>Timestamp.fromMillis(ms);
 class HttpError extends Error{constructor(status,message){super(message);this.status=status;}}
 function stripeClient(){
@@ -40,6 +42,7 @@ async function verified(req){
  if(!match)throw new HttpError(401,'Přihlas se.');
  let token;try{token=await auth.verifyIdToken(match[1],true);}catch{throw new HttpError(401,'Přihlas se znovu.');}
  if(token.email_verified!==true)throw new HttpError(403,'Nejdřív ověř e-mail.');
+ if(!LIVE.value()&&!TESTERS.value().split(',').map(x=>x.trim().toLowerCase()).filter(Boolean).includes(String(token.email||'').toLowerCase()))throw new HttpError(403,'Tento účet nemá přístup do testu předplatného.');
  return token;
 }
 async function ensureTrial(uid){
@@ -153,10 +156,16 @@ exports.billing=onRequest({region:'europe-west1',secrets:[KEY,WEBHOOK],maxInstan
   if(req.method!=='POST')throw new HttpError(405,'Použij POST.');
   const route=req.path.split('/').filter(Boolean).at(-1);
   if(route==='webhook')return await webhook(req,res);
-  if(!['access','checkout','portal'].includes(route))throw new HttpError(404,'Neznámá akce.');
+  if(!['access','checkout','portal','expire-trial'].includes(route)||(route==='expire-trial'&&LIVE.value()))throw new HttpError(404,'Neznámá akce.');
   if(req.get('Origin')&&req.get('Origin')!==ORIGIN.value())throw new HttpError(403,'Nedůvěryhodný původ.');
   const token=await verified(req), uid=token.uid;
   let data=await ensureTrial(uid);
+  if(route==='expire-trial'){
+   // An allowlisted, verified test account can skip waiting 30 days. Production has no such route.
+   const ref=billingRef(uid);
+   data=await db.runTransaction(async tx=>{const d=(await tx.get(ref)).data(), now=Date.now()-1;const changed={trialEndsAt:ts(now),accessUntil:ts(Math.max(now,millis(d.paidUntil)))};tx.update(ref,changed);return {...d,...changed};});
+   return res.json({...entitlement(data),testMode:true,serverNow:Date.now()});
+  }
   if(route==='access'){
    // Stripe sends webhooks. Refresh additionally on return / at most once per fifteen minutes (manual retry is throttled).
    if(data.customerId&&Date.now()-millis(data.lastStripeCheck)>(req.body?.refresh===true?10000:900000)){
