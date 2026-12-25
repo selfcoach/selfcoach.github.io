@@ -21,7 +21,7 @@ function fixture(){
   customers:{create:async()=>{customerCalls++;return {id:'cus_mock'};}},
   subscriptions:{list:async function*(){yield* subs;}},
   prices:{retrieve:async id=>price(id)},
-  checkout:{sessions:{list:async()=>({data:sessions}),expire:async id=>{sessions=sessions.filter(s=>s.id!==id);},create:async opts=>{checkoutCalls++;const s={id:'cs_'+checkoutCalls,url:'https://example.test/checkout/'+checkoutCalls,mode:opts.mode,metadata:opts.metadata};sessions.push(s);return s;}}},
+  checkout:{sessions:{list:async()=>({data:sessions}),expire:async id=>{sessions=sessions.filter(s=>s.id!==id);},create:async opts=>{assert.equal(opts.managed_payments?.enabled,false);checkoutCalls++;const s={id:'cs_'+checkoutCalls,url:'https://example.test/checkout/'+checkoutCalls,mode:opts.mode,metadata:opts.metadata};sessions.push(s);return s;}}},
   billingPortal:{sessions:{create:async opts=>({url:'https://example.test/portal/'+opts.customer})}},
   webhooks:{constructEvent:(_body,signature)=>{if(signature!=='mock-valid')throw new Error('Invalid signature');return event;}}
  };
