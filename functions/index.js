@@ -18,6 +18,8 @@ const PORTAL=defineString('STRIPE_PORTAL_CONFIGURATION_ID',{default:''});
 const ORIGIN=defineString('SELFCOACH_ORIGIN',{default:'https://selfcoach-b0622.web.app'});
 const LIVE=defineBoolean('STRIPE_LIVE_MODE',{default:false});
 const TESTERS=defineString('SELFCOACH_SANDBOX_TESTERS',{default:''});
+const CHECKOUT_READY=defineBoolean('SELFCOACH_LIVE_CHECKOUT_ENABLED',{default:false});
+const checkoutEnabled=()=>!LIVE.value()||CHECKOUT_READY.value();
 // Never let test Stripe data authorize production plan writes.
 const billingRef=uid=>db.collection(LIVE.value()?'billing':'billingSandbox').doc(uid), mapping=id=>db.collection(LIVE.value()?'stripeCustomers':'stripeSandboxCustomers').doc(id);
 const ts=ms=>Timestamp.fromMillis(ms);
@@ -150,11 +152,12 @@ async function webhook(req,res){
  }
  return res.json({received:true});
 }
-exports.billing=onRequest({region:'europe-west1',secrets:[KEY,WEBHOOK],maxInstances:5,timeoutSeconds:90},async(req,res)=>{
+exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github.io'],secrets:[KEY,WEBHOOK],maxInstances:5,timeoutSeconds:90},async(req,res)=>{
  res.set('Cache-Control','no-store');
  try{
-  if(req.method!=='POST')throw new HttpError(405,'Použij POST.');
   const route=req.path.split('/').filter(Boolean).at(-1);
+  if(route==='health'&&req.method==='GET')return res.json({status:'ok',liveMode:LIVE.value(),checkoutEnabled:checkoutEnabled()});
+  if(req.method!=='POST')throw new HttpError(405,'Použij POST.');
   if(route==='webhook')return await webhook(req,res);
   if(!['access','checkout','portal','expire-trial'].includes(route)||(route==='expire-trial'&&LIVE.value()))throw new HttpError(404,'Neznámá akce.');
   if(req.get('Origin')&&req.get('Origin')!==ORIGIN.value())throw new HttpError(403,'Nedůvěryhodný původ.');
@@ -172,8 +175,9 @@ exports.billing=onRequest({region:'europe-west1',secrets:[KEY,WEBHOOK],maxInstan
     try{await reconcile(stripeClient(),uid,data.customerId);data=(await billingRef(uid).get()).data();}
     catch{console.warn('Stripe refresh failed; using last verified expiry');}
    }
-   return res.json({ ...entitlement(data),testMode:!LIVE.value(),serverNow:Date.now()});
+   return res.json({ ...entitlement(data),testMode:!LIVE.value(),checkoutEnabled:checkoutEnabled(),serverNow:Date.now()});
   }
+  if(route==='checkout'&&!checkoutEnabled())throw new HttpError(503,'Prodej předplatného ještě není aktivní.');
   const stripe=stripeClient();
   if(route==='portal'){
    if(!data.customerId)throw new HttpError(409,'Zatím nemáš předplatné.');
