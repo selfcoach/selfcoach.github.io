@@ -9,11 +9,20 @@
 - Při selhání ověření plateb není možné upravovat účet; demo je nadále volně dostupné. Zrušení platby neotevírá předplatné; potvrzená platba a aktualizace stavu přicházejí přes Stripe webhook.
 - Server chrání synchronizaci, nikoliv zdrojový kód algoritmu: původní generátor je již veřejný, zůstává v klientu. Je-li požadováno zcela serverové poskytování algoritmu, jde o další refaktor, který je nezbytné otestovat na všech variantách plánu.
  
+## Stripe — již vytvořeno a ověřeno v ostrém režimu
+Produkt `selfcoach-subscription`, oba opakované tarify aktivní:
+- Měsíční 199 Kč: `price_1UqcMd1ddc8jlar7MSL8VJ5F`.
+- Roční 1 990 Kč: `price_1UqcMl1ddc8jlar7oc2LYv2A`.
+- Zákaznický portál `bpc_1UqcMP1ddc8jlar7D1dhPNVY`: výpis faktur, aktualizace platební metody a fakturačních údajů, zrušení na konci období; měnění tarifu uprostřed období vypnuto.
+- Účet má povolené platby a výplaty. Uživatel potvrdil, že nyní DPH neúčtuje; Stripe Tax není zapnutý pro výběr daní. Ceny jsou nastavené jako konečné (inclusive); případné budoucí povinnosti DPH, zejména přeshraniční prodej, ověřit před skutečným spuštěním.
+- Live ID jsou výchozí pouze při `STRIPE_LIVE_MODE=true`; sandbox vyžaduje samostatné testovací ceny a vlastní konfiguraci portálu. Žádné klíče v repozitáři.
+- Stripe Billing vytváří fakturu za každé zaplacené období. Checkout sbírá fakturační jméno a adresu; elektronické doručování potvrzení a faktur nastav v [Billing e-maily](https://dashboard.stripe.com/settings/billing/automatic) a [Email settings](https://dashboard.stripe.com/settings/emails). Na kartě faktur lze ověřit potřebné obchodní údaje. Ve Stripe neexistují zatím žádná nová předplatná vytvořená touto integrací.
+
 ## Nutné před spuštěním
 1. Stripe: ověřit účet obchodníka, údaje, bankovní účet a schopnost přijímat platby. Nevkládat klíče do HTML/GitHubu. Potvrdit měsíční a roční cenu (CZK, včetně nastavení případných daní), obchodní podmínky, ochranu osobních údajů, fakturaci, informace o automatickém obnovování a zrušení.
 2. Firebase: projekt selfcoach-b0622 je na Spark. Pro Functions je nutné schválit a aktivovat Blaze. Nastavit upozornění na rozpočet v Google Cloud Billing (upozornění není pevný limit), kontrolovat využití. Frontend hostovat přes Firebase Hosting; GitHub slouží pouze jako repozitář.
 3. Nejdříve testovací Stripe sandbox a samostatný testovací Firebase projekt (pouze testovací účty). Při testování změnit výchozí projekt a Firebase client config v kopii index.html, nastavit odpovídající SELFCOACH_ORIGIN a STRIPE_LIVE_MODE=false. Nikdy nezapínat testovací Stripe webhook / testovací předplatné na produkčním projektu!
-4. Ve Stripe vytvořit produkt Selfcoach a dvě opakované ceny 199 CZK / month a 1990 CZK / year; zpřístupnit Customer Portal pro správu způsobu platby a zrušení na konci období. Získat identifikátory price_… z příslušného módu. Nastavit webhook pro billing endpoint (URL produkce: https://selfcoach-b0622.web.app/api/billing/webhook). Události: checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, customer.subscription.paused, customer.subscription.resumed, invoice.paid, invoice.payment_failed, invoice.voided, invoice.marked_uncollectible, charge.dispute.created, charge.refunded, radar.early_fraud_warning.created. Rizikové události ukládá server do billing/{uid}/paymentReviews; plně vrácená platba nebo spor pozastaví přístup z dotčené faktury, částečné vrácení a varování jsou označeny ke kontrole správcem. Před spuštěním ověřit správu těchto případů a postup ručního vyřešení.
+4. V testovacím sandboxu vytvořit odpovídající dvě testovací opakované ceny a portál. Ostré ceny a portál už byly vytvořeny a ověřeny; jsou přednastaveny v backendu pro live mode. Nastavit webhook pro billing endpoint (URL produkce: https://selfcoach-b0622.web.app/api/billing/webhook). Události: checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, customer.subscription.paused, customer.subscription.resumed, invoice.paid, invoice.payment_failed, invoice.voided, invoice.marked_uncollectible, charge.dispute.created, charge.refunded, radar.early_fraud_warning.created. Rizikové události ukládá server do billing/{uid}/paymentReviews; plně vrácená platba nebo spor pozastaví přístup z dotčené faktury, částečné vrácení a varování jsou označeny ke kontrole správcem. Před spuštěním ověřit správu těchto případů a postup ručního vyřešení.
 5. Udržovat Stripe restricted API key s minimálními oprávněními a webhook signing secret pouze v Google Secret Manager pomocí Firebase CLI. Nebudou součástí repozitáře. V projektu testovat a až po potvrzeném live ověření použít production secrets. 
    
 ## Nasazení po schválení
@@ -27,7 +36,7 @@ firebase functions:secrets:set STRIPE_SECRET_KEY --project <ověřený-projekt>
 firebase functions:secrets:set STRIPE_WEBHOOK_SECRET --project <ověřený-projekt>
 firebase deploy --only functions:billing --project <ověřený-projekt>
 ```
-Při deploy nastav STRIPE_MONTHLY_PRICE_ID, STRIPE_YEARLY_PRICE_ID, SELFCOACH_ORIGIN (bez koncového lomítka), STRIPE_LIVE_MODE. Live klíče a ceny pouze v produkci. Nastavit webhookový endpoint a ověřit endpoint před zpřístupněním webu. Dále deploy Hosting a pravidel koordinovaně, aby se stávající klient neposílal na neaktivní API:
+Při deploy nastav SELFCOACH_ORIGIN (bez koncového lomítka) a STRIPE_LIVE_MODE. V live mode jsou obě ceny automaticky přednastavené. Pro sandbox nastav STRIPE_MONTHLY_PRICE_ID a STRIPE_YEARLY_PRICE_ID výslovně na testovací ID. Live klíče a ceny pouze v produkci. Nastavit webhookový endpoint a ověřit endpoint před zpřístupněním webu. Dále deploy Hosting a pravidel koordinovaně, aby se stávající klient neposílal na neaktivní API:
 ```sh
 firebase deploy --only hosting,firestore:rules --project <ověřený-projekt>
 ```
