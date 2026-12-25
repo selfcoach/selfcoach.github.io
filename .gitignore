@@ -4,3 +4,6 @@ functions/.secret.local
 .firebase/
 firebase-debug.log*
 public/index.html
+
+# Local generated public merchant page (published by Firebase only)
+legal.html
