@@ -37,8 +37,8 @@ el('form').addEventListener('submit',async e=>{e.preventDefault();error();try{aw
 onAuthStateChanged(auth,user=>{el('login').hidden=!!user;el('account').hidden=!user;error();if(user)run(()=>call('access',{refresh:true}));});
 el('refresh').onclick=()=>run(()=>call('access',{refresh:true}));
 el('expire').onclick=()=>run(()=>call('expire-trial'));
-el('monthly').onclick=()=>run(()=>call('checkout',{tier:'monthly'}));
-el('yearly').onclick=()=>run(()=>call('checkout',{tier:'yearly'}));
+el('monthly').onclick=()=>run(()=>call('checkout',{tier:'monthly',billingCountry:'CZ'}));
+el('yearly').onclick=()=>run(()=>call('checkout',{tier:'yearly',billingCountry:'CZ'}));
 el('portal').onclick=()=>run(()=>call('portal'));
 el('out').onclick=()=>signOut(auth);
 </script>

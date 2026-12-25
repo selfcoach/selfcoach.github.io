@@ -6,11 +6,11 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync(require.resolve('../functions/index.js'),'utf8');
 const {TRIAL_MS}=require('../functions/entitlements');
-function fixture(liveMode=false){
+function fixture(liveMode=false,managedReady=false){
  const db=new Map(), deleted=Symbol('deleted'), ts=n=>({toMillis:()=>n});
  let event, subs=[], customerCalls=0, checkoutCalls=0, sessions=[];
  const origin='https://selfcoach-b0622.web.app';
- const conf={STRIPE_LIVE_MODE:liveMode,STRIPE_SECRET_KEY:liveMode?'sk_live_mock':'sk_test_mock',STRIPE_WEBHOOK_SECRET:'whsec_mock',STRIPE_MONTHLY_PRICE_ID:'price_month',STRIPE_YEARLY_PRICE_ID:'price_year',SELFCOACH_SANDBOX_TESTERS:'owner@example.test,other@example.test'};
+ const conf={STRIPE_LIVE_MODE:liveMode,STRIPE_SECRET_KEY:liveMode?'sk_live_mock':'sk_test_mock',STRIPE_WEBHOOK_SECRET:'whsec_mock',STRIPE_MONTHLY_PRICE_ID:'price_month',STRIPE_YEARLY_PRICE_ID:'price_year',SELFCOACH_SANDBOX_TESTERS:'owner@example.test,other@example.test',SELFCOACH_MANAGED_PAYMENTS_READY:managedReady};
  const snapshot=path=>({exists:db.has(path),data:()=>db.has(path)?{...db.get(path)}:undefined});
  function write(path,fields){const d={...db.get(path)};for(const [k,v] of Object.entries(fields)){if(v===deleted)delete d[k];else d[k]=v;}db.set(path,d);}
  function ref(path){return {path,get:async()=>snapshot(path),collection:name=>collection(path+'/'+name),set:async fields=>write(path,fields)};}
@@ -21,7 +21,7 @@ function fixture(liveMode=false){
   customers:{create:async()=>{customerCalls++;return {id:'cus_mock'};}},
   subscriptions:{list:async function*(){yield* subs;}},
   prices:{retrieve:async id=>price(id)},
-  checkout:{sessions:{list:async()=>({data:sessions}),expire:async id=>{sessions=sessions.filter(s=>s.id!==id);},create:async opts=>{assert.equal(opts.managed_payments?.enabled,false);checkoutCalls++;const s={id:'cs_'+checkoutCalls,url:'https://example.test/checkout/'+checkoutCalls,mode:opts.mode,metadata:opts.metadata};sessions.push(s);return s;}}},
+  checkout:{sessions:{list:async()=>({data:sessions}),expire:async id=>{sessions=sessions.filter(s=>s.id!==id);},create:async opts=>{assert.equal(opts.managed_payments?.enabled,opts.metadata.billingRoute==='managed-international');checkoutCalls++;const s={id:'cs_'+checkoutCalls,url:'https://example.test/checkout/'+checkoutCalls,mode:opts.mode,metadata:opts.metadata};sessions.push(s);return s;}}},
   billingPortal:{sessions:{create:async opts=>({url:'https://example.test/portal/'+opts.customer})}},
   webhooks:{constructEvent:(_body,signature)=>{if(signature!=='mock-valid')throw new Error('Invalid signature');return event;}}
  };
@@ -58,26 +58,26 @@ test('trial starts once per verified user, never creates Stripe customer or Chec
  assert.equal(first.status,200);assert.equal(first.body.kind,'trial');assert.equal(first.body.remainingDays,30);
  assert.equal(first.body.trialEndsAt,later.body.trialEndsAt);assert.equal(first.body.testMode,true);
  const other=await f.request('access',{headers:{Authorization:'Bearer other'}});assert.equal(other.body.kind,'trial');assert.equal(f.db.size,2);assert.equal(f.db.has('billing/owner'),false);
- assert.equal((await f.request('checkout',{body:{tier:'monthly'}})).status,409);
+ assert.equal((await f.request('checkout',{body:{tier:'monthly',billingCountry:'CZ'}})).status,409);
  assert.equal(f.counts().customerCalls,0);assert.equal(f.counts().checkoutCalls,0);
 });
 test('expired trial creates one customer, reuses same Checkout session, changes tier without enabling access',async()=>{
  const f=fixture();await f.request('access');f.expire();
- const a=await f.request('checkout',{body:{tier:'monthly'}}),b=await f.request('checkout',{body:{tier:'monthly'}});
+ const a=await f.request('checkout',{body:{tier:'monthly',billingCountry:'CZ'}}),b=await f.request('checkout',{body:{tier:'monthly',billingCountry:'CZ'}});
  assert.equal(a.status,200);assert.equal(a.body.url,b.body.url);assert.equal(f.counts().checkoutCalls,1);assert.equal(f.counts().customerCalls,1);
- const c=await f.request('checkout',{body:{tier:'yearly'}});assert.equal(c.status,200);assert.notEqual(c.body.url,a.body.url);assert.equal(f.counts().checkoutCalls,2);
+ const c=await f.request('checkout',{body:{tier:'yearly',billingCountry:'CZ'}});assert.equal(c.status,200);assert.notEqual(c.body.url,a.body.url);assert.equal(f.counts().checkoutCalls,2);
  assert.equal((await f.request('access')).body.kind,'expired');
  assert.equal((await f.request('portal')).body.url,'https://example.test/portal/cus_mock');
 });
 test('invalid signature and live event do not unlock; authentic mock paid webhook unlocks, repeat is safe, unpaid invoice revokes',async()=>{
- const f=fixture();await f.request('access');f.expire();await f.request('checkout',{body:{tier:'monthly'}});
+ const f=fixture();await f.request('access');f.expire();await f.request('checkout',{body:{tier:'monthly',billingCountry:'CZ'}});
  f.setSubs([f.paid()]);
  assert.equal((await f.hook('invoice.paid',false,'wrong')).status,400);
  assert.equal((await f.hook('invoice.paid',true)).status,400);
  assert.equal((await f.request('access')).body.kind,'expired');
  assert.equal((await f.hook()).status,200);assert.equal((await f.request('access')).body.kind,'paid');
  await f.hook();assert.equal((await f.request('access')).body.kind,'paid');
- assert.equal((await f.request('checkout',{body:{tier:'monthly'}})).status,409);
+ assert.equal((await f.request('checkout',{body:{tier:'monthly',billingCountry:'CZ'}})).status,409);
  f.setSubs([f.paid({latest_invoice:{id:'in_mock',status:'open'}})]);
  await f.hook('invoice.payment_failed');assert.equal((await f.request('access')).body.kind,'expired');
 });
@@ -94,6 +94,34 @@ test('sandbox-only trial expiration cannot alter production billing or an unrela
 test('production does not expose sandbox expiration or test flags',async()=>{
  const f=fixture(true);const a=await f.request('access');assert.equal(a.body.testMode,false);assert.equal(a.body.checkoutEnabled,false);
  assert.equal(f.db.has('billing/owner'),true);assert.equal(f.db.has('billingSandbox/owner'),false);
- assert.equal((await f.request('expire-trial')).status,404);assert.equal((await f.request('checkout',{body:{tier:'monthly'}})).status,503);
+ assert.equal((await f.request('expire-trial')).status,404);assert.equal((await f.request('checkout',{body:{tier:'monthly',billingCountry:'CZ'}})).status,503);
  const health=await f.request('health',{method:'GET'});assert.equal(health.body.liveMode,true);assert.equal(health.body.checkoutEnabled,false);
+});
+
+test('billing country is mandatory; foreign checkout fails closed before approval and uses managed only when enabled',async()=>{
+ const f=fixture();await f.request('access');f.expire();
+ assert.equal((await f.request('checkout',{body:{tier:'monthly'}})).status,400);
+ assert.equal((await f.request('checkout',{body:{tier:'monthly',billingCountry:'OTHER'}})).status,503);
+ assert.equal(f.counts().checkoutCalls,0);
+ const enabled=fixture(false,true);await enabled.request('access');enabled.expire();
+ const a=await enabled.request('checkout',{body:{tier:'monthly',billingCountry:'OTHER'}});
+ const b=await enabled.request('checkout',{body:{tier:'monthly',billingCountry:'CZ'}});
+ assert.equal(a.status,200);assert.equal(b.status,200);assert.notEqual(a.body.url,b.body.url);
+ assert.equal(enabled.counts().checkoutCalls,2);
+});
+test('new direct subscription with a foreign invoice goes to review; valid Czech invoice unlocks',async()=>{
+ const f=fixture();await f.request('access');f.expire();await f.request('checkout',{body:{tier:'monthly',billingCountry:'CZ'}});
+ f.setSubs([f.paid({metadata:{firebaseUid:'owner',billingRoute:'direct-cz'},latest_invoice:{id:'in_foreign',status:'paid',customer_address:{country:'DE'}}})]);
+ await f.hook();assert.equal((await f.request('access')).body.kind,'expired');
+ assert.equal(f.db.get('billingSandbox/owner/paymentReviews/billing_country_in_foreign').hold,true);
+ f.setSubs([f.paid({metadata:{firebaseUid:'owner',billingRoute:'direct-cz'},latest_invoice:{id:'in_cz',status:'paid',customer_address:{country:'CZ'}}})]);
+ await f.hook();assert.equal((await f.request('access')).body.kind,'paid');
+});
+test('withdrawal accepts verified notice without a trial or Stripe, stores receipt, ignores repeated submissions, rejects altered replay',async()=>{
+ const f=fixture(),body={name:'Test User',contract:'Selfcoach test contract',requestId:'ecbedcb9-9b30-485b-ad76-70589f9cdf8f',confirm:true};
+ assert.equal((await f.request('withdrawal',{body:{...body,confirm:false}})).status,400);
+ const a=await f.request('withdrawal',{body});assert.equal(a.status,200);assert.equal(a.body.emailSent,true);assert.match(a.body.text,/Test User/);
+ const b=await f.request('withdrawal',{body});assert.equal(a.body.receivedAt,b.body.receivedAt);
+ assert.equal(f.db.size,1);assert.equal((await f.request('withdrawal',{body:{...body,name:'Different'}})).status,409);
+ assert.equal(f.counts().customerCalls,0);assert.equal((await f.request('withdrawal',{headers:{Authorization:'Bearer unverified'},body})).status,403);
 });

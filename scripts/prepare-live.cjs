@@ -12,8 +12,8 @@ let code=fs.readFileSync(path.join(root,'functions','index.js'),'utf8');
 code=replaceOne(code,"const LIVE=defineBoolean('STRIPE_LIVE_MODE',{default:false});",'const LIVE=Object.freeze({value:()=>true});');
 code=replaceOne(code,"cors:['https://selfcoach.github.io']","cors:['https://selfcoach-b0622.web.app']");
 // The authenticated account must explicitly accept the published terms before a paid checkout.
-code=replaceOne(code,"const tier=req.body?.tier, ids=priceIds();","if(req.body?.acceptedTerms!=='2026-12-25-v2')throw new HttpError(400,'Před pokračováním potvrď obchodní podmínky.');\n  const tier=req.body?.tier, ids=priceIds();");
-code=code.replaceAll("metadata:{firebaseUid:uid,tier}","metadata:{firebaseUid:uid,tier,termsVersion:'2026-12-25-v2'}");
+code=replaceOne(code,"const tier=req.body?.tier, ids=priceIds();","if(req.body?.acceptedTerms!=='2026-12-25-v3')throw new HttpError(400,'Před pokračováním potvrď obchodní podmínky.');\n  const tier=req.body?.tier, ids=priceIds();");
+code=code.replaceAll("metadata:{firebaseUid:uid,tier,billingRoute}","metadata:{firebaseUid:uid,tier,billingRoute,termsVersion:'2026-12-25-v3'}");
 
 fs.writeFileSync(path.join(dir,'functions','index.js'),code);
 fs.copyFileSync(path.join(root,'functions','entitlements.js'),path.join(dir,'functions','entitlements.js'));
@@ -25,6 +25,7 @@ fs.writeFileSync(path.join(dir,'functions','.env.selfcoach-b0622'),[
  'STRIPE_MONTHLY_PRICE_ID=price_1UqcMd1ddc8jlar7MSL8VJ5F',
  'STRIPE_YEARLY_PRICE_ID=price_1UqcMl1ddc8jlar7oc2LYv2A',
  'STRIPE_PORTAL_CONFIGURATION_ID=bpc_1UqcMP1ddc8jlar7D1dhPNVY',
+ 'SELFCOACH_MANAGED_PAYMENTS_READY=false',
  'SELFCOACH_SANDBOX_TESTERS=disabled',''
 ].join('\n'),{mode:0o600});
 fs.copyFileSync(path.join(root,'firestore.rules'),path.join(dir,'firestore.rules'));
@@ -50,8 +51,8 @@ if(fs.existsSync(legalPath)){
  html=replaceOne(html,'Platba se provádí bezpečně přes Stripe.','<a class="underline" href="/legal.html">Obchodní podmínky</a> · Platba se provádí bezpečně přes Stripe.');
  html=replaceOne(html,'<p id="billing-payment-note" hidden class="w-full text-xs text-doksy-secondary">','<p id="billing-payment-note" hidden class="w-full text-xs text-doksy-secondary"><label class="flex items-start gap-2 mb-2 text-sm"><input id="billing-accept-terms" type="checkbox" class="mt-1 h-4 w-4"><span>Souhlasím s <a class="underline" href="/legal.html" target="_blank" rel="noopener">obchodními podmínkami</a> a pravidelným obnovováním zvoleného tarifu.</span></label>');
  html=replaceOne(html,"if(billingBusy||!user?.emailVerified)return;","if(billingBusy||!user?.emailVerified)return;\n if(tier!=='portal'&&!el('billing-accept-terms').checked){billingError='Před pokračováním potvrď obchodní podmínky.';renderBilling();return;}");
- html=replaceOne(html,"tier==='portal'?{}:{tier}","tier==='portal'?{}:{tier,acceptedTerms:'2026-12-25-v2'}");
- html=replaceOne(html,"const token=++epoch;const setup=el('plan-setup');","const token=++epoch;el('billing-accept-terms').checked=false;const setup=el('plan-setup');");
+ html=replaceOne(html,"tier==='portal'?{}:{tier,billingCountry:el('billing-country').value}","tier==='portal'?{}:{tier,billingCountry:el('billing-country').value,acceptedTerms:'2026-12-25-v3'}");
+ html=replaceOne(html,"const token=++epoch;el('billing-country').value='';","const token=++epoch;el('billing-accept-terms').checked=false;el('billing-country').value='';");
  html=replaceOne(html,'<button id="guest-login"','<p class="text-xs text-doksy-secondary"><a class="underline" href="/legal.html#soukromi">Informace o ochraně soukromí</a> · <a class="underline" href="/legal.html#platby">Podmínky zkušební doby</a></p><button id="guest-login"');
 
 }else if(['hosting','enable','rules','hosting-update','access-update'].includes(mode))throw Error('Before public hosting/activation, add approved legal.html with actual seller identity, consumer terms and privacy information.');

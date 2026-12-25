@@ -521,8 +521,10 @@
         <button id="billing-monthly" hidden type="button" class="rounded-lg bg-white px-4 py-3 text-sm font-bold text-black">199 Kč / měsíc</button>
         <button id="billing-yearly" hidden type="button" class="rounded-lg border border-white/25 px-4 py-3 text-sm font-bold text-white">1 990 Kč / rok</button>
         <button id="billing-portal" hidden type="button" class="rounded-lg border border-white/25 px-4 py-3 text-sm font-bold text-white">Správa předplatného</button>
+        <button id="billing-withdrawal" type="button" class="rounded-lg border border-white/20 px-4 py-3 text-sm font-semibold">Odstoupit od smlouvy</button>
         <button id="billing-retry" type="button" class="rounded-lg border border-white/20 px-4 py-3 text-sm font-semibold">Ověřit stav</button>
       </div>
+      <div id="billing-country-wrap" hidden class="w-full"><label for="billing-country" class="block mb-1 text-sm font-semibold">Fakturační země</label><select id="billing-country" class="rounded-lg border border-white/25 bg-[#16161d] px-3 py-2 text-sm text-white"><option value="">Vyber zemi fakturace</option><option value="CZ">Česká republika</option><option value="OTHER">Jiná země</option></select><p id="billing-country-note" class="mt-1 text-xs text-doksy-secondary"></p></div>
       <p id="billing-payment-note" hidden class="w-full text-xs text-doksy-secondary">Platba se provádí bezpečně přes Stripe. Zvolený tarif se automaticky obnovuje, dokud jej nezrušíš. Při zrušení máš přístup do konce zaplaceného období.</p>
     </div>
   </section>
@@ -3606,7 +3608,21 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
  </form>
 </dialog>
 
-<dialog id="account-dialog" style="color:#f4f4f5;background:#141417;border:1px solid #444;border-radius:16px;padding:24px;width:min(92vw,480px);max-height:85vh;overflow:auto;box-shadow:0 24px 80px #0009">
+<dialog id="withdrawal-dialog" aria-labelledby="withdrawal-title" style="color:#f4f4f5;background:#141417;border:1px solid #444;border-radius:16px;padding:24px;width:min(92vw,520px);max-height:85vh;overflow:auto;box-shadow:0 24px 80px #0009">
+<style>#withdrawal-dialog::backdrop{background:#000b}#withdrawal-dialog [hidden]{display:none!important}#withdrawal-dialog label{display:block;font-weight:600;margin-top:12px}#withdrawal-dialog input,#withdrawal-dialog textarea{display:block;width:100%;margin:5px 0 10px;background:#0d0d10;border:1px solid #494950;border-radius:8px;color:#fff;padding:11px;font-size:16px;box-sizing:border-box}#withdrawal-dialog button{border:1px solid #555;border-radius:8px;padding:10px 12px;font-weight:600;background:#242428;min-height:44px}#withdrawal-dialog button:disabled{opacity:.5}</style>
+<div class="flex items-center justify-between gap-3"><h2 id="withdrawal-title" class="text-xl font-bold">Odstoupit od smlouvy</h2><button id="withdrawal-close" type="button" aria-label="Zavřít">×</button></div>
+<p class="text-sm text-doksy-secondary my-3">Odstoupení od smlouvy není totéž jako zrušení automatického obnovování předplatného. Důvod uvádět nemusíš.</p>
+<div id="withdrawal-guest" hidden><p>Pro online potvrzení se přihlas k účtu s ověřeným e-mailem. Pokud se nemůžeš přihlásit, můžeš odstoupit také oznámením na <a class="underline" href="mailto:vlastikdesign@gmail.com?subject=Odstoupen%C3%AD%20od%20smlouvy%20Selfcoach">vlastikdesign@gmail.com</a>.</p><button id="withdrawal-login" type="button" class="mt-3">Přihlásit se</button></div>
+<form id="withdrawal-form" hidden>
+<label for="withdrawal-name">Jméno a příjmení</label><input id="withdrawal-name" autocomplete="name" maxlength="200" required>
+<label for="withdrawal-email">E-mail pro potvrzení (ověřený účet)</label><input id="withdrawal-email" type="email" readonly>
+<label for="withdrawal-contract">Identifikace smlouvy</label><textarea id="withdrawal-contract" required maxlength="500" rows="3" placeholder="Např. měsíční předplatné Selfcoach, datum objednání nebo číslo faktury"></textarea>
+<button id="withdrawal-next" type="submit">Pokračovat k potvrzení</button>
+</form>
+<div id="withdrawal-confirm" hidden><p class="mt-3">Potvrzením odešleš jednoznačné oznámení: „Odstupuji od uvedené smlouvy o službě Selfcoach.“</p><pre id="withdrawal-summary" class="whitespace-pre-wrap break-words my-3 text-sm"></pre><div class="flex flex-wrap gap-2"><button id="withdrawal-back" type="button">Zpět</button><button id="withdrawal-submit" type="button" style="background:#b91c1c">Potvrdit odstoupení</button></div></div>
+<p id="withdrawal-status" role="status" class="mt-3 text-sm"></p>
+<div id="withdrawal-receipt" hidden><pre id="withdrawal-text" class="whitespace-pre-wrap break-words text-sm my-3"></pre><button id="withdrawal-download" type="button">Stáhnout potvrzení (.txt)</button><button id="withdrawal-resend" type="button" hidden>Poslat potvrzení znovu</button></div>
+</dialog><dialog id="account-dialog" style="color:#f4f4f5;background:#141417;border:1px solid #444;border-radius:16px;padding:24px;width:min(92vw,480px);max-height:85vh;overflow:auto;box-shadow:0 24px 80px #0009">
   <style>#account-dialog::backdrop{background:#000b} #account-dialog button{border:1px solid #444;border-radius:8px;padding:10px 12px;font-size:13px;font-weight:600;background:#242428;color:#fff} #account-dialog button:disabled{opacity:.45} #account-dialog p{font-size:13px;color:#b1b1b8;line-height:1.55;margin:9px 0} #account-dialog [hidden]{display:none!important}
   #account-dialog .auth-field{display:block;width:100%;margin:5px 0 11px;background:#0d0d10;border:1px solid #494950;border-radius:8px;color:#fff;padding:11px;font-size:16px;box-sizing:border-box}
   #account-dialog label{display:block;font-size:13px;font-weight:600;color:#e4e4e7}
@@ -3721,6 +3737,7 @@ function renderBilling(){
  const offer=verified&&!!access&&!active&&access.checkoutEnabled!==false;
  for(const id of ['billing-monthly','billing-yearly']){el(id).hidden=!offer;el(id).disabled=billingBusy;}
  el('billing-payment-note').hidden=!offer;
+ el('billing-country-wrap').hidden=!offer;el('billing-country-note').textContent=access?.managedPaymentsEnabled?'Vyber zemi skutečné fakturační adresy.':'Zahraniční platby připravujeme. Pro české zákazníky se nic nemění.';
  el('billing-portal').hidden=!(verified&&access?.hasCustomer);el('billing-portal').disabled=billingBusy;
  el('billing-retry').hidden=!verified;el('billing-retry').disabled=billingBusy;
  const locked=signed&&!allowed;
@@ -3760,10 +3777,11 @@ async function refreshBilling(account=user,force=false,reloadUnlocked=true){
 }
 async function beginBilling(tier){
  if(billingBusy||!user?.emailVerified)return;
+ if(tier!=='portal'&&!el('billing-country').value){billingError='Vyber skutečnou fakturační zemi.';renderBilling();return;}
  const token=epoch;
  billingBusy=true;billingError='';renderBilling();
  try{
-  const data=await billingCall(tier==='portal'?'portal':'checkout',tier==='portal'?{}:{tier});
+  const data=await billingCall(tier==='portal'?'portal':'checkout',tier==='portal'?{}:{tier,billingCountry:el('billing-country').value});
   if(token!==epoch)return;
   const url=new URL(data.url);
   if(url.protocol!=='https:'||!['checkout.stripe.com','billing.stripe.com'].includes(url.hostname))throw Error('Neplatná platební adresa.');
@@ -3771,6 +3789,46 @@ async function beginBilling(tier){
  }catch(e){if(token===epoch)billingError=e.message;}
  finally{if(token===epoch){billingBusy=false;renderBilling();}}
 }
+const wd=el('withdrawal-dialog');let withdrawalPayload=null,withdrawalReceipt=null,withdrawalBusy=false;
+function openWithdrawal(){
+ if(withdrawalBusy)return;
+ withdrawalPayload=null;withdrawalReceipt=null;el('withdrawal-form').reset();
+ el('withdrawal-form').hidden=!user?.emailVerified;el('withdrawal-guest').hidden=!!user?.emailVerified;
+ el('withdrawal-email').value=user?.email||'';el('withdrawal-name').value=user?.displayName||'';
+ el('withdrawal-confirm').hidden=true;el('withdrawal-receipt').hidden=true;el('withdrawal-status').textContent='';
+ if(!wd.open)wd.showModal();
+}
+el('billing-withdrawal').onclick=openWithdrawal;
+el('withdrawal-close').onclick=()=>{if(!withdrawalBusy)wd.close();};
+wd.addEventListener('cancel',e=>{if(withdrawalBusy)e.preventDefault();});
+el('withdrawal-login').onclick=()=>{requestedWithdrawal=true;wd.close();window.selfcoachOpenAccount('login');};
+el('withdrawal-form').onsubmit=e=>{
+ e.preventDefault();if(!user?.emailVerified||!el('withdrawal-form').reportValidity())return;
+ withdrawalPayload={name:el('withdrawal-name').value.trim(),contract:el('withdrawal-contract').value.trim(),requestId:crypto.randomUUID(),confirm:true};
+ el('withdrawal-summary').textContent=withdrawalPayload.name+'\n'+user.email+'\n'+withdrawalPayload.contract;
+ el('withdrawal-form').hidden=true;el('withdrawal-confirm').hidden=false;
+};
+el('withdrawal-back').onclick=()=>{if(withdrawalBusy)return;el('withdrawal-form').hidden=false;el('withdrawal-confirm').hidden=true;};
+async function submitWithdrawal(){
+ if(withdrawalBusy||!withdrawalPayload||!user?.emailVerified)return;
+ withdrawalBusy=true;const originalUser=user.uid;
+ el('withdrawal-submit').disabled=el('withdrawal-back').disabled=el('withdrawal-resend').disabled=true;
+ el('withdrawal-status').textContent='Odesílám oznámení…';
+ try{
+  const result=await billingCall('withdrawal',withdrawalPayload);
+  if(user?.uid!==originalUser)return;
+  withdrawalReceipt=result;el('withdrawal-confirm').hidden=true;el('withdrawal-receipt').hidden=false;
+  el('withdrawal-text').textContent=result.text;el('withdrawal-resend').hidden=result.emailSent;
+  el('withdrawal-status').textContent=result.emailSent?'Odstoupení je přijato. Potvrzení jsme odeslali e-mailem.':'Odstoupení bylo přijato a uloženo. E-mail se zatím nepodařilo odeslat. Stáhni si potvrzení a můžeš zkusit odeslání e-mailu znovu.';
+ }catch(e){el('withdrawal-status').textContent=e.message+' Pokud chyba trvá, pošli oznámení na vlastikdesign@gmail.com.';}
+ finally{withdrawalBusy=false;el('withdrawal-submit').disabled=el('withdrawal-back').disabled=el('withdrawal-resend').disabled=false;}
+}
+el('withdrawal-submit').onclick=el('withdrawal-resend').onclick=submitWithdrawal;
+el('withdrawal-download').onclick=()=>{
+ if(!withdrawalReceipt)return;const url=URL.createObjectURL(new Blob([withdrawalReceipt.text],{type:'text/plain;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='selfcoach-odstoupeni-'+withdrawalReceipt.reference+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+let requestedWithdrawal=new URLSearchParams(location.search).has('withdraw');
 el('billing-monthly').onclick=()=>beginBilling('monthly');
 el('billing-yearly').onclick=()=>beginBilling('yearly');
 el('billing-portal').onclick=()=>beginBilling('portal');
@@ -3870,7 +3928,7 @@ async function flush(){
  finally{if(token===epoch){writing=false;controls();if(pending&&revision>base&&!conflict)timer=setTimeout(flush,100);}}
 }
 async function loadAccount(u){
- const token=++epoch;const setup=el('plan-setup');if(setup.open)setup.close();clearTimeout(timer);unsubscribe?.();unsubscribe=null;writing=false;ready=false;pending=null;conflict=false;revision=0;user=u;billingAccess=null;billingBusy=false;billingError='';++billingRefreshId;state.accountSignedIn=!!u;legacyRaceAccount=false;state.legacyRaceAccount=false;loadingAccount=true;closeModal();closeWorkoutEditor();apply(defaultState(),false);controls();renderBilling();
+ const token=++epoch;el('billing-country').value='';if(wd.open)wd.close();withdrawalPayload=null;withdrawalReceipt=null;const setup=el('plan-setup');if(setup.open)setup.close();clearTimeout(timer);unsubscribe?.();unsubscribe=null;writing=false;ready=false;pending=null;conflict=false;revision=0;user=u;billingAccess=null;billingBusy=false;billingError='';++billingRefreshId;state.accountSignedIn=!!u;legacyRaceAccount=false;state.legacyRaceAccount=false;loadingAccount=true;closeModal();closeWorkoutEditor();apply(defaultState(),false);controls();renderBilling();
  try{
  if(!u){try{guest();}catch{apply(defaultState());}ready=true;tell('Režim hosta – změny zůstávají v tomto prohlížeči.');controls();renderBilling();return;}
  if(!u.emailVerified){
@@ -3935,7 +3993,7 @@ try{
  const app=appApi.initializeApp({apiKey:"AIzaSyAJyvYhKKEBriizq0UIyTzVOMsDNEfzoJY",authDomain:"selfcoach-b0622.firebaseapp.com",projectId:"selfcoach-b0622",storageBucket:"selfcoach-b0622.firebasestorage.app",messagingSenderId:"526911539482",appId:"1:526911539482:web:38ebcd7ed03b30dd0c44a3"});
  auth=a.getAuth(app);auth.languageCode='cs';db=f.getFirestore(app);
  login.onclick=()=>authAction(async()=>{const p=new a.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await a.signInWithPopup(auth,p);});
- a.onAuthStateChanged(auth,u=>{authSettled=true;loadAccount(u);},()=>{tell('Přihlášení není dostupné. Lokální plán funguje dál.');controls();});
+ a.onAuthStateChanged(auth,u=>{authSettled=true;loadAccount(u).finally(()=>{if(requestedWithdrawal){if(u?.emailVerified){requestedWithdrawal=false;if(dlg.open)dlg.close();openWithdrawal();}else if(!u&&!wd.open)openWithdrawal();}});},()=>{tell('Přihlášení není dostupné. Lokální plán funguje dál.');controls();});
 }catch(e){tell('Přihlášení není dostupné. Lokální plán funguje dál.');console.warn('Selfcoach sync',e);}
 </script>
 </body>

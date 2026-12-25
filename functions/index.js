@@ -1,7 +1,7 @@
 'use strict';
 const {onRequest}=require('firebase-functions/v2/https');
 const {defineSecret,defineString,defineBoolean}=require('firebase-functions/params');
-const {initializeApp}=require('firebase-admin/app');
+const {initializeApp,applicationDefault}=require('firebase-admin/app');
 const {getAuth}=require('firebase-admin/auth');
 const {getFirestore,Timestamp,FieldValue}=require('firebase-admin/firestore');
 const {randomUUID}=require('node:crypto');
@@ -20,6 +20,55 @@ const LIVE=defineBoolean('STRIPE_LIVE_MODE',{default:false});
 const TESTERS=defineString('SELFCOACH_SANDBOX_TESTERS',{default:''});
 const CHECKOUT_READY=defineBoolean('SELFCOACH_LIVE_CHECKOUT_ENABLED',{default:false});
 const checkoutEnabled=()=>!LIVE.value()||CHECKOUT_READY.value();
+// Explicit opt-in only after production Managed Payments approval and end-to-end verification.
+const MANAGED_READY=defineBoolean('SELFCOACH_MANAGED_PAYMENTS_READY',{default:false});
+const managedReady=()=>MANAGED_READY.value()===true;
+const SUPPORT='vlastikdesign@gmail.com';
+async function sendWithdrawalMail(receipt){
+ if(!LIVE.value())return true; // Sandbox never emails real addresses.
+ const token=await applicationDefault().getAccessToken();
+ const secret=await fetch('https://secretmanager.googleapis.com/v1/projects/selfcoach-b0622/secrets/SELFCOACH_GMAIL_APP_PASSWORD/versions/latest:access',{headers:{Authorization:'Bearer '+token.access_token},signal:AbortSignal.timeout(10000)});
+ if(!secret.ok)throw Error('Mail secret unavailable');
+ const pass=Buffer.from((await secret.json()).payload.data,'base64').toString('utf8').replace(/\s/g,'');
+ if(!pass)throw Error('Mail secret empty');
+ const transport=require('nodemailer').createTransport({host:'smtp.gmail.com',port:465,secure:true,auth:{user:SUPPORT,pass},connectionTimeout:15000,greetingTimeout:10000,socketTimeout:20000});
+ const info=await transport.sendMail({from:{name:'Selfcoach',address:SUPPORT},to:receipt.email,bcc:SUPPORT,replyTo:SUPPORT,subject:'Selfcoach – potvrzení přijetí odstoupení '+receipt.reference,text:receipt.text});
+ if(!info.accepted?.some(address=>String(address).toLowerCase()===receipt.email.toLowerCase()))throw Error('Recipient not accepted');
+ return true;
+}
+async function withdrawal(token,body){
+ const field=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=max?v.trim():null;
+ const name=field(body?.name,200),contract=field(body?.contract,500),id=body?.requestId,email=token.email;
+ if(!name||!contract||typeof id!=='string'||!/^[a-f0-9-]{36}$/i.test(id)||body?.confirm!==true||typeof email!=='string'||!email.includes('@'))throw new HttpError(400,'Vyplň jméno, identifikaci smlouvy a potvrď odstoupení.');
+ const ref=db.collection(LIVE.value()?'withdrawalRequests':'withdrawalRequestsSandbox').doc(token.uid+'_'+id);
+ // Store the actual notice first. Same requestId is idempotent and safe to retry.
+ const result=await db.runTransaction(async tx=>{
+  const snap=await tx.get(ref);
+  if(snap.exists){
+   const old=snap.data();
+   if(old.name!==name||old.contract!==contract||old.email!==email)throw new HttpError(409,'Toto oznámení již bylo přijato s jinými údaji.');
+   return {record:old,send:!old.emailSent&&millis(old.mailLeaseUntil)<=Date.now()};
+  }
+  const now=Date.now(),reference=id.toUpperCase(),receivedAt=new Date(now).toISOString();
+  const text=['Potvrzení přijetí oznámení o odstoupení od smlouvy – Selfcoach','Číslo: '+reference,'Přijato dne a v čase (UTC): '+receivedAt,'Jméno: '+name,'E-mail: '+email,'Identifikace smlouvy: '+contract,'Oznamuji, že odstupuji od uvedené smlouvy o službě Selfcoach.','Toto je potvrzení přijetí oznámení, nikoli rozhodnutí o vrácení peněz. Kontakt: '+SUPPORT].join('\n');
+  const record={uid:token.uid,name,contract,email,reference,receivedAt,text,emailSent:false,reviewRequired:true,mailLeaseUntil:ts(0)};
+  tx.create(ref,record);return {record,send:true};
+ });
+ const record=result.record;
+ let emailSent=record.emailSent;
+ if(result.send){
+  const claimed=await db.runTransaction(async tx=>{
+   const d=(await tx.get(ref)).data();
+   if(d.emailSent||millis(d.mailLeaseUntil)>Date.now())return false;
+   tx.update(ref,{mailLeaseUntil:ts(Date.now()+90000)});return true;
+  });
+  if(claimed){
+   try{await sendWithdrawalMail(record);await ref.set({emailSent:true,mailLeaseUntil:ts(0)},{merge:true});emailSent=true;}
+   catch{await ref.set({mailLeaseUntil:ts(0),emailDeliveryFailed:true},{merge:true});console.warn('Withdrawal email delivery pending');}
+  }
+ }
+ return {reference:record.reference,receivedAt:record.receivedAt,text:record.text,emailSent};
+}
 // Never let test Stripe data authorize production plan writes.
 const billingRef=uid=>db.collection(LIVE.value()?'billing':'billingSandbox').doc(uid), mapping=id=>db.collection(LIVE.value()?'stripeCustomers':'stripeSandboxCustomers').doc(id);
 const ts=ms=>Timestamp.fromMillis(ms);
@@ -95,6 +144,15 @@ async function reconcile(stripe,uid,customer){
  const subs=await listSubscriptions(stripe,customer);
  const holds=await ref.collection('paymentReviews').where('hold','==',true).get();
  const blockedInvoices=new Set(holds.docs.map(d=>d.data().invoiceId));
+ for(const sub of subs){
+  const invoice=sub.latest_invoice,route=sub.metadata?.billingRoute,country=invoice?.customer_address?.country;
+  if(invoice?.status!=='paid'||!route||!invoice.id)continue;
+  const mismatch=!country||(route==='direct-cz'&&country!=='CZ')||(route==='managed-international'&&country==='CZ');
+  if(mismatch){
+   blockedInvoices.add(invoice.id);
+   await ref.collection('paymentReviews').doc('billing_country_'+invoice.id).set({invoiceId:invoice.id,type:'billing_country_mismatch',hold:true,reviewRequired:true,receivedAt:ts(Date.now())},{merge:true});
+  }
+ }
  const paid=paidEntitlement(subs,customer,uid,priceIds(),Date.now(),blockedInvoices);
  await db.runTransaction(async tx=>{
   const d=(await tx.get(ref)).data();
@@ -156,12 +214,13 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
  res.set('Cache-Control','no-store');
  try{
   const route=req.path.split('/').filter(Boolean).at(-1);
-  if(route==='health'&&req.method==='GET')return res.json({status:'ok',liveMode:LIVE.value(),checkoutEnabled:checkoutEnabled()});
+  if(route==='health'&&req.method==='GET')return res.json({status:'ok',liveMode:LIVE.value(),checkoutEnabled:checkoutEnabled(),managedPaymentsEnabled:managedReady()});
   if(req.method!=='POST')throw new HttpError(405,'Použij POST.');
   if(route==='webhook')return await webhook(req,res);
-  if(!['access','checkout','portal','expire-trial'].includes(route)||(route==='expire-trial'&&LIVE.value()))throw new HttpError(404,'Neznámá akce.');
+  if(!['access','checkout','portal','expire-trial','withdrawal'].includes(route)||(route==='expire-trial'&&LIVE.value()))throw new HttpError(404,'Neznámá akce.');
   if(req.get('Origin')&&req.get('Origin')!==ORIGIN.value())throw new HttpError(403,'Nedůvěryhodný původ.');
   const token=await verified(req), uid=token.uid;
+  if(route==='withdrawal')return res.json(await withdrawal(token,req.body));
   let data=await ensureTrial(uid);
   if(route==='expire-trial'){
    // An allowlisted, verified test account can skip waiting 30 days. Production has no such route.
@@ -175,7 +234,7 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
     try{await reconcile(stripeClient(),uid,data.customerId);data=(await billingRef(uid).get()).data();}
     catch{console.warn('Stripe refresh failed; using last verified expiry');}
    }
-   return res.json({ ...entitlement(data),testMode:!LIVE.value(),checkoutEnabled:checkoutEnabled(),serverNow:Date.now()});
+   return res.json({ ...entitlement(data),testMode:!LIVE.value(),checkoutEnabled:checkoutEnabled(),managedPaymentsEnabled:managedReady(),serverNow:Date.now()});
   }
   if(route==='checkout'&&!checkoutEnabled())throw new HttpError(503,'Prodej předplatného ještě není aktivní.');
   const stripe=stripeClient();
@@ -190,6 +249,11 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
   if(!Object.hasOwn(ids,tier))throw new HttpError(400,'Vyber tarif.');
   if(entitlement(data).kind==='trial')throw new HttpError(409,'Zkušební období ještě běží. Platba je možná až po jeho konci.');
   if(entitlement(data).kind==='paid')throw new HttpError(409,'Předplatné již máš. Použij správu předplatného.');
+  const country=req.body?.billingCountry;
+  if(!['CZ','OTHER'].includes(country))throw new HttpError(400,'Vyber skutečnou fakturační zemi.');
+  const managed=country==='OTHER';
+  if(managed&&!managedReady())throw new HttpError(503,'Zahraniční platby zatím nejsou aktivní. Vyčkej prosím nebo kontaktuj podporu.');
+  const billingRoute=managed?'managed-international':'direct-cz';
   const release=await lock(uid);
   try{
    const customer=await ensureCustomer(stripe,token);
@@ -199,14 +263,14 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
    if(!price.active||!validPrice(price,tier))throw new Error('Price configuration mismatch');
    const sessions=await stripe.checkout.sessions.list({customer,status:'open',limit:100});
    for(const s of sessions.data){
-    if(s.mode==='subscription'&&s.metadata?.firebaseUid===uid&&s.metadata?.tier===tier&&s.url)return res.json({url:s.url});
+    if(s.mode==='subscription'&&s.metadata?.firebaseUid===uid&&s.metadata?.tier===tier&&s.metadata?.billingRoute===billingRoute&&s.url)return res.json({url:s.url});
     if(s.mode==='subscription'&&s.metadata?.firebaseUid===uid)await stripe.checkout.sessions.expire(s.id);
    }
    const session=await stripe.checkout.sessions.create({mode:'subscription',customer,integration_identifier:'selfcoach-web-kzmrqfvt',
-    line_items:[{price:price.id,quantity:1}],client_reference_id:uid,metadata:{firebaseUid:uid,tier},
+    line_items:[{price:price.id,quantity:1}],client_reference_id:uid,metadata:{firebaseUid:uid,tier,billingRoute},
     billing_address_collection:'required',customer_update:{address:'auto',name:'auto'},name_collection:{individual:{enabled:true,optional:false},business:{enabled:true,optional:true}},
-    managed_payments:{enabled:false}, // Selfcoach is the merchant; Stripe Managed Payments is not used.
-    subscription_data:{billing_mode:{type:'flexible'},metadata:{firebaseUid:uid,tier}},success_url:ORIGIN.value()+'/?billing=success',
+    managed_payments:{enabled:managed}, // Never fall back to direct billing for declared foreign customers.
+    subscription_data:{billing_mode:{type:'flexible'},metadata:{firebaseUid:uid,tier,billingRoute}},success_url:ORIGIN.value()+'/?billing=success',
     cancel_url:ORIGIN.value()+'/?billing=canceled',allow_promotion_codes:false});
    return res.json({url:session.url});
   }finally{await release();}
