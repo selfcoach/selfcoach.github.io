@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selfcoach – test předplatného</title>
+<style>
+*{box-sizing:border-box}body{background:#101112;color:#edf0ef;font:16px/1.5 system-ui,sans-serif;margin:0}main{max-width:680px;margin:6vh auto;padding:24px}h1{font-size:clamp(28px,5vw,44px);line-height:1.2;margin:16px 0}p{color:#c6c9c8}section{border:1px solid #393d3b;border-radius:16px;padding:24px;margin-top:24px;background:#191c1a}label{display:block;margin-top:14px}input{display:block;width:100%;margin-top:5px;border:1px solid #505652;border-radius:8px;background:#111412;color:white;padding:13px;font:inherit}button{border:1px solid #4d554f;border-radius:9px;background:#27322a;color:white;font:inherit;padding:12px 16px;cursor:pointer;margin:8px 8px 0 0}button.primary{background:#9df2b5;color:#14251a;font-weight:650}button[disabled]{opacity:.45;cursor:default}#status{white-space:pre-line;color:#caf6d2}small{color:#c6c9c8}header small{font-weight:700;color:#9df2b5} [hidden]{display:none!important}
+</style>
+</head>
+<body><main><header><small>SELFCOACH / SANDBOX</small><h1>Test předplatného</h1><p>Platby jsou simulované. Tato stránka nemění skutečné předplatné ani uložený tréninkový plán.</p></header>
+<section id="login"><h2>Přihlášení</h2><form id="form"><label>E-mail testovacího účtu<input id="email" type="email" autocomplete="username" required></label><label>Heslo<input id="password" type="password" autocomplete="current-password" required></label><button class="primary" type="submit">Přihlásit se</button></form></section>
+<section id="account" hidden><h2>Stav testovacího účtu</h2><p id="status" role="status">Ověřuji…</p><button id="refresh">Aktualizovat stav</button><button id="expire">Simulovat konec 30 dní zdarma</button><hr style="border:0;border-top:1px solid #393d3b;margin:20px 0"><button id="monthly" class="primary">Test 199 Kč / měsíc</button><button id="yearly" class="primary">Test 1 990 Kč / rok</button><button id="portal">Spravovat předplatné</button><button id="out">Odhlásit se</button></section>
+<p id="error" role="alert"></p><small>Pro platbu použij pouze testovací kartu 4242 4242 4242 4242, platnost 12/34, CVC 123 a fiktivní fakturační adresu.</small></main>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+const app=initializeApp(__FIREBASE_PUBLIC_CONFIG__),auth=getAuth(app);
+const el=id=>document.getElementById(id);
+let working=false;
+function error(message=''){el('error').textContent=message;}
+function setButtons(value){for(const id of ['refresh','expire','monthly','yearly','portal','out'])el(id).disabled=value;}
+async function call(route,body={}){
+ const user=auth.currentUser;if(!user)throw Error('Přihlas se.');
+ const token=await user.getIdToken();
+ const resp=await fetch('/api/billing/'+route,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const data=await resp.json();if(!resp.ok)throw Error(data.error||'Server není dostupný.');
+ return data;
+}
+function render(s){
+ if(s.testMode!==true)throw Error('Bezpečnostní kontrola: server není v sandboxu.');
+ const label={trial:'Zkušební období',expired:'Zkušební období nebo předplatné vypršelo',paid:'Zaplacené předplatné'}[s.kind]||s.kind;
+ el('status').textContent=label+'\n'+(s.kind==='trial'?'Zbývá '+s.remainingDays+' dní':s.paidUntil>Date.now()?'Platné do '+new Date(s.paidUntil).toLocaleString('cs-CZ'):'Přístup neaktivní')+(s.cancelAtPeriodEnd?'\nZrušeno ke konci období':'');
+ el('expire').disabled=s.kind!=='trial';el('monthly').disabled=el('yearly').disabled=s.kind!=='expired';el('portal').disabled=!s.hasCustomer;
+}
+async function run(action){if(working)return;working=true;error();setButtons(true);try{const result=await action();if(result?.url){const u=new URL(result.url);if(u.protocol!=='https:'||!['checkout.stripe.com','billing.stripe.com'].includes(u.hostname))throw Error('Neočekávaná platební adresa.');location.assign(u.href);return;}render(result);}catch(e){error(e.message||'Test se nezdařil.');}finally{working=false;el('refresh').disabled=false;el('out').disabled=false;}}
+el('form').addEventListener('submit',async e=>{e.preventDefault();error();try{await signInWithEmailAndPassword(auth,el('email').value,el('password').value);el('password').value='';}catch{error('Přihlášení se nezdařilo. Použij existující ověřený testovací účet.');}});
+onAuthStateChanged(auth,user=>{el('login').hidden=!!user;el('account').hidden=!user;error();if(user)run(()=>call('access',{refresh:true}));});
+el('refresh').onclick=()=>run(()=>call('access',{refresh:true}));
+el('expire').onclick=()=>run(()=>call('expire-trial'));
+el('monthly').onclick=()=>run(()=>call('checkout',{tier:'monthly'}));
+el('yearly').onclick=()=>run(()=>call('checkout',{tier:'yearly'}));
+el('portal').onclick=()=>run(()=>call('portal'));
+el('out').onclick=()=>signOut(auth);
+</script>
+</body></html>
