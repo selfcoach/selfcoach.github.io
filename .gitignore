@@ -7,3 +7,6 @@ public/index.html
 
 # Local generated public merchant page (published by Firebase only)
 legal.html
+
+# Temporary Google GitHub Actions identity credentials (never commit)
+gha-creds-*.json

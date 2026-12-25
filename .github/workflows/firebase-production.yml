@@ -1,0 +1,79 @@
+name: Deploy Selfcoach to Firebase
+on:
+  push:
+    branches: [subscription-web]
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: selfcoach-firebase-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository_id == '1505832413' && github.ref == 'refs/heads/subscription-web'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PROJECT: selfcoach-b0622
+      RELEASE_DIR: ${{ runner.temp }}/selfcoach-production
+      FIREBASE_CLI_DISABLE_UPDATE_CHECK: 'true'
+      SELFCOACH_PUBLIC_SUPPORT_PHONE: ${{ vars.SELFCOACH_PUBLIC_SUPPORT_PHONE }}
+    steps:
+      - name: Checkout trusted deployment branch
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Node.js 22
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Build and verify release
+        id: plan
+        run: |
+          set -euo pipefail
+          node scripts/prepare-legal.cjs
+          node scripts/prepare-live.cjs "$RELEASE_DIR" access-update
+          node --test tests/*.test.js
+          node guest-audit.cjs "$RELEASE_DIR/public/index.html"
+          node scripts/ci-release.cjs prepare "$RELEASE_DIR" "$GITHUB_SHA"
+      - name: Install deployment CLI
+        run: npm install --global firebase-tools@16.0.1 --no-audit --no-fund
+      - name: Install backend dependencies before authentication
+        if: steps.plan.outputs.backend == 'true'
+        run: npm install --prefix "$RELEASE_DIR/functions" --no-audit --no-fund
+      - name: Authenticate to Google Cloud (backend)
+        if: steps.plan.outputs.backend == 'true'
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          project_id: selfcoach-b0622
+          workload_identity_provider: projects/526911539482/locations/global/workloadIdentityPools/selfcoach-github-ci/providers/github
+          service_account: selfcoach-ci-deployer@selfcoach-b0622.iam.gserviceaccount.com
+      - name: Deploy changed billing backend
+        if: steps.plan.outputs.backend == 'true'
+        working-directory: ${{ env.RELEASE_DIR }}
+        run: firebase deploy --only functions:selfcoach-live --project "$PROJECT" --non-interactive
+      - name: Authenticate to Google Cloud (database rules)
+        if: steps.plan.outputs.rules == 'true'
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          project_id: selfcoach-b0622
+          workload_identity_provider: projects/526911539482/locations/global/workloadIdentityPools/selfcoach-github-ci/providers/github
+          service_account: selfcoach-ci-deployer@selfcoach-b0622.iam.gserviceaccount.com
+      - name: Deploy changed Firestore rules
+        if: steps.plan.outputs.rules == 'true'
+        working-directory: ${{ env.RELEASE_DIR }}
+        run: firebase deploy --only firestore:rules --project "$PROJECT" --non-interactive
+      - name: Confirm live backend
+        run: node scripts/ci-release.cjs health
+      - name: Authenticate to Google Cloud (hosting)
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          project_id: selfcoach-b0622
+          workload_identity_provider: projects/526911539482/locations/global/workloadIdentityPools/selfcoach-github-ci/providers/github
+          service_account: selfcoach-ci-deployer@selfcoach-b0622.iam.gserviceaccount.com
+      - name: Publish website and release manifest
+        working-directory: ${{ env.RELEASE_DIR }}
+        run: firebase deploy --only hosting --project "$PROJECT" --non-interactive
+      - name: Verify published release
+        run: node scripts/ci-release.cjs verify - "$GITHUB_SHA"

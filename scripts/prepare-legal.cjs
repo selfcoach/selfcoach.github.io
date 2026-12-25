@@ -8,6 +8,19 @@ const ROOT=path.resolve(__dirname,'..'), ICO='30276446', CONTACT='vlastikdesign@
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 async function supportPhone(){
  let phone=process.env.SELFCOACH_PUBLIC_SUPPORT_PHONE?.trim();
+ // CI must never access the Stripe key. The approved contact is already public.
+ // A repository variable may override the published number when the owner changes it.
+ if(process.env.GITHUB_ACTIONS==='true'){
+  if(!phone){
+   const r=await fetch('https://selfcoach-b0622.web.app/legal.html',{signal:AbortSignal.timeout(15000),cache:'no-store'});
+   if(!r.ok)throw Error('Veřejná právní stránka není dostupná. Nastav SELFCOACH_PUBLIC_SUPPORT_PHONE v GitHub Actions Variables.');
+   const page=await r.text();
+   if(!page.includes('SELFCOACH_PUBLIC_TERMS_V1'))throw Error('Nelze ověřit veřejné kontaktní údaje.');
+   phone=page.match(/Telefon:\s*(\+?[0-9 ()-]{7,25})\s*<\/p>/i)?.[1]?.trim();
+  }
+  if(!/^\+?[0-9 ()-]{7,25}$/.test(phone||''))throw Error('Chybí schválené veřejné telefonní číslo. Nastav SELFCOACH_PUBLIC_SUPPORT_PHONE jako GitHub Actions variable.');
+  return phone;
+ }
  if(!phone){
   try{
    const key=execFileSync('gcloud',['secrets','versions','access','latest','--secret=STRIPE_SECRET_KEY','--project=selfcoach-b0622'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
