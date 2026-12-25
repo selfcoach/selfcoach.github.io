@@ -92,7 +92,8 @@ test('sandbox-only trial expiration cannot alter production billing or an unrela
 });
 
 test('production does not expose sandbox expiration or test flags',async()=>{
- const f=fixture(true);const a=await f.request('access');assert.equal(a.body.testMode,false);
+ const f=fixture(true);const a=await f.request('access');assert.equal(a.body.testMode,false);assert.equal(a.body.checkoutEnabled,false);
  assert.equal(f.db.has('billing/owner'),true);assert.equal(f.db.has('billingSandbox/owner'),false);
- assert.equal((await f.request('expire-trial')).status,404);
+ assert.equal((await f.request('expire-trial')).status,404);assert.equal((await f.request('checkout',{body:{tier:'monthly'}})).status,503);
+ const health=await f.request('health',{method:'GET'});assert.equal(health.body.liveMode,true);assert.equal(health.body.checkoutEnabled,false);
 });
