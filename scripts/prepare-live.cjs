@@ -11,6 +11,10 @@ function replaceOne(s,from,to){if(!s.includes(from)||s.indexOf(from)!==s.lastInd
 let code=fs.readFileSync(path.join(root,'functions','index.js'),'utf8');
 code=replaceOne(code,"const LIVE=defineBoolean('STRIPE_LIVE_MODE',{default:false});",'const LIVE=Object.freeze({value:()=>true});');
 code=replaceOne(code,"cors:['https://selfcoach.github.io']","cors:['https://selfcoach-b0622.web.app']");
+// The authenticated account must explicitly accept the published terms before a paid checkout.
+code=replaceOne(code,"const tier=req.body?.tier, ids=priceIds();","if(req.body?.acceptedTerms!=='2026-12-25-v1')throw new HttpError(400,'Před pokračováním potvrď obchodní podmínky.');\n  const tier=req.body?.tier, ids=priceIds();");
+code=code.replaceAll("metadata:{firebaseUid:uid,tier}","metadata:{firebaseUid:uid,tier,termsVersion:'2026-12-25-v1'}");
+
 fs.writeFileSync(path.join(dir,'functions','index.js'),code);
 fs.copyFileSync(path.join(root,'functions','entitlements.js'),path.join(dir,'functions','entitlements.js'));
 const pkg=JSON.parse(fs.readFileSync(path.join(root,'functions','package.json'),'utf8'));delete pkg.scripts;
@@ -43,6 +47,12 @@ if(fs.existsSync(legalPath)){
  fs.writeFileSync(path.join(dir,'public','legal.html'),legal);
  html=replaceOne(html,'<footer class="border-t border-white/10 py-6 text-center text-xs text-doksy-muted">','<footer class="border-t border-white/10 py-6 text-center text-xs text-doksy-muted"><p class="mb-2"><a class="underline" href="/legal.html">Obchodní podmínky, ochrana soukromí a kontakt</a></p>');
  html=replaceOne(html,'Platba se provádí bezpečně přes Stripe.','<a class="underline" href="/legal.html">Obchodní podmínky</a> · Platba se provádí bezpečně přes Stripe.');
+ html=replaceOne(html,'<p id="billing-payment-note" hidden class="w-full text-xs text-doksy-secondary">','<p id="billing-payment-note" hidden class="w-full text-xs text-doksy-secondary"><label class="flex items-start gap-2 mb-2 text-sm"><input id="billing-accept-terms" type="checkbox" class="mt-1 h-4 w-4"><span>Souhlasím s <a class="underline" href="/legal.html" target="_blank" rel="noopener">obchodními podmínkami</a> a pravidelným obnovováním zvoleného tarifu.</span></label>');
+ html=replaceOne(html,"if(billingBusy||!user?.emailVerified)return;","if(billingBusy||!user?.emailVerified)return;\n if(tier!=='portal'&&!el('billing-accept-terms').checked){billingError='Před pokračováním potvrď obchodní podmínky.';renderBilling();return;}");
+ html=replaceOne(html,"tier==='portal'?{}:{tier}","tier==='portal'?{}:{tier,acceptedTerms:'2026-12-25-v1'}");
+ html=replaceOne(html,"const token=++epoch;const setup=el('plan-setup');","const token=++epoch;el('billing-accept-terms').checked=false;const setup=el('plan-setup');");
+ html=replaceOne(html,'<button id="guest-login"','<p class="text-xs text-doksy-secondary"><a class="underline" href="/legal.html#soukromi">Informace o ochraně soukromí</a></p><button id="guest-login"');
+
 }else if(mode==='hosting'||mode==='enable'||mode==='rules')throw Error('Before public hosting/activation, add approved legal.html with actual seller identity, consumer terms and privacy information.');
 fs.writeFileSync(path.join(dir,'public','index.html'),html);
 fs.writeFileSync(path.join(dir,'firebase.json'),JSON.stringify(cfg,null,2)+'\n');
