@@ -893,6 +893,134 @@ Lehká technika|Easy technique
 Lehké kolo.|Easy cycling.
 Předplatné|Subscription
 `.trim().split('\n').map(l=>l.split('|')));
+const additionalMessages=Object.fromEntries(`
+Zkus to znovu.|Try again.
+Ověřuje se zahraniční platba. Zkus to za chvíli.|We are checking an international payment. Please try again shortly.
+Vyplň jméno, identifikaci smlouvy a potvrď odstoupení.|Enter your name, identify the contract and confirm withdrawal.
+Toto oznámení již bylo přijato s jinými údaji.|This notice has already been received with different details.
+Přihlas se.|Sign in.
+Přihlas se znovu.|Sign in again.
+Nejdřív ověř e-mail.|Verify your email first.
+Tento účet nemá přístup do testu předplatného.|This account is not authorised to test subscriptions.
+Platba se právě připravuje. Zkus to za chvíli.|Payment is being prepared. Please try again shortly.
+Použij POST.|Use POST.
+Neznámá akce.|Unknown action.
+Nedůvěryhodný původ.|Untrusted request origin.
+Prodej předplatného ještě není aktivní.|Subscription sales are not yet enabled.
+Zatím nemáš předplatné.|You do not have a subscription yet.
+Vyber tarif.|Choose a plan.
+Zkušební období ještě běží. Platba je možná až po jeho konci.|Your trial is still active. You can subscribe once it ends.
+Předplatné již máš. Použij správu předplatného.|You already have a subscription. Use Manage subscription.
+Vyber skutečnou fakturační zemi (případně obnov stránku).|Choose your actual billing country (reload the page if necessary).
+Vyber skutečný stát fakturační adresy v USA.|Choose the actual US state of your billing address.
+Pro tuto zemi není předplatné dostupné.|Subscriptions are unavailable in this country.
+Platbu pro tuto zemi zatím nelze bezpečně zpracovat. Kontaktuj podporu.|Payments for this country cannot currently be processed safely. Contact support.
+Už existuje rozpracované nebo aktivní předplatné. Použij správu předplatného.|A pending or active subscription already exists. Use Manage subscription.
+Přímou zahraniční platbu teď nelze bezpečně zpracovat (kontrola daňového limitu nebo chybějící údaje). Kontaktuj podporu.|Direct international payment cannot currently be processed safely (tax threshold check or missing information). Contact support.
+Předplatné právě nelze ověřit. Zkus to znovu.|We cannot verify your subscription right now. Please try again.
+Brick přesunut|Brick moved
+Přesunuto|Moved
+Neplatný tier.|Invalid volume category.
+Neplatná časová křivka.|Invalid volume curve.
+Součet časové křivky.|Invalid volume curve total.
+Chybí šablony.|Missing training templates.
+Rozsah validátoru.|Invalid validator scope.
+Kalendář T|Calendar W
+Závod a odpočinek T|Race and rest W
+Závěrečná fáze bez síly T|Final phase without strength W
+Křivka musí pokrývat 20 týdnů s kladnými koeficienty.|The curve must cover 20 weeks with positive coefficients.
+T1–T3 jsou v křivce a nastavení rozdílné.|Weeks 1–3 differ between the curve and the settings.
+Přerozdělení T1–T3 musí zachovat původní součet.|Redistributing weeks 1–3 must preserve the original total.
+T1 nebyl navýšen.|Week 1 was not increased.
+Rozsah mezitýdenní kontroly musí být Ne→Po.|The cross-week check must be limited to Sunday–Monday.
+Neplatná politika mezitýdenní kontroly.|Invalid cross-week validation policy.
+Termín závodu musí být ve 20. týdnu; jiné délky zatím nejsou podporovány.|The reference race date must be in week 20; other durations are not supported by this reference configuration.
+T19/T20 musí být bez síly.|Weeks 19/20 must not include strength training.
+Zkrácený lehký brick z důvodu rozpočtu|Shortened easy brick to fit the time budget
+Chybí aktivní dny|Missing active days
+Neplatné zařazení|Invalid schedule placement
+Příliš krátká jednotka|Workout is too short
+Rozpočet je kladný, ale kratší než minimální jednotka.|The available time is positive but shorter than the minimum workout.
+Druhá Z3 místo toho lehká Z1/LT1.|Second Z3 session replaced with easy Z1/LT1.
+Brick se nevejde do objemu po zachování klíčových jednotek; zbylé minuty lehce.|The brick does not fit once key sessions are retained; use the remaining minutes for easy training.
+Těžká síla převedena na lehkou kvůli kolizím.|Heavy strength replaced with light strength to avoid conflicts.
+Zbylá červená upozornění – vyžaduje ruční kontrolu.|Red warnings remain; manual review required.
+Neplatná varianta|Invalid option
+data odpovídají konfiguraci|dates match the configuration
+součet minut|total minutes
+přesný cílový objem dle konfigurace|exact configured target volume
+zamčené dny a den volna před závodem|blocked days and pre-race rest day
+délka po 5 min|duration in 5-minute increments
+pondělí volno v běžném týdnu|Monday rest in a normal week
+duplicitní ID|duplicate ID
+brick součet|brick duration total
+minimální jednotka|minimum workout duration
+rozpis + pauzy + rozcvičení <= délka|intervals + rests + warm-up <= duration
+max jedna Z3 v malém plánu|at most one Z3 session in a low-volume plan
+bez síly v taperu|no strength training during taper
+stav validátoru|validator status
+Chyba zaokrouhlení.|Rounding error.
+Podporované výchozí periodizování je 3:1.|The supported default periodisation is 3:1.
+Neplatná fáze|Invalid phase
+Neplatné ID tréninku|Invalid workout ID
+Neplatný trénink|Invalid workout
+Neplatný den|Invalid day
+Nezařazený trénink nemůže být splněný|An unscheduled workout cannot be marked complete
+Neplatná úprava tréninku|Invalid workout edit
+Neplatné propojení bricku|Invalid brick linkage
+Neplatný typ bricku|Invalid brick type
+Chybí typ tréninku|Missing workout type
+Chybí původní trénink nebo závod|Missing original workout or race
+Neplatná dvojice bricku|Invalid brick pairing
+Plán je příliš velký|The plan is too large
+Datum musí mít formát YYYY-MM-DD.|Use the YYYY-MM-DD date format.
+Datum zadej ve formátu YYYY-MM-DD nebo jako Date registrace.|Enter a date in YYYY-MM-DD format or use the registration date.
+Neplatné nastavení plánu|Invalid plan settings
+`.trim().split('\n').map(l=>l.split('|')));
+Object.assign(dictionary,additionalMessages);
+Object.assign(phrases,Object.fromEntries(`
+Těžká síla nohou před klíčovým nebo dlouhým dnem.|Heavy leg strength before a key or long training day.
+Z3 dva dny po sobě.|Z3 on consecutive days.
+Po dlouhém bloku / bricku následuje těžká síla nohou nebo Z3.|Heavy leg strength or Z3 follows a long session or brick.
+Náročné dny za sebou.|Consecutive demanding days.
+HL + Z3.|Heavy leg strength + Z3.
+% týdne.|% of weekly volume.
+Roční tarif|Annual plan
+Měsíční tarif|Monthly plan
+Konkrétní závod|Specific race
+Forma na sezónu|Season fitness
++ běh 30 min|+ 30 min run
+Dřepový základ|Squat foundation
+Jednostranná síla|Unilateral strength
+Zadní řetězec|Posterior chain
+Tah + tlak|Pull + push
+Záda + střed|Back + core
+Ruce a stabilita|Upper body & stability
+Celé tělo A|Full body A
+Celé tělo B|Full body B
+Stabilita|Stability
+Neplatné datum|Invalid date
+týdnů (42 dní do cíle).|weeks (42 days until your goal).
+týdnů do cíle; datum nebude zkráceno.|weeks until your goal; the date will not be shortened.
+Rozpočet disciplín tier|Sport budget for volume category
+se nerovná 100 %.|does not equal 100%.
+Chybí intervalový limit tier|Missing interval cap for volume category
+Volitelný primer zatím není podporovaný, musí být vypnutý pro tier|Optional primer is not yet supported; disable it for volume category
+Taper musí být bez síly tier|Taper must exclude strength training for volume category
+Konfigurace aktivních dní neodpovídá kalendáři: T|Configured active days do not match the calendar: W
+Konfigurace závodu/volna před závodem neodpovídá kalendáři: T|Configured race/pre-race rest does not match the calendar: W
+Nevyřešený příliš malý rozpočet|Unresolved insufficient time budget
+Příliš krátký týden: bez|Week is too short: no
+převedeno na lehkou jednotku: intervaly se nevejdou do objemu.|converted to an easy session: intervals do not fit the volume.
+Nesouhlas rozpočtu|Time budget mismatch
+rozpočet disciplíny|sport time budget
+Plán neprošel kontrolou:|Plan failed validation:
+na horní mezi Z1|at the upper boundary of Z1
+FTP dle individuálního LT2|FTP based on individual LT2
+min běh), přechody; jedna klíčová jednotka.|min run), transitions; one key workout.
+`.trim().split('\n').map(l=>l.split('|'))));
+// Exact server errors can also be followed by the support instruction.
+for(const [cs,en] of Object.entries(additionalMessages))if(!Object.hasOwn(phrases,cs))phrases[cs]=en;
 const norm=s=>s.trim().replace(/\s+/gu,' ');
 const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const replacements=Object.entries(phrases).sort((a,b)=>b[0].length-a[0].length);
@@ -903,6 +1031,9 @@ function english(s){
  if(typeof s!=='string'||!s.trim())return s;
  const v=norm(s);
  if(Object.hasOwn(dictionary,v))return s.replace(/\S[\s\S]*\S|\S/u,dictionary[v]);
+ if(v.endsWith(' | selfcoach')){const label=v.slice(0,-12);return english(label)+' | selfcoach';}
+ const option=v.match(/^(\d+\. )(.+?)( \(min\. \d+ min\))?$/u);
+ if(option&&Object.hasOwn(dictionary,option[2]))return option[1]+dictionary[option[2]]+(option[3]?' (min. '+option[3].match(/\d+/)[0]+' min)':'');
  // Week/day abbreviations within validator warnings only.
  let out=v.replace(/^(Po|Út|St|Čt|Pá|So|Ne)(?=[: –→])/u,m=>dictionary[m])
    .replace(/(→\s*|–)(Po|Út|St|Čt|Pá|So|Ne)(?=:)/gu,(_,p,d)=>p+dictionary[d])
@@ -916,6 +1047,13 @@ function english(s){
    .replace(/ (\d+) min Bike/gu,' $1 min bike');
  }
  if(/\bPL \d+×/u.test(out))out=out.replace(/\bPL /gu,'SW ').replace(/\bKO /gu,'BK ').replace(/BĚ /gu,'RN ').replace(/SÍ /gu,'ST ');
+ out=out.replace(/· plán (\d+(?:[,.]\d+)?\s*%) doporučení/gu,'· planned $1 of recommendation');
+ out=out.replace(/\b1 sets\b/gu,'1 set').replace(/\b1 reps\b/gu,'1 rep');
+ out=out.replace(/\b(\d{1,2})\.\s*(\d{1,2})\.(?:\s*(\d{4})(?!\d))?(?=\s|$|[)·–,])/gu,(m,d,mo,y)=>{
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  if(+d<1||+d>31||+mo<1||+mo>12)return m;
+  return +d+' '+months[+mo-1]+(y?' '+y:'');
+ });
  out=out.replace(/(\d),(\d)(?=\s*(?:h|min|s|%|×|\b))/gu,'$1.$2');
  return out===v?s:s.replace(/\S[\s\S]*\S|\S/u,out);
 }
@@ -965,8 +1103,9 @@ function translateAttrs(el){
 function visit(node){
  if(node.nodeType===3){if(node.parentElement?.tagName==='OPTION'&&node.parentElement.parentElement?.id==='billing-country'&&node.parentElement.value){translateAttrs(node.parentElement);return;}translateText(node);return;}
  if(node.nodeType!==1&&node.nodeType!==9&&node.nodeType!==11)return;
- if(node.nodeType===1&&node.matches('script,style,code,pre,textarea,svg,[data-no-i18n]'))return;
+ if(node.nodeType===1&&node.matches('script,style,code,pre,svg,[data-no-i18n]'))return;
  if(node.nodeType===1)translateAttrs(node);
+ if(node.nodeType===1&&node.tagName==='TEXTAREA')return;
  for(const child of node.childNodes)visit(child);
 }
 function apply(){

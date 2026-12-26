@@ -58,3 +58,40 @@ test('Both pages load shared language module, both hosting packages include it',
  for(const file of ['index.html','legal.template.html'])assert.match(source(file),/src="\.\/i18n\.js"/);
  for(const file of ['scripts/prepare-live.cjs','scripts/stage-hosting.cjs'])assert.match(source(file),/i18n\.js/);
 });
+test('Translated dates, dynamic chart summaries, validator collisions and numbered exercise presets',()=>{
+ const i=require('../i18n.js');
+ for(const [cs,en] of [
+  ['1. 1. – 31. 1. 2027','1 Jan – 31 Jan 2027'],
+  ['1. Dřepový základ (min. 15 min)','1. Squat foundation (min. 15 min)'],
+  ['2. Záda + střed','2. Back & core'],
+  ['Rozšířené nastavení validátoru | selfcoach','Advanced validator settings | selfcoach'],
+  ['Ne → Po: Po dlouhém bloku / bricku následuje těžká síla nohou nebo Z3.','Sun → Mon: Heavy leg strength or Z3 follows a long session or brick.'],
+  ['Kolo 1 h + běh 30 min = 1h 30m','Bike 1 h + 30 min run = 1h 30m'],
+  ['Roční tarif · přístup do 26. 12. 2027 · automatické obnovení.','Annual plan · access until 26 Dec 2027 · automatic renewal.'],
+  ['Po: >45 % týdne.','Mon: >45 % of weekly volume.'],
+  ['Příprava musí trvat alespoň 6 týdnů (42 dní do cíle).','Preparation must last at least 6 weeks (42 days until your goal).']
+ ])assert.equal(i.english(cs),en);
+ assert.match(i.english('T2 (4. 1. – 10. 1.): 0 / 8.5 h · 0 % splněno · plán 100 % doporučení · Tipy: 1'),/planned 100 % of recommendation/);
+});
+test('Every customer-facing billing error has an English translation',()=>{
+ const i=require('../i18n.js');
+ const errors=[...source('functions/index.js').matchAll(/(?:HttpError\(\d+,|error:)\s*'([^']+)'/g)].map(m=>m[1]);
+ assert.ok(errors.length>=24);
+ for(const cs of errors){const en=i.english(cs);assert.notEqual(cs,en,cs);assert.doesNotMatch(en,/[áčďéěíňóřšťúůýž]/i,cs);}
+});
+test('Generated training and manual variants preserve all numbers during translation',()=>{
+ const i=require('../i18n.js'),html=source('index.html');
+ const script=[...html.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('function renderAll()'));
+ const ctx=vm.createContext({console,window:{addEventListener(){}},document:{addEventListener(){}},Date,Intl,TextEncoder,localStorage:{getItem(){return null},setItem(){}}});
+ vm.runInContext(script,ctx);
+ const run=expr=>JSON.parse(vm.runInContext('JSON.stringify('+expr+')',ctx));
+ const checked=new Set(run('createDefaultPlan()').flatMap(p=>[p.title,p.desc,p.shortName,...p.weeks.flatMap(w=>w.workouts.flatMap(x=>[x.title,x.detail,x.note]))]));
+ for(const tier of [5,7,10,12,15,17])for(const mode of ['race','rides_peak']){
+  const settings={startDate:'2027-01-04',targetDate:'2027-05-24',tier,mode,timeZone:'Europe/Prague',algorithmVersion:'5-periodization'};
+  const plan=run('recommendedPlan('+JSON.stringify(settings)+')');
+  for(const p of plan){for(const x of [p.title,p.shortName,p.desc,...p.weeks.flatMap(w=>w.workouts.flatMap(u=>[u.title,u.detail,u.note]))])checked.add(x);}
+ }
+ for(const v of run('Object.values(WORKOUT_TYPES).flatMap(w=>[15,20,30,45,60,90,120,240].flatMap(d=>workoutPresets(w,d,1).flatMap((p,j)=>[(j+1)+". "+p.label+(p.disabled?" (min. "+p.min+" min)":""),p.detail])))'))checked.add(v);
+ const numeric=s=>[...s.matchAll(/\d+(?:[,.]\d+)?/g)].map(m=>m[0].replace(',','.')).sort();
+ for(const cs of checked){if(!cs)continue;const en=i.english(cs);assert.doesNotMatch(en,/[áčďéěíňóřšťúůýž]/i,cs);assert.deepEqual(numeric(en),numeric(cs),cs);}
+});

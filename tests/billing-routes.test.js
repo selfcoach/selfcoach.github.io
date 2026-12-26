@@ -8,7 +8,7 @@ const source=fs.readFileSync(require.resolve('../functions/index.js'),'utf8');
 const {TRIAL_MS}=require('../functions/entitlements');
 function fixture(liveMode=false,managedReady=false){
  const db=new Map(), deleted=Symbol('deleted'), ts=n=>({toMillis:()=>n});
- let event, subs=[], customerCalls=0, checkoutCalls=0, sessions=[],accountInvoices=[],scanFail=false,lastCheckout=null;
+ let event, subs=[], customerCalls=0, checkoutCalls=0, sessions=[],accountInvoices=[],scanFail=false,lastCheckout=null,lastPortal=null;
  const origin='https://selfcoach-b0622.web.app';
  const conf={STRIPE_LIVE_MODE:liveMode,STRIPE_SECRET_KEY:liveMode?'sk_live_mock':'sk_test_mock',STRIPE_WEBHOOK_SECRET:'whsec_mock',STRIPE_MONTHLY_PRICE_ID:'price_month',STRIPE_YEARLY_PRICE_ID:'price_year',SELFCOACH_SANDBOX_TESTERS:'owner@example.test,other@example.test',SELFCOACH_MANAGED_PAYMENTS_READY:managedReady};
  const snapshot=path=>({exists:db.has(path),data:()=>db.has(path)?{...db.get(path)}:undefined});
@@ -23,8 +23,8 @@ function fixture(liveMode=false,managedReady=false){
   customers:{create:async()=>{customerCalls++;return {id:'cus_mock'};}},
   subscriptions:{list:async function*(){yield* subs;}},
   prices:{retrieve:async id=>price(id)},
-  checkout:{sessions:{list:listSessions,expire:async id=>{sessions=sessions.filter(s=>s.id!==id);},create:async opts=>{assert.equal(opts.managed_payments?.enabled,opts.metadata.billingRoute==='managed-international');checkoutCalls++;lastCheckout=opts;const s={id:'cs_'+checkoutCalls,url:'https://example.test/checkout/'+checkoutCalls,mode:opts.mode,metadata:opts.metadata};sessions.push(s);return s;}}},
-  billingPortal:{sessions:{create:async opts=>({url:'https://example.test/portal/'+opts.customer})}},
+  checkout:{sessions:{list:listSessions,expire:async id=>{sessions=sessions.filter(s=>s.id!==id);},create:async opts=>{assert.equal(opts.managed_payments?.enabled,opts.metadata.billingRoute==='managed-international');checkoutCalls++;lastCheckout=opts;const s={id:'cs_'+checkoutCalls,url:'https://example.test/checkout/'+checkoutCalls,mode:opts.mode,metadata:opts.metadata,locale:opts.locale};sessions.push(s);return s;}}},
+  billingPortal:{sessions:{create:async opts=>{lastPortal=opts;return {url:'https://example.test/portal/'+opts.customer}}}},
   webhooks:{constructEvent:(_body,signature)=>{if(signature!=='mock-valid')throw new Error('Invalid signature');return event;}}
  };
  const mocks={
@@ -49,7 +49,7 @@ function fixture(liveMode=false,managedReady=false){
  const expire=()=>write('billingSandbox/owner',{trialEndsAt:ts(Date.now()-1000),accessUntil:ts(Date.now()-1000)});
  const paid=(over={})=>({customer:'cus_mock',metadata:{firebaseUid:'owner'},status:'active',latest_invoice:{id:'in_mock',status:'paid'},items:{data:[{price:price('price_month'),quantity:1,current_period_end:Math.floor(Date.now()/1000)+86400}]},...over});
  const hook=async(type='invoice.paid',livemode=false,signature='mock-valid')=>{event={type,livemode,data:{object:{customer:'cus_mock'}}};return request('webhook',{headers:{'Stripe-Signature':signature}});};
- return {request,expire,paid,hook,db,counts:()=>({customerCalls,checkoutCalls}),setSubs:v=>{subs=v;},setInvoices:v=>{accountInvoices=v;},failScan:()=>{scanFail=true;},lastCheckout:()=>lastCheckout};
+ return {request,expire,paid,hook,db,counts:()=>({customerCalls,checkoutCalls}),setSubs:v=>{subs=v;},setInvoices:v=>{accountInvoices=v;},failScan:()=>{scanFail=true;},lastCheckout:()=>lastCheckout,lastPortal:()=>lastPortal};
 }
 test('routing rejects unauthenticated, unverified, wrong origin and non-POST requests',async()=>{
  const f=fixture();
@@ -153,4 +153,25 @@ test('EU group cap blocks new direct session or falls back to approved managed r
   assert.equal(r.status,managed?200:503);
   if(managed)assert.equal(f.lastCheckout().metadata.billingRoute,'managed-international');
  }
+});
+
+test('checkout and portal receive the selected locale without changing the product, price or country routing',async()=>{
+ const f=fixture();await f.request('access');f.expire();
+ const body={tier:'monthly',billingCountry:'CZ'};
+ const en=await f.request('checkout',{body:{...body,language:'en'}});
+ assert.equal(en.status,200);assert.equal(f.lastCheckout().locale,'en');assert.equal(f.lastCheckout().metadata.billingRoute,'direct-cz');
+ const again=await f.request('checkout',{body:{...body,language:'en'}});
+ assert.equal(again.body.url,en.body.url);assert.equal(f.counts().checkoutCalls,1);
+ const cs=await f.request('checkout',{body:{...body,language:'cs'}});
+ assert.equal(cs.status,200);assert.notEqual(cs.body.url,en.body.url);assert.equal(f.lastCheckout().locale,'cs');
+ assert.equal(f.lastCheckout().line_items[0].price,'price_month');
+ const portal=await f.request('portal',{body:{language:'en'}});assert.equal(portal.status,200);assert.equal(f.lastPortal().locale,'en');
+ const fallback=await f.request('portal',{body:{language:'unsupported'}});assert.equal(fallback.status,200);assert.equal(f.lastPortal().locale,'auto');
+});
+test('withdrawal acknowledgement uses the selected notice language and leaves submitted data unchanged',async()=>{
+ const f=fixture(),body={name:'Jan Těžký',contract:'Měsíční tarif, 1. 1. 2027',requestId:'ecbedcb9-9b30-485b-ad76-70589f9cdf8f',confirm:true,language:'en'};
+ const en=await f.request('withdrawal',{body});assert.equal(en.status,200);assert.equal(en.body.language,'en');assert.match(en.body.text,/Acknowledgement of receipt of withdrawal notice/);assert.match(en.body.text,/Name: Jan Těžký/);assert.match(en.body.text,/Contract identification: Měsíční tarif, 1\. 1\. 2027/);
+ const retry=await f.request('withdrawal',{body:{...body,language:'cs'}});assert.equal(retry.body.text,en.body.text);assert.equal(retry.body.language,'en');
+ const cs=await f.request('withdrawal',{body:{...body,language:'cs',requestId:'bcbedcb9-9b30-485b-ad76-70589f9cdf8f'}});assert.equal(cs.status,200);assert.equal(cs.body.language,'cs');assert.match(cs.body.text,/Potvrzení přijetí oznámení/);
+ assert.equal(f.counts().customerCalls,0);assert.equal(f.counts().checkoutCalls,0);
 });

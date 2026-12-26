@@ -61,7 +61,7 @@ async function sendWithdrawalMail(receipt){
  const pass=Buffer.from((await secret.json()).payload.data,'base64').toString('utf8').replace(/\s/g,'');
  if(!pass)throw Error('Mail secret empty');
  const transport=require('nodemailer').createTransport({host:'smtp.gmail.com',port:465,secure:true,auth:{user:SUPPORT,pass},connectionTimeout:15000,greetingTimeout:10000,socketTimeout:20000});
- const info=await transport.sendMail({from:{name:'Selfcoach',address:SUPPORT},to:receipt.email,bcc:SUPPORT,replyTo:SUPPORT,subject:'Selfcoach – potvrzení přijetí odstoupení '+receipt.reference,text:receipt.text});
+ const info=await transport.sendMail({from:{name:'Selfcoach',address:SUPPORT},to:receipt.email,bcc:SUPPORT,replyTo:SUPPORT,subject:(receipt.language==='en'?'Selfcoach – withdrawal acknowledgement ':'Selfcoach – potvrzení přijetí odstoupení ')+receipt.reference,text:receipt.text});
  if(!info.accepted?.some(address=>String(address).toLowerCase()===receipt.email.toLowerCase()))throw Error('Recipient not accepted');
  return true;
 }
@@ -79,8 +79,9 @@ async function withdrawal(token,body){
    return {record:old,send:!old.emailSent&&millis(old.mailLeaseUntil)<=Date.now()};
   }
   const now=Date.now(),reference=id.toUpperCase(),receivedAt=new Date(now).toISOString();
-  const text=['Potvrzení přijetí oznámení o odstoupení od smlouvy – Selfcoach','Číslo: '+reference,'Přijato dne a v čase (UTC): '+receivedAt,'Jméno: '+name,'E-mail: '+email,'Identifikace smlouvy: '+contract,'Oznamuji, že odstupuji od uvedené smlouvy o službě Selfcoach.','Toto je potvrzení přijetí oznámení, nikoli rozhodnutí o vrácení peněz. Kontakt: '+SUPPORT].join('\n');
-  const record={uid:token.uid,name,contract,email,reference,receivedAt,text,emailSent:false,reviewRequired:true,mailLeaseUntil:ts(0)};
+  const language=body?.language==='en'?'en':'cs';
+  const text=language==='en'?['Acknowledgement of receipt of withdrawal notice – Selfcoach','Reference: '+reference,'Received at (UTC): '+receivedAt,'Name: '+name,'Email: '+email,'Contract identification: '+contract,'I hereby give notice that I withdraw from the specified contract for the Selfcoach service.','This acknowledges receipt of the notice; it is not a decision on a refund. Contact: '+SUPPORT].join('\n'):['Potvrzení přijetí oznámení o odstoupení od smlouvy – Selfcoach','Číslo: '+reference,'Přijato dne a v čase (UTC): '+receivedAt,'Jméno: '+name,'E-mail: '+email,'Identifikace smlouvy: '+contract,'Oznamuji, že odstupuji od uvedené smlouvy o službě Selfcoach.','Toto je potvrzení přijetí oznámení, nikoli rozhodnutí o vrácení peněz. Kontakt: '+SUPPORT].join('\n');
+  const record={uid:token.uid,name,contract,email,reference,receivedAt,text,language,emailSent:false,reviewRequired:true,mailLeaseUntil:ts(0)};
   tx.create(ref,record);return {record,send:true};
  });
  const record=result.record;
@@ -96,7 +97,7 @@ async function withdrawal(token,body){
    catch{await ref.set({mailLeaseUntil:ts(0),emailDeliveryFailed:true},{merge:true});console.warn('Withdrawal email delivery pending');}
   }
  }
- return {reference:record.reference,receivedAt:record.receivedAt,text:record.text,emailSent};
+ return {reference:record.reference,receivedAt:record.receivedAt,text:record.text,language:record.language||'cs',emailSent};
 }
 // Never let test Stripe data authorize production plan writes.
 const billingRef=uid=>db.collection(LIVE.value()?'billing':'billingSandbox').doc(uid), mapping=id=>db.collection(LIVE.value()?'stripeCustomers':'stripeSandboxCustomers').doc(id);
@@ -271,11 +272,12 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
   }
   if(route==='checkout'&&!checkoutEnabled())throw new HttpError(503,'Prodej předplatného ještě není aktivní.');
   const stripe=stripeClient();
+  const locale=['cs','en'].includes(req.body?.language)?req.body.language:'auto';
   if(route==='portal'){
    if(!data.customerId)throw new HttpError(409,'Zatím nemáš předplatné.');
    const configuration=PORTAL.value().trim()||(LIVE.value()?LIVE_CATALOG.portal:TEST_CATALOG.portal);
    if(configuration===(LIVE.value()?TEST_CATALOG.portal:LIVE_CATALOG.portal))throw new Error('Stripe portal mode mismatch');
-   const portal=await stripe.billingPortal.sessions.create({customer:data.customerId,return_url:ORIGIN.value()+'/',configuration});
+   const portal=await stripe.billingPortal.sessions.create({customer:data.customerId,return_url:ORIGIN.value()+'/',configuration,locale});
    return res.json({url:portal.url});
   }
   const tier=req.body?.tier, ids=priceIds();
@@ -304,7 +306,7 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
    // Other countries may reuse a session only if its exact country and mode still match current settings.
    for(const s of sessions.data){
     if(s.mode!=='subscription'||s.metadata?.firebaseUid!==uid)continue;
-    if(!guarded&&s.metadata?.tier===tier&&s.metadata?.billingRoute===preliminary.route&&s.metadata?.billingCountry===country&&(s.metadata?.billingState||'')===billingState&&s.url)return res.json({url:s.url});
+    if(!guarded&&s.metadata?.tier===tier&&s.metadata?.billingRoute===preliminary.route&&s.metadata?.billingCountry===country&&(s.metadata?.billingState||'')===billingState&&(s.locale||'auto')===locale&&s.url)return res.json({url:s.url});
     await stripe.checkout.sessions.expire(s.id);
    }
    let allowed=false;
@@ -312,7 +314,7 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
    const selected=routeFor(country,p,managedReady(),allowed,billingState);
    if(selected.mode==='blocked')throw new HttpError(503,'Přímou zahraniční platbu teď nelze bezpečně zpracovat (kontrola daňového limitu nebo chybějící údaje). Kontaktuj podporu.');
    const managed=selected.mode==='managed',billingRoute=selected.route;
-   const session=await stripe.checkout.sessions.create({mode:'subscription',customer,integration_identifier:'selfcoach-web-kzmrqfvt',
+   const session=await stripe.checkout.sessions.create({mode:'subscription',customer,locale,integration_identifier:'selfcoach-web-kzmrqfvt',
     line_items:[{price:price.id,quantity:1}],client_reference_id:uid,metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState},
     billing_address_collection:'required',customer_update:{address:'auto',name:'auto'},name_collection:{individual:{enabled:true,optional:false},business:{enabled:true,optional:true}},
     managed_payments:{enabled:managed}, // Explicit country-specific server decision.

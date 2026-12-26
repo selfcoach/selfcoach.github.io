@@ -3056,7 +3056,11 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const noteWrap = document.getElementById('modal-note-wrap');
       if (workout.note&&!isDemoRace(workout)) {
         noteWrap.style.display = 'block';
-        noteWrap.innerHTML = `<strong class="text-white">Poznámka trenéra:</strong> ${workout.note}`;
+        noteWrap.replaceChildren();
+        const label=document.createElement('strong');label.className='text-white';label.textContent='Poznámka trenéra:';
+        const note=document.createElement('span');note.textContent=' '+workout.note;
+        if(workout.note!==recommendedItem(workout.id)?.note)note.setAttribute('data-no-i18n','');
+        noteWrap.appendChild(label);noteWrap.appendChild(note);
       } else if (workout.discipline === 'strength') {
         noteWrap.style.display = 'block';
         noteWrap.innerHTML = `<strong class="text-white">Tip:</strong> Těžkou sílu nohou nedávej den před VO2max ani před dlouhým víkendovým tréninkem.`;
@@ -3823,7 +3827,7 @@ async function loadAccountLanguage(account){
  }catch{if(token===languageAccountVersion&&user?.uid===uid)languageSyncStatus(true);}
 }
 let billingAccess=null,billingBusy=false,billingRefreshId=0,billingError='',billingPerf=0,lastEditAllowed=false,lastPlanVisible=null,loadingAccount=false,billingExpiryTimer;
-const billingDate=ms=>new Intl.DateTimeFormat(window.SelfcoachI18n?.language==='en'?'en-GB':'cs-CZ',{dateStyle:'medium',timeStyle:'short'}).format(new Date(ms));
+const billingDate=ms=>new Intl.DateTimeFormat('cs-CZ',{dateStyle:'medium',timeStyle:'short'}).format(new Date(ms));
 function hasAccess(){return !!billingAccess?.active&&billingAccess.accessUntil>billingAccess.serverNow+(performance.now()-billingPerf);}
 // SELFCOACH_PAID_PLAN_GATE_V2
 window.selfcoachCanEditPlan=()=>!!user&&ready&&user.emailVerified&&hasAccess();
@@ -3848,7 +3852,7 @@ async function billingCall(route,body={},account=user){
  // Keep the existing GitHub Pages domain; authentication tokens are sent only to our own Firebase function.
  const SELFCOACH_LIVE_BILLING_V1='https://europe-west1-selfcoach-b0622.cloudfunctions.net/billing';
  const billingBase=location.origin==='https://selfcoach.github.io'?SELFCOACH_LIVE_BILLING_V1:'/api/billing';
- const resp=await fetch(billingBase+'/'+route,{method:'POST',headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});
+ const resp=await fetch(billingBase+'/'+route,{method:'POST',headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify({language:window.SelfcoachI18n?.language||'cs',...body}),cache:'no-store'});
  let data;try{data=await resp.json();}catch{throw Error('Platby nejsou na této adrese dostupné.');}
  if(!resp.ok)throw Error(data.error||'Předplatné se nepodařilo ověřit.');
  return data;
@@ -3939,7 +3943,7 @@ wd.addEventListener('cancel',e=>{if(withdrawalBusy)e.preventDefault();});
 el('withdrawal-login').onclick=()=>{requestedWithdrawal=true;wd.close();window.selfcoachOpenAccount('login');};
 el('withdrawal-form').onsubmit=e=>{
  e.preventDefault();if(!user?.emailVerified||!el('withdrawal-form').reportValidity())return;
- withdrawalPayload={name:el('withdrawal-name').value.trim(),contract:el('withdrawal-contract').value.trim(),requestId:crypto.randomUUID(),confirm:true};
+ withdrawalPayload={name:el('withdrawal-name').value.trim(),contract:el('withdrawal-contract').value.trim(),requestId:crypto.randomUUID(),confirm:true,language:window.SelfcoachI18n?.language||'cs'};
  el('withdrawal-summary').textContent=withdrawalPayload.name+'\n'+user.email+'\n'+withdrawalPayload.contract;
  el('withdrawal-form').hidden=true;el('withdrawal-confirm').hidden=false;
 };
@@ -3961,7 +3965,7 @@ async function submitWithdrawal(){
 el('withdrawal-submit').onclick=el('withdrawal-resend').onclick=submitWithdrawal;
 el('withdrawal-download').onclick=()=>{
  if(!withdrawalReceipt)return;const url=URL.createObjectURL(new Blob([withdrawalReceipt.text],{type:'text/plain;charset=utf-8'}));
- const a=document.createElement('a');a.href=url;a.download='selfcoach-odstoupeni-'+withdrawalReceipt.reference+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const a=document.createElement('a');a.href=url;a.download=(withdrawalReceipt.language==='en'?'selfcoach-withdrawal-':'selfcoach-odstoupeni-')+withdrawalReceipt.reference+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 let requestedWithdrawal=new URLSearchParams(location.search).has('withdraw');
 el('billing-country').onchange=()=>{el('billing-us-state').value='';billingError='';renderBilling();};
