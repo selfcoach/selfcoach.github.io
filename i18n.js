@@ -4,6 +4,8 @@
 const dictionary = Object.fromEntries(`
 Selfcoach – trénuj podle sebe, týden po týdnu|Selfcoach – train your way, week by week
 Selfcoach – právní informace, platby a cookies|Selfcoach – legal information, payments and cookies
+Specifika & PEAK|Specific work & PEAK
+Jak Selfcoach funguje|How Selfcoach works
 Z1 – horní mez LT1|Z1 – upper LT1 boundary
 Do závodu:|Until race day:
 Do cílového data:|Until your goal:
@@ -932,7 +934,14 @@ function translateText(node){
  saved.set(node,{raw,last:next});
  if(node.data!==next)node.data=next;
 }
-const names=['title','aria-label','placeholder','label','content'];
+const names=['title','aria-label','placeholder','label','content','href'];
+function localizedHref(url){
+ if(language!=='en'||!/^mailto:vlastikdesign@gmail\.com\?subject=/.test(url))return url;
+ if(!url.includes('Odstoupen'))return url;
+ const subject=encodeURIComponent('Withdrawal from Selfcoach contract');
+ const body=encodeURIComponent('I hereby give notice that I withdraw from my contract for the provision of the Selfcoach service.\n\nName:\nAccount email:\nOrder date:\nDate:\n');
+ return 'mailto:vlastikdesign@gmail.com?subject='+subject+(url.includes('&body=')?'&body='+body:'');
+}
 function translateAttrs(el){
  if(el.closest('[data-no-i18n],script,style,svg'))return;
  const isCountry=el.tagName==='OPTION'&&el.parentElement?.id==='billing-country'&&el.value;
@@ -947,8 +956,8 @@ function translateAttrs(el){
  const records=attrs.get(el)||{};
  for(const a of names){
   if(a==='content'&&!(el.tagName==='META'&&['description','og:description','og:title'].includes(el.getAttribute('name')||el.getAttribute('property'))))continue;
-  const val=el.getAttribute(a);if(val===null)continue;
-  const prev=records[a],raw=prev&&val===prev.last?prev.raw:val,next=trans(raw);
+  const val=el.getAttribute(a);if(val===null||a==='href'&&!val.startsWith('mailto:'))continue;
+  const prev=records[a],raw=prev&&val===prev.last?prev.raw:val,next=a==='href'?localizedHref(raw):trans(raw);
   records[a]={raw,last:next};if(val!==next)el.setAttribute(a,next);
  }
  attrs.set(el,records);
