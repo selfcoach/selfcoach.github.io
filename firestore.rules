@@ -18,6 +18,13 @@ service cloud.firestore {
     && request.resource.data.revision > 0
     && request.resource.data.updatedAt == request.time;
   }
+  // Account preferences are available even if a trial or paid plan has expired.
+  match /preferences/{uid} {
+   allow get: if owner(uid);
+   allow create, update: if owner(uid)
+    && request.resource.data.keys().hasOnly(['language'])
+    && request.resource.data.language in ['cs','en'];
+  }
   match /billing/{uid} { allow read, write: if false; }
   match /stripeCustomers/{id} { allow read, write: if false; }
  }

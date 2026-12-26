@@ -1,0 +1,60 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const root=path.join(__dirname,'..'),source=f=>fs.readFileSync(path.join(root,f),'utf8');
+test('English UI and workout terminology, with no change to IDs or durations',()=>{
+ const i=require('../i18n.js');
+ assert.equal(i.english('Trénuj podle sebe.'),'Train your way.');
+ assert.equal(i.english('Ukázkový tréninkový plán'),'Sample training plan');
+ assert.equal(i.english('Rozšířené nastavení validátoru'),'Advanced validator settings');
+ assert.equal(i.english('Z1 – horní mez LT1'),'Z1 – upper LT1 boundary');
+ assert.match(i.english('4 cviky (2 nohy + 2 ruce) × 3 série = 12 sérií, 10–12 op., 1–2 op. před selháním, pauza 2–3 min.'),/12 sets/);
+ assert.equal(i.english('w-123-45'), 'w-123-45');
+ assert.match(i.english('Kolo Z2 – práh'),/Bike/);
+});
+test('Guest first visit, browser persistence and reversible display translation',()=>{
+ const local=new Map(), listeners={}, buttons=['cs','en'].map(lang=>({dataset:{language:lang},setAttribute(k,v){this[k]=v}}));
+ const dialog={open:false,showModal(){this.open=true},close(){this.open=false},addEventListener(){}};
+ const node={nodeType:3,data:'Ukázkový tréninkový plán',parentElement:{closest:()=>null}};
+ const doc={documentElement:{nodeType:9,childNodes:[node]},querySelectorAll:()=>buttons,getElementById:id=>id==='language-dialog'?dialog:null,addEventListener:(e,fn)=>listeners[e]=fn};
+ const env={document:doc,navigator:{language:'en-GB'},localStorage:{getItem:k=>local.get(k),setItem:(k,v)=>local.set(k,v)},MutationObserver:class{disconnect(){} observe(){}}};
+ vm.runInNewContext(source('i18n.js'),env);listeners.DOMContentLoaded();
+ assert.equal(dialog.open,true);assert.equal(node.data,'Sample training plan');
+ listeners.click({target:{closest:()=>buttons[0]}});
+ assert.equal(dialog.open,false);assert.equal(doc.documentElement.lang,'cs');assert.equal(node.data,'Ukázkový tréninkový plán');
+ assert.equal(local.get('selfcoach:language:v1'),'cs');assert.equal(buttons[0]['aria-pressed'],'true');
+ listeners.click({target:{closest:()=>buttons[1]}});
+ assert.equal(doc.documentElement.lang,'en');assert.equal(node.data,'Sample training plan');
+ vm.runInNewContext(source('i18n.js'),env);listeners.DOMContentLoaded();
+ assert.equal(dialog.open,false);assert.equal(doc.documentElement.lang,'en');
+});
+test('Independent account preferences work without a paid entitlement',async()=>{
+ const html=source('index.html');
+ const code=html.slice(html.indexOf('let languageAccountVersion=0,'),html.indexOf('let billingAccess=null,'));
+ const local=new Map(),docs=new Map([['first',{language:'cs'}]]),status={hidden:true};
+ const storage={getItem:k=>local.get(k),setItem:(k,v)=>local.set(k,v),removeItem:k=>local.delete(k)};
+ const i={language:'en',generation:0,supported:l=>['cs','en'].includes(l),set(l){this.language=l;this.generation++}};
+ const ctx={el:()=>status,window:{SelfcoachI18n:i},auth:{},db:{},localStorage:storage,sessionStorage:storage,user:null,
+  api:{doc:(db,col,uid)=>{assert.equal(col,'preferences');return uid},setDoc:async(uid,data)=>docs.set(uid,data),getDocFromServer:async uid=>({exists:()=>docs.has(uid),data:()=>docs.get(uid)})}};
+ vm.createContext(ctx);
+ vm.runInContext(code,ctx);
+ const run=expr=>vm.runInContext(expr,ctx);
+ ctx.user={uid:'first',emailVerified:true};await run('loadAccountLanguage(user)');
+ assert.equal(i.language,'cs');assert.equal(ctx.auth.languageCode,'cs');
+ await run("saveAccountLanguage('en')");
+ assert.equal(docs.get('first').language,'en');
+ ctx.user={uid:'second',emailVerified:true};i.set('cs');await run('loadAccountLanguage(user)');
+ assert.equal(docs.get('second').language,'cs');assert.equal(docs.get('first').language,'en');
+ ctx.user={uid:'first',emailVerified:true};await run('loadAccountLanguage(user)');
+ assert.equal(i.language,'en');
+ ctx.user={uid:'unverified',emailVerified:false};await run("saveAccountLanguage('en')");
+ assert.equal(docs.has('unverified'),false);
+ const rules=source('firestore.rules');
+ assert.match(rules,/match \/preferences\/\{uid\} \{\s*allow get: if owner\(uid\);\s*allow create, update: if owner\(uid\)/);
+ assert.match(rules,/hasOnly\(\['language'\]\)[\s\S]*language in \['cs','en'\]/);
+});
+test('Both pages load shared language module, both hosting packages include it',()=>{
+ for(const file of ['index.html','legal.template.html'])assert.match(source(file),/src="\.\/i18n\.js"/);
+ for(const file of ['scripts/prepare-live.cjs','scripts/stage-hosting.cjs'])assert.match(source(file),/i18n\.js/);
+});

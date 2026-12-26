@@ -58,6 +58,7 @@ if(fs.existsSync(legalPath)){
 
 }else if(['hosting','enable','rules','hosting-update','access-update'].includes(mode))throw Error('Before public hosting/activation, add approved legal.html with actual seller identity, consumer terms and privacy information.');
 fs.writeFileSync(path.join(dir,'public','index.html'),html);
+fs.copyFileSync(path.join(root,'i18n.js'),path.join(dir,'public','i18n.js'));
 if(mode==='hosting-update'){delete cfg.functions;delete cfg.firestore;fs.rmSync(path.join(dir,'functions'),{recursive:true,force:true});fs.rmSync(path.join(dir,'firestore.rules'),{force:true});}
 fs.writeFileSync(path.join(dir,'firebase.json'),JSON.stringify(cfg,null,2)+'\n');
 fs.writeFileSync(path.join(dir,'.firebaserc'),JSON.stringify({projects:{default:'selfcoach-b0622'}},null,2)+'\n');
