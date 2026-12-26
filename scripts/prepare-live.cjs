@@ -1,6 +1,6 @@
 'use strict';
 // Build the production release without putting customer data or secrets in the bundle.
-const fs=require('node:fs'),path=require('node:path');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const root=path.resolve(__dirname,'..'),[out,mode]=process.argv.slice(2);
 if(!out||!['bootstrap','hosting','enable','rules','hosting-update','access-update'].includes(mode))throw Error('Use bootstrap, hosting, enable, rules, hosting-update or access-update.');
 const dir=path.resolve(out);
@@ -37,7 +37,10 @@ delete hc.predeploy;
 hc.site='selfcoach-b0622';
 cfg.hosting=hc;
 fs.mkdirSync(path.join(dir,'public'),{recursive:true});
-let html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const translations=fs.readFileSync(path.join(root,'i18n.js'));
+const translationAsset='i18n-'+crypto.createHash('sha256').update(translations).digest('hex').slice(0,16)+'.js';
+const versionTranslations=s=>replaceOne(s,'src="./i18n.js"','src="./'+translationAsset+'"');
+let html=versionTranslations(fs.readFileSync(path.join(root,'index.html'),'utf8'));
 html=html.replaceAll('https://selfcoach.github.io/',origin+'/').replaceAll('>selfcoach.github.io<','>selfcoach-b0622.web.app<');
 html=replaceOne(html,"const billingBase=location.origin==='https://selfcoach.github.io'?SELFCOACH_LIVE_BILLING_V1:'/api/billing';","const billingBase='/api/billing';");
 html=replaceOne(html,'<head>','<head>\n<script>if(location.hostname==="selfcoach-b0622.firebaseapp.com"&&location.pathname==="/"){location.replace("https://selfcoach-b0622.web.app"+location.pathname+location.search+location.hash);}</script>');
@@ -46,7 +49,7 @@ const legalPath=path.join(root,'legal.html');
 if(fs.existsSync(legalPath)){
  const legal=fs.readFileSync(legalPath,'utf8');
  if(!legal.includes('SELFCOACH_PUBLIC_TERMS_V1')||!legal.includes('SELFCOACH_TERMS_PAID_PLAN_V2')||/__(MERCHANT_[A-Z_]+|SUPPORT_PHONE)__/.test(legal)||/\[DOPLNIT[^\]]*\]/i.test(legal))throw Error('Incomplete merchant terms; do not activate.');
- fs.writeFileSync(path.join(dir,'public','legal.html'),legal);
+ fs.writeFileSync(path.join(dir,'public','legal.html'),versionTranslations(legal));
  html=replaceOne(html,'<footer class="border-t border-white/10 py-6 text-center text-xs text-doksy-muted">','<footer class="border-t border-white/10 py-6 text-center text-xs text-doksy-muted"><nav aria-label="Právní informace" class="mb-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 px-4 text-sm text-doksy-secondary"><a class="underline hover:text-white" href="/legal.html#podminky">Obchodní podmínky</a><a class="underline hover:text-white" href="/legal.html#platby">Platby a předplatné</a><a class="underline hover:text-white" href="/legal.html#odstoupeni">Odstoupení a reklamace</a><a class="underline hover:text-white" href="/legal.html#soukromi">Soukromí</a><a class="underline hover:text-white" href="/legal.html#cookies">Cookies</a><a class="underline hover:text-white" href="/legal.html#provozovatel">Kontakt</a></nav>');
  html=replaceOne(html,'<a id="validator-nav"','<a id="legal-nav" href="/legal.html" class="rounded-lg border border-white/15 bg-doksy-panel px-3 py-1.5 text-xs font-semibold text-doksy-secondary transition hover:border-doksy-red/60 hover:text-white">Právní informace</a><a id="validator-nav"');
  html=replaceOne(html,'Platba se provádí bezpečně přes Stripe.','<a class="underline" href="/legal.html">Obchodní podmínky</a> · Platba se provádí bezpečně přes Stripe.');
@@ -58,7 +61,8 @@ if(fs.existsSync(legalPath)){
 
 }else if(['hosting','enable','rules','hosting-update','access-update'].includes(mode))throw Error('Before public hosting/activation, add approved legal.html with actual seller identity, consumer terms and privacy information.');
 fs.writeFileSync(path.join(dir,'public','index.html'),html);
-fs.copyFileSync(path.join(root,'i18n.js'),path.join(dir,'public','i18n.js'));
+fs.writeFileSync(path.join(dir,'public','i18n.js'),translations);
+fs.writeFileSync(path.join(dir,'public',translationAsset),translations);
 if(mode==='hosting-update'){delete cfg.functions;delete cfg.firestore;fs.rmSync(path.join(dir,'functions'),{recursive:true,force:true});fs.rmSync(path.join(dir,'firestore.rules'),{force:true});}
 fs.writeFileSync(path.join(dir,'firebase.json'),JSON.stringify(cfg,null,2)+'\n');
 fs.writeFileSync(path.join(dir,'.firebaserc'),JSON.stringify({projects:{default:'selfcoach-b0622'}},null,2)+'\n');
