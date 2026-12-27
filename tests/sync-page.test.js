@@ -6,8 +6,11 @@ const root=path.join(__dirname,'..'),src=f=>fs.readFileSync(path.join(root,f),'u
 test('Public sync page announces future Garmin and Strava integrations without connecting accounts',()=>{
  const html=src('sync.template.html'),i=require('../i18n.js');
  assert.match(html,/<section class="hero"[\s\S]*?<div class="integration-status" role="status">Připravujeme<\/div>\s*<h1/);
- for(const id of ['garmin-title','strava-title','sync-setup-title','provozovatel'])assert.match(html,new RegExp('id="'+id+'"'));
- assert.match(html,/href="#importovana-data"/);
+ for(const id of ['garmin-title','strava-title','sync-setup-title'])assert.match(html,new RegExp('id="'+id+'"'));
+ assert.match(html,/<footer[\s\S]*?href="\/legal.html#importovana-data"/);
+ assert.equal((html.match(/href="\/legal.html[^"]*"/g)||[]).length,1);
+ assert.doesNotMatch(html,/id="importovana-data"|SELFCOACH_IMPORT_PRIVACY/);
+ assert.match(html,/<ol>[\s\S]*?Vyberete Garmin Connect nebo Stravu/);
  assert.match(html,/Propojení zatím nelze aktivovat/);
  assert.match(html,/bez nutnosti používat Stravu/);
  assert.doesNotMatch(html,/<(?:iframe|form|input|img)\b/i);
@@ -19,7 +22,7 @@ test('Public sync page announces future Garmin and Strava integrations without c
  assert.equal(i.english('Synchronizace s dalšími aplikacemi'),'Sync with other apps');
  assert.equal(i.english('Více o synchronizaci'),'Learn more about sync');
 });
-test('Production build serves both pages with canonical terms, visible mobile navigation and common translations',()=>{
+test('Production build keeps imported-data terms only on legal page, with visible navigation and common translations',()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'selfcoach-sync-test-'));
  try{
   for(const name of ['scripts/prepare-live.cjs','firebase.json','firestore.rules','index.html','i18n.js','sync.template.html','functions/index.js','functions/entitlements.js','functions/country-policy.js','functions/country-policy.json','functions/package.json']){
@@ -30,9 +33,14 @@ test('Production build serves both pages with canonical terms, visible mobile na
   const built=f=>fs.readFileSync(path.join(tmp,'out','public',f),'utf8');
   const sync=built('sync.html'),legal=built('legal.html'),index=built('index.html');
   const section=s=>s.match(/<section id="importovana-data"[^>]*>[\s\S]*?<\/section>/)?.[0];
-  assert.ok(section(sync)&&section(legal));
-  const canonical=section(src('legal.template.html')).replace('<div class="integration-status" role="status">Připravujeme</div>','').replace('href="#soukromi"','href="/legal.html#soukromi"');
-  assert.equal(section(sync),canonical);
+  assert.ok(section(legal));
+  assert.equal(section(sync),undefined);
+  assert.equal((legal.match(/id="importovana-data"/g)||[]).length,1);
+  assert.match(legal,/href="#importovana-data"/);
+  assert.equal(section(legal),section(src('legal.template.html')).replace('<h2 id="importovana-data-title">Podmínky zpracování importovaných dat (další aplikace)</h2>','<h2 id="importovana-data-title">Podmínky zpracování importovaných dat (další aplikace)</h2><p><a href="/sync.html">Synchronizace s dalšími aplikacemi</a></p>'));
+  assert.match(sync,/<footer[\s\S]*?href="\/legal.html#importovana-data"/);
+  assert.equal((sync.match(/href="\/legal.html[^"]*"/g)||[]).length,1);
+  assert.doesNotMatch(sync,/Podmínky zpracování importovaných dat \(další aplikace\)|nejdéle 7 dní|do 48 hodin|do 30 dnů/);
   assert.match(legal,/href="\/sync.html"/);
   assert.match(index,/<a id="sync-nav" href="\/sync.html"/);
   assert.match(index,/#header-actions #sync-nav\{display:flex;grid-column:1\/-1/);
