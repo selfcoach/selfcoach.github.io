@@ -10,7 +10,7 @@ test('Prospective imported-data terms start with coming soon, are navigable and 
  assert.match(section,/^\s*<div class="integration-status"[^>]*>Připravujeme<\/div>/);
  assert.match(section,/zatím není aktivní ani schválené/);
  assert.match(legal,/href="#importovana-data"/);
- assert.match(src('scripts/prepare-live.cjs'),/href="\/legal.html#importovana-data"/);
+ assert.match(src('scripts/prepare-live.cjs'),/href="\/sync.html"/);
  assert.match(section,/bez podmínky placeného tarifu Selfcoach/);
  assert.match(section,/nejdéle 7 dní/);
  assert.match(section,/do 48 hodin/);
