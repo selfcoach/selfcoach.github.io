@@ -1151,6 +1151,27 @@ Object.assign(dictionary,{
 for(const [cs,en] of Object.entries(multisportText))if(!Object.hasOwn(phrases,cs))phrases[cs]=en;
 const norm=s=>s.trim().replace(/\s+/gu,' ');
 const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+Object.assign(dictionary,{
+  "Synchronizace s aplikacemi | Selfcoach": "App integrations | Selfcoach",
+  "Připravujeme propojení Selfcoach s Garmin Connect a Stravou.": "Selfcoach integrations with Garmin Connect and Strava are coming soon.",
+  "Synchronizace": "Sync",
+  "Synchronizace s dalšími aplikacemi": "Sync with other apps",
+  "Chystáme propojení Selfcoach s Garmin Connect a Stravou, aby bylo jednodušší evidovat dokončené tréninky a pracovat s vlastním plánem.": "We are preparing integrations with Garmin Connect and Strava to make it easier to track completed workouts and manage your training plan.",
+  "Jak budeme zpracovávat vaše data": "How we will process your data",
+  "Připravovaná propojení": "Upcoming integrations",
+  "Plánované funkce:": "Planned features:",
+  "Import dokončených aktivit přímo z Garmin Connect, bez nutnosti používat Stravu.": "Import completed activities directly from Garmin Connect without needing Strava.",
+  "Přiřazení dokončených aktivit k tréninkovému plánu.": "Match completed activities to your training plan.",
+  "Odesílání naplánovaných tréninků do kompatibilních zařízení Garmin.": "Send scheduled workouts to compatible Garmin devices.",
+  "Import vlastních dokončených aktivit ze Stravy.": "Import your own completed activities from Strava.",
+  "Přiřazení aktivit k plánovaným tréninkům bez ručního přepisování.": "Match activities to scheduled workouts without entering them manually.",
+  "Kontrola duplicit při propojení více služeb.": "Check for duplicates when connecting multiple services.",
+  "Jak propojení nastavíte": "How to set up your integrations",
+  "Po spuštění zde najdete návod, možnost připojit jednotlivé účty a nastavení synchronizace včetně odpojení služeb.": "Once available, this page will include instructions, account connections, and sync settings, including disconnecting services.",
+  "Propojení zatím nelze aktivovat. Dostupnost uvedených funkcí závisí na schválení příslušnými poskytovateli.": "Integrations cannot be activated yet. The availability of these features depends on approval by the respective providers.",
+  "Propojení s Garmin Connect a Stravou.": "Integration with Garmin Connect and Strava.",
+  "Více o synchronizaci": "Learn more about sync"
+});
 const replacements=Object.entries(phrases).sort((a,b)=>b[0].length-a[0].length);
 // Non-word boundaries keep email addresses, IDs, units and arbitrary substrings intact.
 const lookup=new Map(replacements);
@@ -1250,7 +1271,7 @@ function set(lang,{persist=true,notify=true}={}){
  apply();const modal=root.document?.getElementById('language-dialog');if(modal?.open)modal.close();
  if(notify){
   // Legal pages have no authenticated SDK; carry an explicit choice back to the same account in this tab.
-  try{const uid=root.sessionStorage?.getItem('selfcoach:language:tab-account');if(uid&&!listener&&root.document?.getElementById('podminky'))root.sessionStorage.setItem('selfcoach:language:legal:'+uid,lang);}catch{}
+  try{const uid=root.sessionStorage?.getItem('selfcoach:language:tab-account');if(uid&&!listener&&(root.document?.getElementById('podminky')||root.document?.getElementById('sync-title')))root.sessionStorage.setItem('selfcoach:language:legal:'+uid,lang);}catch{}
   listener?.(lang);if(root.dispatchEvent)root.dispatchEvent(new CustomEvent('selfcoach-language-change',{detail:lang}));
  }
 }
