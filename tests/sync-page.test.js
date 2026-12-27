@@ -41,5 +41,13 @@ test('Production build serves both pages with canonical terms, visible mobile na
   const asset=s=>s.match(/src="\.\/(i18n-[a-f0-9]+\.js)"/)?.[1];
   assert.ok(asset(sync));assert.equal(asset(sync),asset(legal));assert.equal(asset(sync),asset(index));assert.ok(built(asset(sync)).includes('Sync with other apps'));
   assert.doesNotMatch(sync,/TEST FIXTURE|__MERCHANT_|SELFCOACH_IMPORT_PRIVACY/);
+  assert.match(index,/href="https:\/\/selfcoachendurance\.eu\/"[^>]*>selfcoachendurance\.eu<\/a>/);
+  assert.match(legal,/href="https:\/\/selfcoachendurance\.eu\/">selfcoachendurance\.eu<\/a>/);
+  const backend=fs.readFileSync(path.join(tmp,'out','functions','index.js'),'utf8');
+  assert.match(backend,/cors:\['https:\/\/selfcoach-b0622\.web\.app','https:\/\/selfcoachendurance\.eu'\]/);
+  assert.match(backend,/return_url:returnOrigin/);
+  assert.match(backend,/success_url:returnOrigin/);
+  assert.match(index,/authDomain:"selfcoach-b0622\.firebaseapp\.com"/);
+
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
