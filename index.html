@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Selfcoach – trénuj podle sebe, týden po týdnu</title>
-  <meta name="description" content="Dlouhodobý tréninkový plán pro triatlon, který se přizpůsobí tvému životu. Jednotlivé dny si řídíš sám, Selfcoach hlídá týdenní objem a rozložení tréninků. 30 dní zdarma." />
+  <meta name="description" content="Dlouhodobý tréninkový plán pro triatlon, cyklistiku a běh, který se přizpůsobí tvému životu. Jednotlivé dny si řídíš sám, Selfcoach hlídá týdenní objem a rozložení tréninků. 30 dní zdarma." />
 
   <!-- Google Fonts: Barlow Condensed (sportovní nadpisy/čísla) & Inter (čitelnost) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -387,6 +387,7 @@
       #phase-tabs{scroll-snap-type:x proximity}
       #phase-tabs button{scroll-snap-align:start}
       #phase-tabs button[aria-current="true"]{scroll-snap-align:start}
+      .filter-btn[hidden]{display:none!important}
       .filter-btn,#btn-reset-phase,#validator-enable-all,#validator-disable-all,#validator-volume-link,#validator-page button{min-height:44px;font-size:13px}
       #validator-page label{min-height:54px}
       #validator-page input[type="checkbox"]{width:20px;height:20px}
@@ -584,7 +585,7 @@
 
     <section id="guest-welcome" aria-labelledby="guest-welcome-title">
       <div class="guest-welcome-main">
-        <p class="guest-eyebrow">Tréninkový plánovač pro triatlon</p>
+        <p class="guest-eyebrow">Tréninkový plánovač pro triatlon, cyklistiku a běh</p>
         <h2 id="guest-welcome-title">Trénuj podle sebe.<span>Týden po týdnu.</span></h2>
         <p class="guest-welcome-copy">Ani sebelepší a drahý plán od osobního trenéra ti nepomůže, pokud se nevejde do tvého života mimo sport. <strong>Klíčem k dlouhodobému úspěchu je trénink, který dokážeš zvládat týden po týdnu.</strong></p>
         <p class="guest-welcome-copy">Selfcoach ti dá dlouhodobou strukturu přípravy a povede tě k cíli. Jednotlivé dny si přizpůsobíš podle práce, rodiny a regenerace — svůj život znáš nejlépe ty. My pohlídáme týdenní objem a rozložení tréninků.</p>
@@ -602,7 +603,7 @@
       <div class="guest-principles" aria-label="Jak Selfcoach funguje">
         <div class="guest-principle">
           <h3>My ti dáme dlouhodobý směr</h3>
-          <p>Vyber svůj cíl a průměrný týdenní objem. Selfcoach sestaví strukturovanou přípravu až k cílovému datu.</p>
+          <p>Vyber disciplínu, svůj cíl a průměrný týdenní objem. Selfcoach sestaví strukturovanou přípravu až k cílovému datu.</p>
         </div>
         <div class="guest-principle">
           <h3>Každý den si řídíš ty</h3>
@@ -625,9 +626,9 @@
           <div class="mb-2 flex flex-wrap items-center gap-2">
             <p class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-doksy-red">
               <span class="inline-block h-[2px] w-6 bg-doksy-red"></span>
-              Moderní periodizace pro hobby triatlonistu
+              Moderní periodizace pro vytrvalostní sportovce
             </p>
-            <span id="guest-demo-label">TESTOVACÍ PLÁN</span>
+            <span id="guest-demo-label">TESTOVACÍ PLÁN – TRIATLON</span>
           </div>
           <h1 id="plan-hero-title" class="font-display text-4xl font-extrabold uppercase tracking-wide text-white sm:text-5xl">
             Ukázkový tréninkový plán
@@ -825,7 +826,7 @@
           </div>
           <div class="rounded-lg border-l-2 border-white bg-[#16161d] px-3 py-2">
             <strong class="text-white">Z2 · Práh / FTP (mezi LT1 a LT2)</strong>
-            <p class="mt-0.5 text-xs">Delší intervaly: FTP na kole, tempo 10 km–HM v běhu, CSS v plavání.</p>
+            <p id="sport-zone-guide" class="mt-0.5 text-xs">Delší intervaly: FTP na kole, tempo 10 km–HM v běhu, CSS v plavání.</p>
           </div>
           <div class="rounded-lg border-l-2 border-doksy-red bg-doksy-cardZ3 px-3 py-2">
             <strong class="text-white">Z3 · VO2max (&gt; LT2)</strong>
@@ -1018,6 +1019,335 @@
     /* ---------------------------------------------------------
        1. KONSTANTY A IKONY (Čisté inline SVG, bez externích závislostí)
        --------------------------------------------------------- */
+/* Shared calendar/periodisation, sport-specific configuration and deterministic prescriptions.
+   Frozen algorithm version: 6-multisport. Older triathlon settings continue to use v4/v5. */
+const SC_SINGLE=(()=>{
+ const sum=a=>a.reduce((s,n)=>s+n,0),floor5=n=>Math.floor(n/5)*5,ceil5=n=>Math.ceil(n/5)*5,round5=n=>Math.round(n/5)*5;
+ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+ const BIKE='cycling_road',RUN='running_endurance',TRI='triathlon';
+ const bikeCurve=[.500,.790,.892,1.041,.743,1.041,1.140,1.239,.843,1.190,1.289,1.388,1.486,.892,1.140,1.239,1.338,.818,.644,.347];
+ const runCurve=[.680,.880,.960,1.040,.820,1.060,1.120,1.180,.900,1.180,1.220,1.250,1.270,.920,1.160,1.200,1.160,.880,.700,.420];
+ // Tier: days, strength minutes, strength count in Base/Build, scales, [block min,max,session,week] for LT1,Z2,Z3, long [min,max,share,floor], daily yellow.
+ const b={
+  5: [4,35,1,[.55,.58,.65],[[10,20,35,45],[6,20,24,36],[3,4,12,16]],[90,120,.40,80],255],
+  7: [5,30,2,[.72,.76,.80],[[10,25,45,65],[6,20,32,50],[3,5,16,20]],[120,150,.38,100],255],
+  10:[6,40,2,[1,1,1],[[12,30,60,90],[6,20,40,72],[3,5,20,32]],[165,210,.35,125],255],
+  12:[6,40,2,[1.18,1.15,1.12],[[15,35,70,105],[8,25,50,84],[3,5,24,36]],[195,240,.34,154],270],
+  15:[6,45,2,[1.42,1.35,1.25],[[15,40,85,125],[8,30,60,96],[3,5,28,42]],[240,300,.32,194],315],
+  17:[6,45,2,[1.60,1.50,1.38],[[20,45,95,140],[10,30,65,108],[3,5,30,48]],[270,330,.30,223],345]
+ };
+ const r={
+  3.5:[4,30,1,[.55,.55,.65],[[8,12,24,30],[4,10,18,22],[2,3,10,12]],[55,75,.30,50],0],
+  5:[5,35,1,[.78,.78,.80],[[8,15,30,42],[6,12,26,30],[3,4,14,16]],[75,95,.29,65],0],
+  7:[6,30,2,[1,1,1],[[10,20,40,60],[6,15,36,42],[3,5,20,20]],[95,120,.27,80],0],
+  8.5:[6,30,2,[1.15,1.14,1.12],[[10,22,45,70],[6,18,40,50],[3,5,22,26]],[110,135,.26,95],0],
+  10:[6,35,2,[1.30,1.28,1.22],[[12,25,52,80],[6,20,45,60],[3,5,24,32]],[125,150,.25,110],0],
+  12:[6,40,2,[1.45,1.42,1.32],[[12,28,60,95],[8,22,50,72],[3,5,26,36]],[135,165,.24,128],0]
+ };
+ const profiles={
+  [BIKE]:{label:'Cyklistika',sport:'bike',tiers:b,curve:bikeCurve,peak:1.486,baseline:.75,ratio:.24},
+  [RUN]:{label:'Běh',sport:'run',tiers:r,curve:runCurve,peak:1.27,baseline:.80,ratio:.20}
+ };
+ const profile=s=>profiles[s]||null;
+ const tiers=s=>profile(s)?Object.keys(profile(s).tiers).map(Number).sort((a,b)=>a-b):[5,7,10,12,15,17];
+ const name=s=>profile(s)?.label||'Triatlon';
+ const zoneIndex=z=>['LT1','Z2','Z3'].indexOf(z);
+ const minBaseline=(s,t)=>Math.ceil(t*(profile(s)?.baseline||0)*10-1e-8)/10;
+ const tierData=(s,t)=>profile(s)?.tiers[t];
+ const reference={
+  [BIKE]:[[],[['LT1',2,18],['Z3',4,3]],[['LT1',2,20],['Z3',5,3]],[['Z2',2,12],['Z3',4,4],['LT1',2,22]],[['LT1',2,15]],[['Z2',3,10],['Z3',4,4]],[['Z2',3,12],['Z3',5,4]],[['Z2',4,10],['Z3',5,4],['LT1',2,25]],[['Z2',2,10]],[['Z2',3,12],['Z3',4,4],['LT1',2,25]],[['Z2',3,12],['Z3',4,4],['Z2',2,16]],[['Z2',3,12],['Z3',5,4],['Z2',2,18]],[['Z2',3,10],['Z3',5,4],['Z2',2,20]],[['Z2',2,12]],[['Z2',2,18],['Z3',4,4]],[['Z2',2,15],['Z3',4,5],['Z2',2,18]],[['Z2',2,15],['Z3',3,4],['LT1',2,25]],[['Z2',2,10]],[['Z2',2,8],['Z3',3,3]],[['Z2',2,4]]],
+  [RUN]:[[],[['LT1',2,10],['Z3',4,3]],[['LT1',2,12],['Z3',5,3]],[['LT1',2,15],['Z3',4,4]],[['LT1',2,10]],[['Z2',3,8],['Z3',4,3]],[['Z2',3,10],['Z3',5,3]],[['Z2',3,11],['Z3',4,4]],[['Z2',2,8]],[['Z2',3,10],['Z3',4,4],['LT1',2,15]],[['Z2',3,12],['Z3',5,3],['LT1',2,16]],[['Z2',2,15],['Z3',4,4],['LT1',2,18]],[['Z2',3,12],['Z3',5,4],['LT1',2,20]],[['Z2',2,10]],[['Z2',3,10],['Z3',4,4]],[['Z2',2,15],['Z3',5,3],['LT1',2,15]],[['Z2',2,12],['Z3',3,3],['LT1',2,18]],[['Z2',2,8]],[['Z2',2,6],['Z3',3,3]],[['Z2',2,3]]]
+ };
+ const fmt=n=>String(n).replace('.',',');
+ const durationOf=x=>x.warm+x.cool+x.reps*x.rep+(x.reps-1)*x.rest;
+ function fitInterval(s,t,z,ref,available,weekRemaining=Infinity,{opener=false,scale=true}={}){
+  const td=tierData(s,t),idx=zoneIndex(z),lim=td?.[4][idx];if(!lim)return null;
+  let [min,max,session,weekly]=lim;
+  const factor=scale?td[3][idx]:1;
+  if(opener){min=2;max=s===RUN?3:4;session=8;}
+  const warm=opener?10:s===RUN?12:15,cool=opener?8:s===RUN?8:10,rest=opener?3:z==='Z3'?3:z==='LT1'?s===RUN?3:5:s===RUN?3:4;
+  const desired=Math.min(session,weekly,weekRemaining,Math.round(ref[0]*ref[1]*factor));
+  const minReps=opener?2:z==='Z3'?3:2,desiredRep=clamp(Math.round(ref[1]*(scale?Math.sqrt(factor):1)),min,max);
+  let best=null,score=Infinity;
+  for(let rep=min;rep<=max;rep++)for(let reps=minReps;reps<=10;reps++){
+   const work=reps*rep,x={reps,rep,warm,cool,rest,work,zone:z,opener};
+   if(work>desired||ceil5(durationOf(x))>available)continue;
+   const cost=(desired-work)*3+Math.abs(rep-desiredRep)+.15*Math.abs(reps-ref[0]);
+   if(cost<score){score=cost;best=x;}
+  }
+  return best;
+ }
+ function intervalDetail(s,x){
+  const intensity=x.opener?'krátká aktivace bez únavy':x.zone==='LT1'?'horní mez Z1 (LT1)':x.zone==='Z2'?(s===BIKE?'kontrolovaný práh u FTP':'kontrolovaný práh u LT2'):(s===BIKE?'VO2max, individuálně podle FTP':'VO2max, svižně a kontrolovaně, ne sprint');
+  return x.reps+'×'+fmt(x.rep)+' min; pauza '+fmt(x.rest)+' min, rozcvičení '+x.warm+' min, ukončení '+x.cool+' min. '+intensity+'. Zbývající čas lehce v Z1.';
+ }
+ function strengthDetail(s,zone,t,phase,min,variant=0){
+  const light=zone==='STRENGTH_LIGHT',upper=zone==='UB',sets=light||min<=30?2:3,reps=light?'6–8':phase<=4?'8–12':'6–8';
+  const base=s===RUN?[
+   ['Dřep','rumunský mrtvý tah','výpony lýtek'],['Bulharský dřep','step-up','výpony lýtek'],['Hip thrust','výpony lýtek','výpady']
+  ]:[
+   ['Dřep','rumunský mrtvý tah','výpony lýtek'],['Bulharský dřep','leg press','výpony lýtek'],['Hip thrust','step-up','rumunský mrtvý tah']
+  ];
+  const core=[['Plank','dead bug','přítahy'],['Side plank','antirotace','tlaky'],['Bird dog','stabilizace kyčlí','přítahy']];
+  const choices=zone==='FULL'||light?[...base[variant%3].slice(0,2),core[variant%3][2]]:(upper?core:base)[variant%3];
+  const exercises=choices.slice(0,min<25?2:3);
+  return exercises.join(', ')+'. '+sets+' série × '+reps+' op., '+(light?'lehká zátěž, bez selhání':'2–3 opakování v rezervě')+', pauzy '+(upper?'60–90 s':'2–3 min')+'. Core: 20–40 s nebo 6–10 kontrolovaných opakování. Rozcvičení 5–8 min.';
+ }
+ function easyDetail(s,long=false){return long?(s===RUN?'Dlouhý běh v Z1, konverzační tempo.':'Dlouhá vyjížďka v Z1, plynulé lehké šlapání.'):(s===RUN?'Lehký běh v Z1 pod LT1, konverzační tempo.':'Lehká vytrvalost v Z1 pod LT1, plynulá kadence.');}
+ // Only structured prescriptions are measured; arbitrary user notes are never treated as total time in zone.
+ function parseInterval(detail){
+  if(typeof detail!=='string'||(detail.match(/\d+\s*×\s*\d+(?:[,.]\d+)?\s*min/gi)||[]).length!==1)return null;
+  const m=detail.match(/(\d+)\s*×\s*(\d+(?:[,.]\d+)?)\s*min\s*;\s*pauza\s*(\d+(?:[,.]\d+)?)\s*min,\s*rozcvičení\s*(\d+(?:[,.]\d+)?)\s*min,\s*ukončení\s*(\d+(?:[,.]\d+)?)\s*min/i);
+  if(!m)return null;const [reps,rep,rest,warm,cool]=m.slice(1).map(x=>Number(x.replace(',','.')));
+  return {reps,rep,rest,warm,cool,work:reps*rep,opener:detail.includes('krátká aktivace bez únavy')};
+ }
+ const hard=u=>u.zone==='Z2'||u.zone==='Z3',heavy=u=>u.sport==='strength'&&['HL','FULL'].includes(u.zone);
+ function longThreshold(s,t,week){
+  const p=profile(s),d=tierData(s,t),end=sum(week.workouts.filter(u=>u.sport===p.sport).map(u=>u.durationMin));
+  return Math.max(d[5][3]+(s===RUN&&t===3.5?5:0),ceil5(end*p.ratio));
+ }
+ function validateWeek(week,s,t,rules={},previous=null){
+  const p=profile(s),d=tierData(s,t),run=s===RUN,issues=[];
+  const add=(id,severity,day,message)=>{if(rules[id]!==false)issues.push({id,severity,day,message});};
+  const all=week.workouts,total=sum(all.map(u=>u.durationMin)),target=week.targetMin,th=longThreshold(s,t,week);
+  const isLong=u=>u.sport===p.sport&&(u.durationMin>=th||u.longHint&&u.durationMin>=Math.min(d[5][3],ceil5(total*.18)));
+  const dayInfo=(ws,long=isLong)=>({ws,min:sum(ws.map(u=>u.durationMin)),hl:ws.some(heavy),hard:ws.filter(hard).length,z3:ws.some(u=>u.zone==='Z3'),lt1:ws.some(u=>u.zone==='LT1'),long:ws.some(long),runs:ws.filter(u=>u.sport==='run').length});
+  const by=Array.from({length:7},(_,i)=>dayInfo(all.filter(u=>u.day===i)));
+  if(target===0?total>0:total/target<.8||total/target>1.2)add('weekPlannedVolume','RED',-1,'Týdenní objem mimo 80–120 %.');
+  else if(target&& (total/target<.9||total/target>1.1))add('weekPlannedVolume','YELLOW',-1,'Týdenní objem mimo 90–110 %.');
+  if(week.activeDays.length===7&&!by.some((x,i)=>i!==week.raceDay&&!x.ws.length))add('weekNoRest','RED',-1,'Chybí volný den.');
+  const available=week.activeDays.filter(i=>i!==week.raceDay&&i!==week.restBeforeRace).length;
+  function pair(a,c,i,boundary=false){
+   const prefix=boundary?'Ne → Po: ':'';
+   if(a.hl&&(c.hl||c.hard||c.long))add('nextLegHard','RED',i,prefix+'Těžká síla nohou před klíčovým nebo dlouhým dnem.');
+   if(a.z3&&c.z3)add('nextVo2Vo2','RED',i,prefix+'Z3 dva dny po sobě.');
+   if(a.long&&(c.hl||c.z3))add('nextLongLoad','RED',i,prefix+'Po dlouhém bloku následuje těžká síla nohou nebo Z3.');
+   if(run&&a.long&&(c.lt1||c.hard&&!c.z3))add('runAfterLong','YELLOW',i,prefix+'Po dlouhém běhu následuje LT1 nebo Z2.');
+   if((a.hard||a.hl||a.long)&&(c.hard||c.hl||c.long))add('streakHard','YELLOW',i,prefix+'Náročné dny za sebou.');
+  }
+  if(previous&&previous.num+1===week.num&&rules.crossWeek!==false){
+   const oldTh=longThreshold(s,t,previous),oldTot=sum(previous.workouts.map(u=>u.durationMin));
+   pair(dayInfo(previous.workouts.filter(u=>u.day===6),u=>u.sport===p.sport&&(u.durationMin>=oldTh||u.longHint&&u.durationMin>=Math.min(d[5][3],ceil5(oldTot*.18)))),by[0],0,true);
+  }
+  let streak=0;
+  for(let i=0;i<7;i++){
+   const x=by[i],label=['Po','Út','St','Čt','Pá','So','Ne'][i]+': ';
+   if(x.hl&&x.z3)add('dayLegVo2','RED',i,label+'HL + Z3.');
+   if(x.hl&&x.long)add('dayLegLong','RED',i,label+'HL + dlouhý blok.');
+   if(x.hard>=2)add('dayTwoHard','RED',i,label+'více klíčových jednotek.');
+   if(x.hl&&x.ws.some(u=>u.zone==='Z2'))add('sameDayStrength','YELLOW',i,label+'Z2 + těžká síla: vytrvalost nejdřív, s odstupem alespoň 6 h.');
+   if(!run){
+    if(x.min>Math.floor(d[6]*1.25)||x.min>390&&!x.long)add('dayLoad','RED',i,label+'Příliš vysoký denní objem.');
+    else if(x.min>d[6]||x.ws.length>=3)add('dayLoad','YELLOW',i,label+'Vyšší denní objem nebo počet tréninků.');
+   }else{
+    if(x.runs>=3)add('runImpact','RED',i,label+'Tři nebo více běhů za den.');
+    else if(x.runs>=2&&t<10)add('runImpact','YELLOW',i,label+'Dva běhy za den v nižší objemové kategorii.');
+   }
+   if(available>3&&x.min>=120&&total){
+    const share=x.min/total,y=run?.28:.35,red=run?.33:.45;
+    if(share>red+1e-9)add('dayVolumeShare','RED',i,label+'Příliš velký podíl denního objemu na týdnu: '+Math.round(share*100)+' %.');
+    else if(share>=y)add('dayVolumeShare','YELLOW',i,label+'Vysoký podíl denního objemu na týdnu: '+Math.round(share*100)+' %.');
+   }
+   streak=x.hard||x.long?streak+1:0;
+   if(run&&streak>=3)add('runThreeDemand','RED',i,label+'Tři náročné běžecké dny za sebou.');
+   if(i<6)pair(x,by[i+1],i);
+  }
+  const time={LT1:0,Z2:0,Z3:0},unknown=[];
+  for(const u of all){
+   if(u.sport===p.sport&&isLong(u)){
+    if(run&&(u.durationMin>(t===12?195:180)))add('runLongLimit','RED',u.day,'Dlouhý běh překračuje orientační maximální délku.');
+    else if(run&&u.durationMin>150&&t<=8.5)add('runLongLimit','YELLOW',u.day,'Dlouhý běh přesahuje 150 min.');
+    if(available>3&&total&&u.durationMin/total>d[5][2]+.025)add('singleLongShare','YELLOW',u.day,'Dlouhá jednotka přesahuje doporučený podíl týdne.');
+   }
+   const idx=zoneIndex(u.zone);if(u.sport!==p.sport||idx<0)continue;
+   const x=u.structure||parseInterval(u.detail);
+   if(!x){unknown.push(u);continue;}
+   const [min,max,session]=d[4][idx],work=x.work??x.reps*x.rep;time[u.zone]+=work;
+   if(durationOf(x)>u.durationMin+1e-8)add('intervalFit','RED',u.day,'Intervaly, pauzy a rozcvičení se nevejdou do délky tréninku.');
+   if(x.rep>max||work>session||(!x.opener&&x.rep<min))add('singleZoneWork',work>session*1.15||x.rep>max?'RED':'YELLOW',u.day,'Délka úseků nebo pracovní čas překračují doporučení pro '+u.zone+'.');
+  }
+  if(unknown.length)add('intervalFit','YELLOW',-1,'Vlastní intervalový rozpis: pracovní čas v zónách nelze automaticky ověřit.');
+  for(const z of ['LT1','Z2','Z3']){
+   const cap=d[4][zoneIndex(z)][3],value=time[z];
+   if(value>cap)add('singleZoneWork',value>cap*(run?1.10:1.15)?'RED':'YELLOW',-1,'Týdenní pracovní čas '+z+': '+value+' / '+cap+' min.');
+  }
+  return issues;
+ }
+ function manualPresets(s,t,item,duration,phase=1){
+  if(!item||item.zone==='Z1')return [];
+  if(item.discipline==='strength'){
+   const zone=item.isLightStrength?'STRENGTH_LIGHT':item.isLegStrength?(/celé tělo/i.test(item.title)?'FULL':'HL'):'UB';
+   return [0,1,2].map((v)=>({label:['Varianta A','Varianta B','Varianta C'][v],detail:strengthDetail(s,zone,t,phase,duration,v),min:15,disabled:duration<15}));
+  }
+  const z=item.zone;if(zoneIndex(z)<0)return [];
+  const refs=z==='LT1'?(s===RUN?[[2,10],[2,15],[2,20]]:[[2,15],[2,20],[3,20]]):z==='Z2'?(s===RUN?[[3,6],[3,10],[2,15]]:[[3,8],[3,12],[2,20]]):(s===RUN?[[4,3],[5,3],[5,4]]:[[4,3],[5,4],[6,4]]);
+  const td=tierData(s,t),idx=zoneIndex(z),lim=td[4][idx],used=new Set();
+  return refs.map(([n,w],i)=>{
+   let x=fitInterval(s,t,z,[n,w],duration,Infinity,{opener:!!item.isOpener});
+   // If two tier-scaled examples coincide, try a distinct feasible block length.
+   if(x&&used.has(x.reps+'x'+x.rep)){
+    const factor=td[3][idx],maxWork=Math.min(lim[2],lim[3],Math.max(lim[0]*2,Math.round(n*w*factor)));
+    const extras=[];
+    for(let rep=lim[0];rep<=lim[1];rep++)for(let reps=z==='Z3'?3:2;reps<=8;reps++){
+     const a={...x,reps,rep,work:reps*rep};
+     if(a.work<=maxWork&&durationOf(a)<=duration&&!used.has(reps+'x'+rep))extras.push(a);
+    }
+    extras.sort((a,b)=>Math.abs(a.work-maxWork)-Math.abs(b.work-maxWork)||Math.abs(a.rep-w)-Math.abs(b.rep-w));
+    x=extras[0]||null;
+   }
+   if(!x)return {label:'Varianta '+['A','B','C'][i],detail:'',disabled:true,min:Math.max(30,ceil5((s===RUN?20:25)+lim[0]*(z==='Z3'?3:2)+3))};
+   used.add(x.reps+'x'+x.rep);
+   return {label:x.reps+' × '+x.rep+' min · pauza '+x.rest+' min',detail:intervalDetail(s,x),disabled:false,min:ceil5(durationOf(x)),totalMin:durationOf(x)};
+  });
+ }
+ // Exact calendar allocation is shared with the triathlon scaler. Sport-specific builder supplies only the workout composition.
+ function makeWeek(cfg,t,row,previous){
+  const s=cfg.meta.sportProfile,p=profile(s),td=tierData(s,t),run=s===RUN,meta=cfg.strengthPolicies.weeklyMeta[String(row.week)],target=row.targetMin;
+  const available=[...meta.trainingDays],template=row.templateWeek,complete=meta.activeDays.length===7;
+  const base={num:row.week,phase:row.phase,targetMin:target,dateStart:meta.weekStart,dateEnd:meta.weekEnd,activeDays:meta.activeDays,lockedDays:[0,1,2,3,4,5,6].filter(i=>!meta.activeDays.includes(i)),raceDay:meta.raceDay,restBeforeRace:meta.restBeforeRace};
+  if(!target){const result={...base,workouts:[]};return {...result,issues:validateWeek(result,s,t,{},previous)};}
+  if(!available.length)throw Error('Chybí dostupný tréninkový den.');
+  const minEasy=complete?(run?25:30):15;
+  const strengthCount=row.isTaper||template>=17||available.length<4?0:row.isDeload?1:template===1?1:template<=8?td[2]:1;
+  const preferred=available.length>=5?[1,3,6,4,2,5,0]:[...available];
+  const expanded=run&&t===3.5&&target>t*60*1.03?td[0]+1:td[0];
+  const chosenN=clamp(Math.min(expanded,Math.floor(target/minEasy),available.length),1,available.length);
+  const preferredDays=Array.from(new Set([...preferred.filter(i=>available.includes(i)),...available]));
+  // Put the long workout near the end and preserve a rest/buffer day whenever possible.
+  function attempt(simple=0){
+   const chosen=preferredDays.slice(0,chosenN).sort((a,b)=>a-b);
+   if(!chosen.includes(available.at(-1))&&chosen.length>=3){chosen[chosen.length-1]=available.at(-1);chosen.sort((a,b)=>a-b);}
+   const units=[],by=new Map(chosen.map(i=>[i,[]])),add=(day,u)=>{u.day=day;units.push(u);by.get(day).push(u);},minSum=()=>sum(units.map(u=>u.durationMin));
+   const last=chosen.at(-1),longAllowed=!row.isTaper&&chosen.length>=3&&target>=minEasy*3+20;
+   const [longMin,longMax,longShare,longFloor]=td[5];
+   const longAbsolute=run?(t<=8.5?150:t===10?150:165):Math.max(longMax,run?0:longMax+30);
+   const longWant=longAllowed?Math.max(minEasy,Math.min(floor5(target*longShare),round5((longMin+longMax)/2*target/(t*60)),longAbsolute,floor5(target-minEasy*(chosen.length-1)))):0;
+   // Long unit is explicit so a high-volume rider's 5h ride remains a long session even if 24% is greater.
+   let designated=null;
+   if(longAllowed&&longWant>=minEasy+10){designated={sport:p.sport,zone:'Z1',durationMin:longWant,detail:easyDetail(s,true),longHint:true};add(last,designated);}
+   let specs=[...(reference[s][template-1]||[])];
+   const lastRaceTraining=cfg.meta.mode==='race'&&(meta.raceDay!=null||meta.restBeforeRace!=null);
+   if(row.isTaper){
+    specs=lastRaceTraining?[['Z2',2,run?3:4]]:row.phase==='Goal Week'?[['LT1',2,10]]:reference[s][18];
+   }
+   if(run&&t===3.5&&[3,7,11,16].includes(template)){specs.sort((a,b)=>Number(b[0]==='Z3')-Number(a[0]==='Z3'));}
+   if((chosen.length<=2&&!lastRaceTraining)||template===1||simple>=3)specs=[];
+   let maxKeys=row.isDeload?1:row.isTaper?(t<=5?1:2):run?(t<=3.5?1:t<=5?2:t<8.5?3:3):t<=5?2:t<=7?2:t<=12?3:4;
+   if(run&&template<=4&&t<=5)maxKeys=1;
+   if(chosen.length<5)maxKeys=Math.min(maxKeys,Math.max(0,chosen.length-2));
+   if(row.isTaper&&lastRaceTraining)maxKeys=1;
+   if(simple)maxKeys=Math.max(0,maxKeys-simple);
+   specs=specs.slice(0,maxKeys);
+   const weekly={LT1:0,Z2:0,Z3:0};
+   const slots=(lastRaceTraining?[...chosen].reverse():[1,3,5,2,4,0,6]).filter(i=>chosen.includes(i)&&!(designated&&i===last));
+   const placed=[];
+   for(let j=0;j<specs.length;j++){
+    const [zone,reps,rep]=specs[j],isHard=zone==='Z2'||zone==='Z3';
+    const dayChoices=slots.filter(i=>!placed.some(x=>x.day===i)&&
+      !(isHard&&run&&(placed.some(x=>hard(x)&&Math.abs(x.day-i)===1)||designated&&Math.abs(last-i)===1))&&
+      !(zone==='Z3'&&designated&&last===i-1));
+    if(!dayChoices.length)continue;
+    const day=dayChoices[0];
+    const idx=zoneIndex(zone),room=td[4][idx][3]-weekly[zone];
+    const cap=Math.min(floor5(target-(minSum()+minEasy*(chosen.filter(i=>i!==day&&!by.get(i).length).length))),lastRaceTraining?target:floor5(target*(run?.31:.34)));
+    const x=fitInterval(s,t,zone,[reps,rep],cap,room,{opener:row.isTaper&&lastRaceTraining,scale:!row.isTaper});
+    if(!x)continue;
+    const spec=template===17?' Simulace tempa: pracuj v předepsané zóně, nikoli do vyčerpání.':template>=15&&template<=16&&!row.isTaper?' Specifické tempo: rovnoměrné úseky a kontrolovaný závěr.':'';
+    const u={sport:p.sport,zone,durationMin:ceil5(durationOf(x)),structure:x,detail:intervalDetail(s,x)+spec};
+    add(day,u);placed.push(u);weekly[zone]+=x.work;
+   }
+   // Strength placement respects the same-day and next-day rules. No hidden assumption about time of day.
+   const count=simple>=1?0:strengthCount;
+   for(let k=0;k<count;k++){
+    let zone=row.isDeload||template===1?'STRENGTH_LIGHT':k===0?'HL':'UB';
+    let min=round5(zone==='STRENGTH_LIGHT'?Math.min(td[1],run?25:30):k===1?Math.max(25,td[1]-5):td[1]);
+    const choices=chosen.filter(i=>i!==last&&!(zone==='HL'&&(by.get(i).some(u=>u.zone==='Z3'||u.longHint)||
+     (by.get(i+1)||[]).some(u=>hard(u)||u.longHint||heavy(u))||(by.get(i-1)||[]).some(u=>u.longHint||heavy(u))))&&
+     !by.get(i).some(u=>u.sport==='strength'));
+    choices.sort((a,b)=>((zone==='HL'&&by.get(b).some(u=>u.zone==='LT1'||u.zone==='Z2'))?1:0)-((zone==='HL'&&by.get(a).some(u=>u.zone==='LT1'||u.zone==='Z2'))?1:0)||Math.abs(a-(zone==='UB'?4:1))-Math.abs(b-(zone==='UB'?4:1)));
+    if(!choices.length)continue;
+    const day=choices[0];
+    if(minSum()+min+minEasy*chosen.filter(i=>i!==day&&!by.get(i).some(u=>u.sport===p.sport)).length>target)continue;
+    add(day,{sport:'strength',zone,durationMin:min,detail:strengthDetail(s,zone,t,template,min,k)});
+   }
+   for(const day of chosen){
+    if(by.get(day).some(u=>u.sport===p.sport))continue;
+    const remaining=target-minSum();if(remaining<=0||by.get(day).some(u=>u.sport==='strength')&&remaining<minEasy)continue;
+    add(day,{sport:p.sport,zone:'Z1',durationMin:Math.min(minEasy,remaining),detail:easyDetail(s)});
+   }
+   let remaining=target-minSum();if(remaining<0)return null;
+   // Add only easy minutes; do not inflate work intervals. Balance day totals and preserve the long-day cap.
+   while(remaining>0){
+    const daily=i=>sum(by.get(i).map(u=>u.durationMin));
+    const maxDay=run?Math.max(119,floor5(target*.32)):Math.max(119,floor5(target*.44));
+    const ordered=chosen.filter(i=>daily(i)+5<=maxDay&&(!designated||i!==last||designated.durationMin+5<=Math.min(longAbsolute,floor5(target*longShare)))).sort((a,b)=>daily(a)-daily(b)||a-b);
+    const day=ordered[0]??chosen.slice().sort((a,b)=>daily(a)-daily(b)||a-b)[0];
+    const list=by.get(day);
+    let u=list.find(u=>u.sport===p.sport&&u.zone==='Z1'&&!u.longHint);
+    if(!u)u=list.find(u=>u.sport===p.sport&&!u.longHint);
+    if(!u&&designated?.day===day&&designated.durationMin+5<=Math.min(longAbsolute,floor5(target*longShare)))u=designated;
+    if(!u){u={sport:p.sport,zone:'Z1',durationMin:0,detail:easyDetail(s)};add(day,u);}
+    u.durationMin+=Math.min(5,remaining);remaining-=Math.min(5,remaining);
+   }
+   // Avoid treating long volume on an ordinary day as a single demanding run. High-volume athletes can use doubles.
+   if(designated&&simple===0&&[10,12,15,17].includes(template)&&t>=(run?8.5:10)){
+    const left=td[4][0][3]-weekly.LT1,x=fitInterval(s,t,'LT1',[2,run?15:20],Math.min(designated.durationMin,ceil5(designated.durationMin*.65)),left,{scale:false});
+    if(x){designated.zone='LT1';designated.structure=x;designated.detail=intervalDetail(s,x)+' Dlouhá jednotka: zbývající čas Z1 před pracovními úseky.';}
+   }
+   const end=sum(units.filter(u=>u.sport===p.sport).map(u=>u.durationMin)),th=Math.max(longFloor,ceil5(end*p.ratio));
+   for(const day of chosen){
+    const ds=by.get(day);
+    for(const u of [...ds]){
+     if(u.sport!==p.sport||u.longHint)continue;
+     const maxNonLong=Math.max(minEasy,Math.min(floor5(th-5),run&&t>=10?(t>=12?100:90):Infinity));
+     const cap=u.structure?Math.max(ceil5(durationOf(u.structure)),maxNonLong):maxNonLong;
+     if(u.durationMin>cap&&u.durationMin-cap>=minEasy&&(run?t>=7||simple>0:true)){
+      const extra=u.durationMin-cap;u.durationMin=cap;
+      add(day,{sport:p.sport,zone:'Z1',durationMin:extra,detail:easyDetail(s)});
+     }
+    }
+   }
+   units.sort((a,b)=>a.day-b.day||Number(a.sport==='strength')-Number(b.sport==='strength'));
+   const work=units.filter(u=>u.durationMin>0);
+   work.forEach((u,i)=>{u.id='g6-'+s+'-'+t+'-w'+row.week+'-'+(i+1);u.completed=false;u.actualHours=null;});
+   const result={...base,workouts:work};
+   const issues=validateWeek(result,s,t,{},previous);
+   return {...result,issues};
+  }
+  let best=null;
+  for(let simple=0;simple<=3;simple++){
+   const x=attempt(simple);if(!x)continue;
+   if(!best||x.issues.filter(i=>i.severity==='RED').length<best.issues.filter(i=>i.severity==='RED').length)best=x;
+   if(!x.issues.some(i=>i.severity==='RED'))return x;
+  }
+  return best||{...base,workouts:[],issues:[{severity:'RED',id:'weekPlannedVolume',message:'Nelze rozložit tréninkový objem.'}]};
+ }
+ function generatePlan(cfg,t){
+  const weeks=[];
+  for(const row of cfg.weeklyCurve)weeks.push(makeWeek(cfg,t,row,weeks.at(-1)||null));
+  return {weeks,totalMin:sum(weeks.map(w=>w.targetMin))};
+ }
+ function auditPlan(plan,cfg,t){
+  const s=cfg.meta.sportProfile,p=profile(s),errors=[],ids=new Set();
+  if(plan.totalMin!==cfg.scaling.totalMin)errors.push('Součet plánu.');
+  for(const w of plan.weeks){
+   const check=(v,m)=>{if(!v)errors.push('T'+w.num+': '+m);};
+   check(sum(w.workouts.map(u=>u.durationMin))===w.targetMin,'součet minut');
+   check(w.workouts.every(u=>u.sport===p.sport||u.sport==='strength'),'disciplína');
+   check(!w.issues.some(i=>i.severity==='RED'),'červený validátor');
+   for(const u of w.workouts){
+    check(!ids.has(u.id),'ID');ids.add(u.id);
+    check(w.activeDays.includes(u.day)&&u.day!==w.raceDay&&u.day!==w.restBeforeRace,'kalendář');
+    check(u.durationMin>0&&u.durationMin%5===0,'délka');
+    if(u.structure)check(durationOf(u.structure)<=u.durationMin,'intervaly');
+    check(u.detail.length<=500,'délka rozpisu');
+   }
+  }
+  return errors;
+ }
+ return {BIKE,RUN,TRI,profile,tiers,name,minBaseline,generatePlan,auditPlan,validateWeek,manualPresets,parseInterval,intervalDetail,strengthDetail,easyDetail,fitInterval,durationOf};
+})();
+
 const SC_ENGINE=(()=>{
 // Selfcoach – pracovní deterministický generátor. Žádné závislosti ani síť.
 const ceil5 = n => Math.ceil((n-1e-8)/5)*5;
@@ -1533,13 +1863,13 @@ function allocatePhases(totalRows,mode='race',taperRows=null,durationWeeks=total
  const base=Math.max(1,Math.min(remaining-1,Math.round(remaining*baseShare)));
  return {Base_Strength:base,Build_Specific:remaining-base,Peak:peak,Taper_End:taper};
 }
-function allocateMinutes(rows,hours,totalMin){
+function allocateMinutes(rows,hours,totalMin,allowReduced=false){
  const capacity=r=>Math.floor(hours*60*1.5*Math.min(1,r.trainingDays.length/6)/5);
  const maxRate=r=>r.maxRate??(r.isTaper?(r.phase==='Race Week'?.60:.95):r.isDeload?1.08:r.phase==='Intro'?1.10:1.5);
  const caps=rows.map(r=>Math.min(capacity(r),Math.floor(hours*60*maxRate(r)*Math.min(1,r.activeDays.length/7,r.trainingDays.length/6)/5)));
  // U velmi krátkého okrajového týdne bez 25 minut dostupného rozpočtu bude 0 min a zbytek jinde.
  const max=caps.map(c=>c<5?0:c),min=max.map(c=>c>=5?5:0),weights=rows.map((r,i)=>max[i]>0?r.rawWeight:0);
- const total=totalMin/5;
+ const total=allowReduced?Math.min(totalMin/5,sum(max)):totalMin/5;
  if(sum(max)<total||sum(min)>total)throw Error('Zvolený objem se nevejde do dostupných týdnů při zachování odlehčení a stropů.');
  function allocation(k){return weights.map((w,i)=>Math.max(min[i],Math.min(max[i],k*w)));}
  let lo=0,hi=1;while(sum(allocation(hi))<total)hi*=2;
@@ -1610,8 +1940,8 @@ function buildScaledCurveV4(baseConfig,options={}){
 function buildScaledCurveV5(baseConfig,options={}){
  const {startDate=new Date(),targetDate,weeklyAvgHours,mode='rides_peak',timeZone='Europe/Prague'}=options;
  if(!MODES.includes(mode))throw Error('Zvol závod nebo dlouhodobou formu.');
- const hours=Number(weeklyAvgHours);
- if(!TIERS.includes(hours)||!baseConfig.tiers[String(hours)])throw Error('Vyber jednu z objemových variant 5, 7, 10, 12, 15, 17 h.');
+ const hours=Number(weeklyAvgHours),profile=SC_SINGLE.profile(options.sportProfile);
+ if(profile?!SC_SINGLE.tiers(options.sportProfile).includes(hours):!TIERS.includes(hours)||!baseConfig.tiers[String(hours)])throw Error('Vyber jednu z objemových variant 5, 7, 10, 12, 15, 17 h.');
  const start=parseIsoDate(startDate,timeZone),end=parseIsoDate(targetDate,timeZone);
  const durationWeeks=computeWeeksBetween(format(start),format(end));
  const rows=getRows(start,end,mode);
@@ -1627,15 +1957,22 @@ function buildScaledCurveV5(baseConfig,options={}){
  const buildEnd=Math.max(baseEnd,Math.min(peakAt-1,Math.round(peakAt*9/13)));
  const specificEnd=peakAt+1;
  const phases={Base_Strength:baseEnd,Build:buildEnd-baseEnd,Peak_Specific:specificEnd-buildEnd,Race_Prep:pre-specificEnd,Taper_End:taperRows};
- const pct=t=>baseConfig.weeklyCurve[t-1].pct;
+ const pct=t=>profile?profile.curve[t-1]:baseConfig.weeklyCurve[t-1].pct;
  let deloadCount=0;
  function set(i,template,phase,strengthMode,factor,isDeload=false,isTaper=false,maxRate=null){
   const r=rows[i];
   const availability=Math.min(r.activeDays.length/7,r.trainingDays.length/6);
   // Na 1–2 dostupné dny se nevynucují dvě intervalové jednotky ani síla.
   if(r.trainingDays.length<=2){strengthMode='TAPER_NONE';template=1;}
+  if(profile){
+   const cap=profile.peak;
+   maxRate=Math.min(maxRate??cap,cap);
+   if(phase==='Intro')maxRate=Math.min(maxRate,Math.max(profile.baseline,Math.min(1.05,Number(options.currentBaselineHours||hours)/hours)));
+   if(isDeload)maxRate=Math.min(maxRate,options.sportProfile===SC_SINGLE.RUN?1.00:1.08);
+   if(isTaper)maxRate=Math.min(maxRate,mode==='race'?(phase==='Race Week'?.62:.90):1.00);
+  }
   Object.assign(r,{phase,templateWeek:template,strengthMode,isDeload,isTaper,maxRate,
-   rawWeight:phase==='Intro'&&r.activeDays.length<7?Math.min(.50,1.10*availability):factor*availability});
+   rawWeight:profile?factor*availability:phase==='Intro'&&r.activeDays.length<7?Math.min(.50,1.10*availability):factor*availability});
  }
  function deload(i,template){
   const factor=pct(template);
@@ -1666,7 +2003,7 @@ function buildScaledCurveV5(baseConfig,options={}){
    set(i,t,t===17?'Simulation':label+' '+(ordinal+1),t===17?'MAINTENANCE_LIGHT':strengthMode,t===17?Math.max(factor,pct(17)):factor,false,false,1.44);
   }
  }
- set(0,1,'Intro','INTRO_FULL',.80,false,false,1.10);
+ set(0,1,'Intro','INTRO_FULL',profile?Math.max(pct(1),options.sportProfile===SC_SINGLE.BIKE?.72:.68):.80,false,false,1.10);
  loadBlock(1,baseEnd,[2,3,4],'Base','BUILD_SPLIT',5);
  loadBlock(baseEnd,buildEnd,[6,7,8],'Build','BUILD_SPLIT',9);
  loadBlock(buildEnd,peakAt-1,[10,11,12],'Specific','MAINTENANCE_FULL',14,{endRecovery:false});
@@ -1681,15 +2018,39 @@ function buildScaledCurveV5(baseConfig,options={}){
  }
  for(let i=pre;i<rows.length;i++){
   const last=i===rows.length-1;
-  set(i,last&&mode==='race'?20:19,last?(mode==='race'?'Race Week':'Goal Week'):'Taper '+(i-pre+1),'TAPER_NONE',last?(mode==='race'?pct(20)*6/5:.82):pct(19),false,true);
+  set(i,last&&mode==='race'?20:19,last?(mode==='race'?'Race Week':'Goal Week'):'Taper '+(i-pre+1),'TAPER_NONE',last?(mode==='race'?pct(20)*6/5:profile?.sport==='run'?.85:.82):pct(19),false,true);
  }
  // Průměr vůči skutečnému počtu kalendářních dnů. Stropy alokátoru se přizpůsobí dostupným dnům.
- const calendarDays=(end-start)/DAY+1,totalMin=Math.round(hours*60*calendarDays/7/5)*5;
- const targets=allocateMinutes(rows,hours,totalMin);
+ const calendarDays=(end-start)/DAY+1,requestedTotalMin=Math.round(hours*60*calendarDays/7/5)*5;
+ const targets=allocateMinutes(rows,hours,requestedTotalMin,!!profile);
+ if(profile){
+   // Compare load weeks, not a recovery week or incomplete intro. Reallocate in five-minute units.
+   // First full load is limited by the athlete's declared baseline. Unallocatable minutes are
+   // transparently removed rather than raising the peak, compressing recovery or overshooting the ramp.
+   const load=rows.map((r,i)=>i).filter(i=>!rows[i].isDeload&&!rows[i].isTaper&&rows[i].phase!=='Intro'&&rows[i].activeDays.length===7);
+   const ratio=profile.sport==='run'?1.20:1.30,baseline=Number(options.currentBaselineHours||hours)*60;
+   const cap=i=>Math.floor(hours*60*Math.min(rows[i].maxRate??profile.peak,profile.peak)*Math.min(1,rows[i].activeDays.length/7,rows[i].trainingDays.length/6)/5)*5;
+   let changed=true;
+   for(let pass=0;changed&&pass<load.length+2;pass++){
+    changed=false;
+    for(let k=load.length-1;k>=0;k--){
+     const i=load[k],prev=k?load[k-1]:null,prior=prev==null?baseline:targets[prev];
+     while(targets[i]>Math.floor(priorFor()/5)*5){
+      if(prev!=null&&targets[prev]+5<=cap(prev)){targets[i]-=5;targets[prev]+=5;changed=true;}
+      else {targets[i]-=5;changed=true;}
+     }
+     function priorFor(){return ratio*(prev==null?prior:targets[prev]);}
+    }
+   }
+   // Final forward pass guarantees no residual excess after backward redistribution.
+   let prior=baseline;
+   for(const i of load){targets[i]=Math.min(targets[i],Math.floor((ratio*prior+1e-8)/5)*5);prior=targets[i];}
+ }
+ const totalMin=sum(targets);
  const weeklyCurve=rows.map((r,i)=>({week:r.week,phase:r.phase,pct:targets[i]/(hours*60),targetMin:targets[i],templateWeek:r.templateWeek,isDeload:r.isDeload,isTaper:r.isTaper}));
  const normal=rows.filter(r=>r.activeDays.length===7&&r.raceDay==null&&r.week!==1&&r.week!==rows.length).map(r=>targets[r.week-1]);
  const rangeMinutes=normal.length?{min:Math.min(...normal),max:Math.max(...normal)}:{min:Math.min(...targets),max:Math.max(...targets)};
- return {startDate:format(start),targetDate:format(end),mode,timeZone,weeklyAvgHours:hours,calendarDays,durationWeeks,totalWeeks:rows.length,totalMin,phases,taperStartDate:format(taperStart),rangeMinutes,
+ return {startDate:format(start),targetDate:format(end),mode,timeZone,weeklyAvgHours:hours,calendarDays,durationWeeks,totalWeeks:rows.length,totalMin,...(profile?{requestedTotalMin,achievedAvgHours:totalMin/60/(calendarDays/7)}:{}),phases,taperStartDate:format(taperStart),rangeMinutes,
  weeklyCurve,weeklyMeta:rows.map(({startMs,endMs,rawWeight,maxRate,...r})=>r)};
 }
 function buildScaledCurve(baseConfig,options={}){
@@ -1699,7 +2060,7 @@ function createScaledConfig(baseConfig,options){
  const scaling=buildScaledCurve(baseConfig,options);
  const weeklyMeta=Object.fromEntries(scaling.weeklyMeta.map(r=>[String(r.week),{...r,isCompleteWeek:r.activeDays.length===7}]));
  const reference=scaling.weeklyCurve.map(r=>({...baseConfig.reference[r.templateWeek-1],week:r.week,templateWeek:r.templateWeek}));
- return {...baseConfig,meta:{...baseConfig.meta,startDate:scaling.startDate,targetDate:scaling.targetDate,targetRaceDate:scaling.mode==='race'?scaling.targetDate:null,mode:scaling.mode,temporalScaling:true,selectedTier:scaling.weeklyAvgHours,calendarDays:scaling.calendarDays,temporalTotalMin:scaling.totalMin},
+ return {...baseConfig,meta:{...baseConfig.meta,startDate:scaling.startDate,targetDate:scaling.targetDate,targetRaceDate:scaling.mode==='race'?scaling.targetDate:null,mode:scaling.mode,temporalScaling:true,selectedTier:scaling.weeklyAvgHours,calendarDays:scaling.calendarDays,temporalTotalMin:scaling.totalMin,...(SC_SINGLE.profile(options.sportProfile)?{sportProfile:options.sportProfile}: {})},
   weeklyCurve:scaling.weeklyCurve,reference,strengthPolicies:{...baseConfig.strengthPolicies,weeklyMeta},scaling};
 }
 
@@ -2130,12 +2491,33 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       {id:'weekPlannedVolume',group:'volume',severity:'dynamic',title:'Celkový plánovaný objem týdne',desc:'90–110 % doporučení: v pořádku. Tip: 80 až méně než 90 % nebo nad 110 až 120 %. Varování: pod 80 % nebo nad 120 %. Započítávají se i jednotky k zařazení.'},
       {id:'dayVolumeShare',group:'volume',severity:'dynamic',title:'Koncentrace hodin v jednom dni',desc:'Pouze dny s alespoň 2 h. Tip: 35–45 % celkových plánovaných hodin týdne. Varování: nad 45 %. Nezařazené jednotky se do dne nezapočítají. Výjimka: nejvýše tři dostupné tréninkové dny.'},
     ];
+    const TRI_RULE_IDS=VALIDATOR_RULES.map(rule=>rule.id);
+    VALIDATOR_RULES.push(
+      {id:'sameDayStrength',severity:'tip',title:'Z2 a těžká síla ve stejný den',desc:'Vytrvalost nejdřív, síla s odstupem alespoň 6 h. Čas jednotek aplikace nezná.'},
+      {id:'singleZoneWork',group:'volume',severity:'dynamic',title:'Pracovní čas v zónách',desc:'Kontrola délky úseku, součtu v jednotce a týdnu podle disciplíny a objemové kategorie.'},
+      {id:'intervalFit',severity:'dynamic',title:'Délka intervalového rozpisu',desc:'Ověří, že rozcvičení, úseky, pauzy a zakončení nepřesáhnou plánovaný čas. Vlastní text nelze vždy vyhodnotit.'},
+      {id:'singleLongShare',group:'volume',severity:'tip',title:'Podíl dlouhé jednotky',desc:'Délka dlouhé jednotky vůči plánovanému objemu týdne podle disciplíny a kategorie.'},
+      {id:'runLongLimit',group:'volume',severity:'dynamic',title:'Délka dlouhého běhu',desc:'Orientační absolutní strop podle objemové kategorie.'},
+      {id:'runAfterLong',severity:'tip',title:'LT1 nebo Z2 po dlouhém běhu',desc:'Náročnější běh hned po dlouhém běhu.'},
+      {id:'runThreeDemand',severity:'warn',title:'Tři náročné běžecké dny za sebou',desc:'Tři dny se Z2, Z3 nebo dlouhým během.'},
+      {id:'runImpact',severity:'dynamic',title:'Počet běhů za den',desc:'Tip při dvou bězích v nižší kategorii; varování při třech nebo více.'}
+    );
+    const profileRules=()=>{
+      const p=singleSport();if(!p)return VALIDATOR_RULES.filter(r=>TRI_RULE_IDS.includes(r.id));
+      return VALIDATOR_RULES.filter(r=>!['dayArmSwim','weekDisciplineConc',...(p.sport==='run'?['dayLoad']:['runLongLimit','runAfterLong','runThreeDemand','runImpact'])].includes(r.id)).map(r=>{
+        if(r.id==='dayLoad')return {...r,severity:'dynamic',title:'Denní objem a počet jízd',desc:'Dynamická hranice denní doby tréninku podle objemové kategorie.'};
+        if(r.id==='dayVolumeShare'&&p.sport==='run')return {...r,desc:'Dny s alespoň 2 h: tip 28–33 % týdne, varování nad 33 %. Výjimka při nejvýše třech dostupných dnech.'};
+        if(r.id==='nextLongLoad')return {...r,title:'Dlouhý blok → těžké nohy / Z3',desc:'Těžká síla nohou nebo Z3 den po dlouhém bloku.'};
+        if(r.id==='dayTwoHard')return {...r,desc:'Dvě nebo více klíčových jednotek Z2 nebo Z3 v jeden den.'};
+        return r;
+      });
+    };
     const DEFAULT_RULES = Object.fromEntries(VALIDATOR_RULES.map(rule => [rule.id,true]));
     const VOLUME_RULES=VALIDATOR_RULES.filter(r=>r.group==='volume');
     const LAYOUT_RULES=VALIDATOR_RULES.filter(r=>r.group!=='volume');
     function normalizeRules(raw) {
       // Dříve globálně vypnutý validátor zůstane vypnutý i po rozšíření pravidel.
-      const previouslyOff=LAYOUT_RULES.filter(rule=>rule.id!=='crossWeek').every(rule=>raw?.[rule.id]===false)&&VOLUME_RULES.every(rule=>raw?.[rule.id]!==true);
+      const previouslyOff=LAYOUT_RULES.filter(rule=>TRI_RULE_IDS.includes(rule.id)&&rule.id!=='crossWeek').every(rule=>raw?.[rule.id]===false)&&VOLUME_RULES.filter(rule=>TRI_RULE_IDS.includes(rule.id)).every(rule=>raw?.[rule.id]!==true);
       return Object.fromEntries(VALIDATOR_RULES.map(rule => [rule.id, typeof raw?.[rule.id] === 'boolean' ? raw[rule.id] : !previouslyOff]));
     }
 
@@ -2163,24 +2545,31 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     const phaseLabels=[['Základ a síla','Základ','Aerobní základ, technika a přiměřená síla.'],['Rozvoj a specifika','Rozvoj','Rozvoj vytrvalosti a intervalů; pravidelné odlehčení.'],['Vrchol přípravy','Peak','Vrcholy tréninkového objemu a specifické přípravy.'],['Závěr přípravy','Závěr','Postupné snížení objemu před cílem.']];
     let canonicalCache=null, canonicalKey='';
     const CURRENT_PLAN_ALGORITHM='5-periodization';
+    const MULTISPORT_PLAN_ALGORITHM='6-multisport';
+    const activeSport=()=>state.planSettings?.sportProfile||SC_SINGLE.TRI;
+    const singleSport=()=>SC_SINGLE.profile(activeSport());
     const periodizedPhaseLabels=[['Vstup do sezóny a aerobní základ','Aerobní základ','Základní vytrvalost, technika a přiměřená síla.'],['Rozvoj VO2max a prahu','Rozvoj','Postupné zavádění intenzity a pravidelné odlehčení.'],['Specifická příprava a objemový vrchol','Specifika a PEAK','Objemový vrchol následovaný odlehčovacím týdnem.'],['Závodní specifika a udržení formy','Udržení formy','Specifické jednotky a udržení formy po objemovém vrcholu.'],['Závěr přípravy','Závěr','Závěrečné snížení objemu před cílem.']];
     function checkedSettings(raw){
       if(raw==null)return null;
-      if(!['4-dates',CURRENT_PLAN_ALGORITHM].includes(raw.algorithmVersion)||!['race','rides_peak'].includes(raw.mode)||![5,7,10,12,15,17].includes(raw.tier)||typeof raw.startDate!=='string'||typeof raw.targetDate!=='string')throw Error('Neplatné nastavení plánu');
+      const single=raw.algorithmVersion===MULTISPORT_PLAN_ALGORITHM;
+      const sportProfile=single?raw.sportProfile:SC_SINGLE.TRI;
+      if(!['4-dates',CURRENT_PLAN_ALGORITHM,MULTISPORT_PLAN_ALGORITHM].includes(raw.algorithmVersion)||!['race','rides_peak'].includes(raw.mode)||!SC_SINGLE.tiers(sportProfile).includes(raw.tier)||typeof raw.startDate!=='string'||typeof raw.targetDate!=='string'||(single&&!SC_SINGLE.profile(sportProfile)))throw Error('Neplatné nastavení plánu');
       const timezone=typeof raw.timeZone==='string'?raw.timeZone:'Europe/Prague';
       new Intl.DateTimeFormat('cs-CZ',{timeZone:timezone});
-      return {startDate:raw.startDate,targetDate:raw.targetDate,tier:raw.tier,mode:raw.mode,timeZone:timezone,algorithmVersion:raw.algorithmVersion};
+      const baseline=raw.currentBaselineHours;
+      if(single&&(!Number.isFinite(baseline)||baseline<SC_SINGLE.minBaseline(sportProfile,raw.tier)||baseline>40))throw Error('Zvolený objem neodpovídá dosavadnímu tréninku.');
+      return {startDate:raw.startDate,targetDate:raw.targetDate,tier:raw.tier,mode:raw.mode,timeZone:timezone,algorithmVersion:raw.algorithmVersion,...(single?{sportProfile,currentBaselineHours:baseline}:{})};
     }
     function optionsFrom(settings){return {...settings,weeklyAvgHours:settings.tier};}
     function toUIWorkout(u,id,day,brickId=null){
       const strength=u.sport==='strength',z=u.zone;
-      const title=strength?({HL:'Síla – Nohy',UB:'Síla – Ruce a střed',FULL:'Síla – Celé tělo',STRENGTH_LIGHT:'Síla – Celé tělo (lehká)'}[z]||'Síla'):((brickId?'Brick – ':'')+DISC_NAME[u.sport]+' '+({LT1:'Z1 / LT1',Z2:'Z2 – práh',Z3:'Z3 – VO2max',Z1:'Z1'}[z]||z));
-      return {id,day,discipline:u.sport,zone:strength?'STRENGTH':z,title,duration:u.durationMin,detail:u.detail||'',isHardKey:z==='Z2'||z==='Z3',isLegStrength:strength&&['HL','FULL','STRENGTH_LIGHT'].includes(z),isLightStrength:z==='STRENGTH_LIGHT',isBrick:!!brickId,isOpener:false,isRace:false,note:'',completed:false,actualHours:null,...(brickId?{brickId}: {})};
+      const title=u.longHint?(u.sport==='run'?'Dlouhý běh':'Dlouhá vyjížďka')+' – '+(z==='LT1'?'Z1 / LT1':'Z1'):strength?({HL:'Síla – Nohy',UB:'Síla – Ruce a střed',FULL:'Síla – Celé tělo',STRENGTH_LIGHT:'Síla – Celé tělo (lehká)'}[z]||'Síla'):((brickId?'Brick – ':'')+DISC_NAME[u.sport]+' '+({LT1:'Z1 / LT1',Z2:'Z2 – práh',Z3:'Z3 – VO2max',Z1:'Z1'}[z]||z));
+      return {id,day,discipline:u.sport,zone:strength?'STRENGTH':z,title,duration:u.durationMin,detail:u.detail||'',isHardKey:z==='Z2'||z==='Z3',isLegStrength:strength&&['HL','FULL','STRENGTH_LIGHT'].includes(z),isLightStrength:z==='STRENGTH_LIGHT',isBrick:!!brickId,isOpener:!!u.structure?.opener,isRace:false,note:'',completed:false,actualHours:null,...(u.longHint?{longHint:true}:{}),...(brickId?{brickId}: {})};
     }
     function buildRecommended(settings){
       if(!settings)return {plan:createDefaultPlan(),config:SC_CONFIG,ready:true};
-      const cfg=SC_SCALING.createScaledConfig(SC_CONFIG,optionsFrom(settings)),generated=SC_ENGINE.generatePlan(cfg,settings.tier);
-      const errors=SC_ENGINE.auditPlan(generated,cfg);
+      const cfg=SC_SCALING.createScaledConfig(SC_CONFIG,optionsFrom(settings)),single=SC_SINGLE.profile(settings.sportProfile),generated=single?SC_SINGLE.generatePlan(cfg,settings.tier):SC_ENGINE.generatePlan(cfg,settings.tier);
+      const errors=single?SC_SINGLE.auditPlan(generated,cfg,settings.tier):SC_ENGINE.auditPlan(generated,cfg);
       if(errors.length)throw Error('Plán neprošel kontrolou: '+errors[0]);
       const rows=generated.weeks.map(w=>{
         const workouts=w.workouts.flatMap(u=>u.sport==='brick'?u.components.map(c=>toUIWorkout(c,u.id+'-'+c.sport,u.day,'generated_'+u.id)): [toUIWorkout(u,u.id,u.day)]);
@@ -2220,6 +2609,9 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       return new TextEncoder().encode(JSON.stringify(activePlanPayload(plan,activePhaseId,validatorRules,planSettings))).length;
     }
     function blockedDay(week,day){return (week.lockedDays||[]).includes(day)||week.raceDay===day||week.workouts.some(w=>w.isRace&&w.day===day);}
+    function allowedType(type,sport=activeSport()){
+      const p=SC_SINGLE.profile(sport),v=WORKOUT_TYPES[type];return !p||!!v&&!v.isBrick&&[p.sport,'strength'].includes(v.discipline);
+    }
     function customWorkout(type,id,day,duration,detail,completed=false,actualHours=null,brickId=null){
       if(!Object.hasOwn(WORKOUT_TYPES,type))throw Error('Neplatný typ tréninku');
       return {id,day,duration,detail,completed,actualHours,customType:type,discipline:'',zone:'',title:'',isHardKey:false,isLegStrength:false,isLightStrength:false,isBrick:false,isOpener:false,isRace:false,note:'',...WORKOUT_TYPES[type],...(brickId?{brickId}: {})};
@@ -2272,7 +2664,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
             const detail=w.detail??item?.detail;
             if(!legalDuration(w.duration)||!legalDetail(detail))throw Error('Neplatná úprava tréninku');
             if(w.customType!=null){
-              if(!Object.hasOwn(WORKOUT_TYPES,w.customType))throw Error('Neplatný typ tréninku');
+              if(!Object.hasOwn(WORKOUT_TYPES,w.customType)||!allowedType(w.customType,planSettings?.sportProfile||SC_SINGLE.TRI))throw Error('Neplatný typ tréninku');
               const paired=w.customType.startsWith('brick_'),brickId=w.brickId??item?.brickId??null;
               if(paired){
                 const generatedPair=!!item?.brickId&&item.brickId.startsWith('generated_')&&brickId===item.brickId&&WORKOUT_TYPES[w.customType].discipline===item.discipline;
@@ -2400,7 +2792,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
 
     function engineWeek(week){
       const raw=week.workouts.filter(u=>!u.isRace),units=[],groups=new Map();
-      const mapped=u=>({sport:u.discipline,zone:u.discipline==='strength'?(u.isLightStrength?'STRENGTH_LIGHT':u.isLegStrength?(/celé tělo/i.test(u.title)?'FULL':'HL'):'UB'):u.zone,durationMin:u.duration,day:u.day});
+      const mapped=u=>({sport:u.discipline,zone:u.discipline==='strength'?(u.isLightStrength?'STRENGTH_LIGHT':u.isLegStrength?(/celé tělo/i.test(u.title)?'FULL':'HL'):'UB'):u.zone,durationMin:u.duration,day:u.day,detail:u.detail,longHint:!!u.longHint});
       for(const u of raw){
         if(u.brickId){if(!groups.has(u.brickId))groups.set(u.brickId,[]);groups.get(u.brickId).push(u);continue;}
         // Ve staré referenci jsou brick komponenty označeny společným dnem bez ID.
@@ -2423,42 +2815,43 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const config=recommendedBundle(state.planSettings).config;
       const prev=findWeekRef(week.num-1)?.week;
       const converted=engineWeek(week);
-      const issues=SC_ENGINE.validateWeek(converted,tier,config,flags,prev?engineWeek(prev):null).map(i=>({id:i.id,kind:i.severity==='RED'?'warn':'tip',text:i.message}));
-      if(converted.targetMin===0&&converted.workouts.length&&flags.weekPlannedVolume)issues.push({id:'weekPlannedVolume',kind:'warn',text:'Tento týden je doporučeno 0 minut tréninku.'});
+      const issues=(singleSport()?SC_SINGLE.validateWeek(converted,activeSport(),tier,flags,prev?engineWeek(prev):null):SC_ENGINE.validateWeek(converted,tier,config,flags,prev?engineWeek(prev):null)).map(i=>({id:i.id,kind:i.severity==='RED'?'warn':'tip',text:i.message}));
+      if(!singleSport()&&converted.targetMin===0&&converted.workouts.length&&flags.weekPlannedVolume)issues.push({id:'weekPlannedVolume',kind:'warn',text:'Tento týden je doporučeno 0 minut tréninku.'});
       const warnings=issues.filter(x=>x.kind==='warn').length;
-      return {ok:issues.length===0,warnings,tips:issues.length-warnings,enabled:VALIDATOR_RULES.filter(r=>flags[r.id]).length,issues,unassigned:week.workouts.filter(x=>x.day===UNASSIGNED_DAY).length};
+      return {ok:issues.length===0,warnings,tips:issues.length-warnings,enabled:profileRules().filter(r=>flags[r.id]).length,issues,unassigned:week.workouts.filter(x=>x.day===UNASSIGNED_DAY).length};
     }
 
     function updateValidatorControls(){
-      const enabled=VALIDATOR_RULES.filter(r=>state.validatorRules[r.id]).length;
-      const volume=VOLUME_RULES.filter(r=>state.validatorRules[r.id]).length;
-      const layout=LAYOUT_RULES.filter(r=>state.validatorRules[r.id]).length;
-      const label=enabled+' / '+VALIDATOR_RULES.length+' aktivních pravidel';
+      const activeRules=profileRules(),volumeRules=activeRules.filter(r=>r.group==='volume'),layoutRules=activeRules.filter(r=>r.group!=='volume');
+      const enabled=activeRules.filter(r=>state.validatorRules[r.id]).length;
+      const volume=volumeRules.filter(r=>state.validatorRules[r.id]).length;
+      const layout=layoutRules.filter(r=>state.validatorRules[r.id]).length;
+      const label=enabled+' / '+activeRules.length+' aktivních pravidel';
       document.getElementById('validator-rule-count').textContent=label;
       document.getElementById('validator-advanced-count').textContent=label;
-      document.getElementById('validator-layout-count').textContent=layout+' / '+LAYOUT_RULES.length+' aktivní';
-      document.getElementById('validator-volume-count').textContent=volume+' / '+VOLUME_RULES.length+' aktivní';
-      document.getElementById('validator-volume-link-count').textContent='('+volume+'/'+VOLUME_RULES.length+')';
-      document.getElementById('validator-enable-all').disabled=!canEditPlan()||enabled===VALIDATOR_RULES.length;
+      document.getElementById('validator-layout-count').textContent=layout+' / '+layoutRules.length+' aktivní';
+      document.getElementById('validator-volume-count').textContent=volume+' / '+volumeRules.length+' aktivní';
+      document.getElementById('validator-volume-link-count').textContent='('+volume+'/'+volumeRules.length+')';
+      document.getElementById('validator-enable-all').disabled=!canEditPlan()||enabled===activeRules.length;
       document.getElementById('validator-disable-all').disabled=!canEditPlan()||enabled===0;
-      document.getElementById('validator-volume-enable').disabled=!canEditPlan()||volume===VOLUME_RULES.length;
+      document.getElementById('validator-volume-enable').disabled=!canEditPlan()||volume===volumeRules.length;
       document.getElementById('validator-volume-disable').disabled=!canEditPlan()||volume===0;
     }
     function setAllValidatorRules(enabled){
       if(!requirePlanEdit())return false;
-      state.validatorRules=Object.fromEntries(VALIDATOR_RULES.map(rule=>[rule.id,enabled]));
+      for(const rule of profileRules())state.validatorRules[rule.id]=enabled;
       saveState();renderAll();
     }
     function setVolumeValidatorRules(enabled){
       if(!requirePlanEdit())return false;
-      for(const rule of VOLUME_RULES)state.validatorRules[rule.id]=enabled;
+      for(const rule of profileRules().filter(r=>r.group==='volume'))state.validatorRules[rule.id]=enabled;
       saveState();renderAll();
     }
     function renderValidatorSettings(){
       const grid=document.getElementById('validator-rules-grid'),volumeGrid=document.getElementById('validator-volume-grid');
       grid.replaceChildren();volumeGrid.replaceChildren();
       updateValidatorControls();
-      for(const rule of VALIDATOR_RULES){
+      for(const rule of profileRules()){
         const label=document.createElement('label');
         label.className='flex cursor-pointer items-start gap-2 rounded-lg border border-white/10 bg-doksy-bg p-3';
         const badge=(kind)=>'<span class="rounded px-1.5 py-0.5 text-[10px] font-bold '+(kind==='warn'?'bg-red-500/15 text-red-300':'bg-amber-500/15 text-amber-300')+'">'+(kind==='warn'?'Varování':'Tip')+'</span>';
@@ -2487,7 +2880,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
        5. RENDEROVACÍ FUNKCE
        --------------------------------------------------------- */
 
-    function showLegacyRace(){return state.legacyRaceAccount===true&&(!state.planSettings||state.planSettings.targetDate==='2027-05-16');}
+    function showLegacyRace(){return state.legacyRaceAccount===true&&!singleSport()&&(!state.planSettings||state.planSettings.targetDate==='2027-05-16');}
     function isDemoRace(item){return item.isRace&&!state.planSettings&&!showLegacyRace();}
     function displayWorkoutTitle(item){return item.isRace&&showLegacyRace()?'CHALLENGE CESENATICO 100':isDemoRace(item)?'Ukázkový závod':item.title;}
     function renderCountdown() {
@@ -2511,11 +2904,11 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       document.getElementById('countdown-text').textContent=demo?'':diffDays>0?diffDays+' dní':diffDays===0?'DNES!':race?'PO ZÁVODĚ':'PO CÍLI';
       const weeks=state.plan.flatMap(p=>p.weeks);
       document.getElementById('plan-header-dates').textContent=settings?dateRange(settings.startDate,goal)+' · '+weeks.length+' kalendářních týdnů':legacy?'1. 1. 2027 – 16. 5. 2027 · 20 týdnů':'Ukázka · '+weeks.length+' týdnů';
-      document.getElementById('plan-hero-title').textContent=guest?(settings?'Zkušební tréninkový plán':'Ukázkový tréninkový plán'):settings?'Tvůj tréninkový plán':legacy?'Původní tréninkový plán – Triatlon 2027':'Ukázkový tréninkový plán';
+      document.getElementById('plan-hero-title').textContent=guest?(settings?'Zkušební tréninkový plán':'Ukázkový tréninkový plán'):settings?(singleSport()?'Tvůj tréninkový plán – '+SC_SINGLE.name(activeSport()):'Tvůj tréninkový plán'):legacy?'Původní tréninkový plán – Triatlon 2027':'Ukázkový tréninkový plán';
       document.getElementById('plan-setup-open').textContent=guest?'Vytvořit účet':settings?'Nastavení nového plánu':'Vytvořit vlastní plán';
       document.getElementById('goal-kpi-label').textContent=demo?'Tvůj cíl':race?'Cílový závod':'Cílové datum';
       document.getElementById('goal-kpi-date').textContent=demo?'Nastav si cíl':dateCZ(goal);
-      document.getElementById('goal-kpi-name').textContent=demo?'Vytvoř vlastní tréninkový plán':legacy?'Challenge Cesenatico 100 · 2/80/18 km':(race?'Konkrétní závod':'Forma na sezónu')+' · '+settings.tier+' h / týden';
+      document.getElementById('goal-kpi-name').textContent=demo?'Vytvoř vlastní tréninkový plán':legacy?'Challenge Cesenatico 100 · 2/80/18 km':(race?'Konkrétní závod':'Forma na sezónu')+' · '+(singleSport()?SC_SINGLE.name(activeSport())+' · ':'')+settings.tier+' h / týden';
       document.getElementById('volume-chart-title').textContent='Objem všech '+weeks.length+' týdnů (h)';
     }
 
@@ -2841,7 +3234,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
               <div class="h-full rounded-full bg-doksy-red transition-all duration-300" style="width: ${pct}%"></div>
             </div>
             <div class="mt-2 text-[10px] font-semibold tracking-wide text-doksy-muted">
-              PL ${cSwim}× · KO ${cBike}× · BĚ ${cRun}× · SÍ ${cStr}×
+              ${singleSport()?(singleSport().sport==='bike'?'Kolo '+cBike:'Běh '+cRun)+'× · Síla '+cStr+'×':`PL ${cSwim}× · KO ${cBike}× · BĚ ${cRun}× · SÍ ${cStr}×`}
             </div>
           </div>
 
@@ -2941,6 +3334,8 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     }
 
     function renderAll() {
+      const sport=singleSport()?.sport;document.getElementById('sport-zone-guide').textContent=sport==='bike'?'Delší intervaly blízko individuálního prahu (FTP / LT2).':sport==='run'?'Delší intervaly v kontrolovaném tempu u individuálního LT2.':'Delší intervaly: FTP na kole, tempo 10 km–HM v běhu, CSS v plavání.';document.querySelectorAll('.filter-btn').forEach(btn=>{btn.hidden=!!sport&&['swim','bike','run'].includes(btn.dataset.filter)&&btn.dataset.filter!==sport;});
+      if(sport&&['swim','bike','run'].includes(state.activeFilter)&&state.activeFilter!==sport)state.activeFilter='all';
       renderValidatorSettings();
       renderCountdown();
       renderKPIs();
@@ -3158,6 +3553,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
 
     function workoutPresets(item,duration,weekNum=activeEditor?.weekNum||findWorkoutRef(activeModalWorkoutId)?.week.num||1){
       if(!item||item.isRace||!legalDuration(duration))return [];
+      if(singleSport()){const cfg=recommendedBundle(state.planSettings).config;return SC_SINGLE.manualPresets(activeSport(),state.planSettings.tier,item,duration,cfg.weeklyCurve[weekNum-1]?.templateWeek||1);}
       if(item.discipline==='strength')return strengthOptions(item,duration);
       const tier=state.planSettings?.tier||10,scale=Math.sqrt(tier/10);
       if(item.zone==='LT1'){
@@ -3206,6 +3602,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const presets=workoutPresets(item,duration,weekNum),choice=presets.find(p=>!p.disabled);
       if(choice)return {detail:choice.detail,warning:'',choice:presets.indexOf(choice)};
       if(presets.length)return {detail:'',warning:'Pro tuto délku se běžný doporučený rozpis nevejde. Zvol delší čas, lehčí zónu nebo napiš vlastní rozpis.'};
+      if(item.zone==='Z1'&&singleSport())return {detail:SC_SINGLE.easyDetail(activeSport(),!!item.longHint),warning:''};
       if(item.zone==='Z1')return {detail:formatMinutes(duration)+' v lehkém konverzačním tempu Z1 pod LT1.'+(item.isBrick&&item.discipline==='bike'?' Ihned navazuje běh.':''),warning:''};
       return {detail:'',warning:''};
     }
@@ -3216,6 +3613,8 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       if(!item||!legalDuration(duration))return {detail:'',warning:''};
       const detail=item.detail||'';
       if(duration>=item.duration)return {detail,warning:''};
+      if(singleSport()&&['LT1','Z2','Z3'].includes(item.zone)){const old=SC_SINGLE.parseInterval(detail);if(old){const x=SC_SINGLE.fitInterval(activeSport(),state.planSettings.tier,item.zone,[old.reps,old.rep],duration,old.work,{opener:old.opener,scale:false});return x?{detail:SC_SINGLE.intervalDetail(activeSport(),x),warning:''}:{detail:'',warning:'Původní intervaly pro tuto fázi se do nové délky nevejdou ani po zkrácení. Zvol delší čas, jiný typ jednotky nebo napiš vlastní rozpis.'};}}
+      if(singleSport()&&item.discipline==='strength'){const t=state.planSettings.tier,phase=recommendedBundle(state.planSettings).config.weeklyCurve[weekNum-1]?.templateWeek||1;return {detail:SC_SINGLE.strengthDetail(activeSport(),item.isLightStrength?'STRENGTH_LIGHT':item.isLegStrength?'HL':'UB',t,phase,duration),warning:''};}
       if(item.zone==='Z1')return recommendedDetail(item,duration,weekNum);
       const n=v=>Number(v.replace(',','.'));
       const m=detail.match(/(\d+)\s*×\s*(\d+(?:[,.]\d+)?)\s*(min|m)\s*;\s*pauza\s*(\d+(?:[,.]\d+)?)\s*min,\s*rozcvičení\s*(\d+(?:[,.]\d+)?)\s*min,\s*ukončení\s*(\d+(?:[,.]\d+)?)\s*min/i);
@@ -3228,7 +3627,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const pace=recommendedBundle(state.planSettings).config.meta.cssPaceSecPer100;
       const time=(reps,rep)=>warm+cool+reps*rep*(meters?pace/6000:1)+(reps-1)*rest;
       const minReps=item.zone==='Z3'?Math.min(3,originalReps):1;
-      const minRep=Math.min(originalRep,meters?100:item.zone==='Z3'?3:item.zone==='LT1'?5:2);
+      const minRep=Math.min(originalRep,meters?100:item.zone==='Z3'?(singleSport()&&state.planSettings.tier===3.5?2:3):item.zone==='LT1'?5:2);
       let reps=originalReps,rep=originalRep;
       while(time(reps,rep)>duration+1e-8&&reps>minReps)reps--;
       while(time(reps,rep)>duration+1e-8&&rep>minRep)rep=Math.max(minRep,rep-(meters?25:.5));
@@ -3291,7 +3690,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       }else{
         if(canonical)option(select,'original','Původní typ: '+canonical.title);
         else option(select,'','Vyber typ tréninku').disabled=true;
-        for(const disc of ['swim','bike','run','strength']){
+        for(const disc of (singleSport()?[singleSport().sport,'strength']:['swim','bike','run','strength'])){
           const group=document.createElement('optgroup');group.label=DISC_NAME[disc];
           for(const [key,type] of Object.entries(WORKOUT_TYPES)){
             if(type.discipline===disc&&(!type.isBrick||item?.customType===key))option(group,key,type.title);
@@ -3299,7 +3698,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
           select.appendChild(group);
         }
         // Brick je nová dvojice; nevytváří se jako vedlejší efekt změny existující samostatné jednotky.
-        if(!item){const group=document.createElement('optgroup');group.label='Brick';option(group,'brick','Brick – kolo + 30 min běh');select.appendChild(group);}
+        if(!item&&!singleSport()){const group=document.createElement('optgroup');group.label='Brick';option(group,'brick','Brick – kolo + 30 min běh');select.appendChild(group);}
       }
       select.value=item?(item.customType||'original'):'';
       document.getElementById('editor-brick-zone').value=item?.brickId&&item.discipline==='bike'?item.zone:'Z2';
@@ -3375,6 +3774,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const addingBrick=type==='brick'&&!old;
       if(!old&&week.workouts.length+(addingBrick?2:1)>MAX_WEEK_WORKOUTS)return false;
       if(type==='brick'&&!['Z1','LT1','Z2','Z3'].includes(brickZone))return false;
+      if(singleSport()&&type!=='original'&&!allowedType(type))return false;
       const pairedType=type.startsWith('brick_')&&Object.hasOwn(WORKOUT_TYPES,type);
       if(old?.brickId){
         const sameSport=pairedType&&WORKOUT_TYPES[type].discipline===old.discipline;
@@ -3452,22 +3852,34 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       g.min=after(42);g.max=after(364);
       g.value=state.planSettings?.targetDate>=g.min&&state.planSettings?.targetDate<=g.max?state.planSettings.targetDate:after(140);
       document.getElementById('setup-mode').value=state.planSettings?.mode||'rides_peak';
+      document.getElementById('setup-sport').value=activeSport();
+      document.getElementById('setup-baseline').value=state.planSettings?.currentBaselineHours??'';
       refreshSetup(state.planSettings?.tier||10);
       if(!d.open)d.showModal();
     }
     function refreshSetup(preferred=null){
-      const select=document.getElementById('setup-tier'),tier=preferred||Number(select.value)||10,goal=document.getElementById('setup-goal').value,mode=document.getElementById('setup-mode').value;
+      const select=document.getElementById('setup-tier'),sport=document.getElementById('setup-sport').value||SC_SINGLE.TRI,p=SC_SINGLE.profile(sport),choices=SC_SINGLE.tiers(sport);
+      const old=preferred||Number(select.value)|| (sport===SC_SINGLE.RUN?7:10),tier=choices.includes(old)?old:choices.reduce((a,b)=>Math.abs(a-old)<=Math.abs(b-old)?a:b);
+      const goal=document.getElementById('setup-goal').value,mode=document.getElementById('setup-mode').value,baselineEl=document.getElementById('setup-baseline'),baseline=Number(baselineEl.value);
       const err=document.getElementById('setup-error'),submit=document.getElementById('setup-submit');
+      const baselineWrap=document.getElementById('setup-baseline-wrap');
+      baselineWrap.hidden=!p;baselineEl.disabled=!p;baselineEl.required=!!p;
       select.replaceChildren();err.hidden=true;
       try{
         let selectedConfig;
-        for(const v of [5,7,10,12,15,17]){
-          const c=SC_SCALING.buildScaledCurve(SC_CONFIG,{startDate:setupStart,targetDate:goal,weeklyAvgHours:v,mode,timeZone:setupZone,algorithmVersion:CURRENT_PLAN_ALGORITHM});
+        for(const v of choices){
+          const c=SC_SCALING.buildScaledCurve(SC_CONFIG,{startDate:setupStart,targetDate:goal,weeklyAvgHours:v,mode,timeZone:setupZone,algorithmVersion:p?MULTISPORT_PLAN_ALGORITHM:CURRENT_PLAN_ALGORITHM,...(p?{sportProfile:sport,currentBaselineHours:baseline||v}:{})});
           const o=document.createElement('option');o.value=String(v);o.textContent=v+' h / týden · cca '+hoursLabel(c.rangeMinutes.min)+'–'+hoursLabel(c.rangeMinutes.max)+' h';select.appendChild(o);
           if(v===tier)selectedConfig=c;
         }
         select.value=String(tier);submit.disabled=false;
-        document.getElementById('setup-preview').textContent=selectedConfig.totalWeeks+' kalendářních týdnů · '+hoursLabel(selectedConfig.totalMin)+' h celkem v přípravě.';
+        document.getElementById('setup-preview').textContent=selectedConfig.totalWeeks+' kalendářních týdnů · '+hoursLabel(selectedConfig.totalMin)+' h celkem v přípravě.'+(selectedConfig.requestedTotalMin>selectedConfig.totalMin?' '+ 'Při tomto datu je dosažitelný průměr '+hoursLabel(selectedConfig.totalMin/(selectedConfig.calendarDays/7))+' h / týden kvůli odlehčení a dostupným dnům.':'');
+        const info=document.getElementById('setup-baseline-info');
+        info.textContent=p?'Pro tuto kategorii doporučujeme dosavadní pravidelný objem alespoň '+SC_SINGLE.minBaseline(sport,tier).toLocaleString('cs-CZ')+' h / týden.':'';
+        if(p&&(!Number.isFinite(baseline)||baseline<SC_SINGLE.minBaseline(sport,tier)||baseline>40)){
+          submit.disabled=true;
+          if(baselineEl.value!==''){err.textContent='Zvolený objem neodpovídá dosavadnímu tréninku. Vyber nižší objemovou kategorii.';err.hidden=false;}
+        }
       }catch(e){err.textContent=e.message;err.hidden=false;submit.disabled=true;document.getElementById('setup-preview').textContent='';}
     }
     function setupBindings(){
@@ -3483,11 +3895,13 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       el('mobile-week-next').onclick=()=>moveMobileWeek(1);
       el('plan-setup-close').onclick=()=>el('plan-setup').close();
       el('setup-backup').onclick=()=>el('btn-export').click();
-      el('setup-goal').onchange=el('setup-mode').onchange=el('setup-tier').onchange=()=>refreshSetup();
+      el('setup-goal').onchange=el('setup-mode').onchange=el('setup-tier').onchange=el('setup-baseline').oninput=()=>refreshSetup();
+      el('setup-sport').onchange=()=>{el('setup-baseline').value='';refreshSetup(el('setup-sport').value===SC_SINGLE.RUN?7:10);};
       el('plan-setup-form').onsubmit=async e=>{
         e.preventDefault();if(!e.currentTarget.reportValidity())return;
         if(setupEpoch!==window.selfcoachAccountIdentity?.()||(window.selfcoachCanConfigure&&!window.selfcoachCanConfigure())){el('setup-error').textContent='Účet se změnil nebo se načítá. Otevři nastavení znovu.';el('setup-error').hidden=false;return;}
-        const settings={startDate:setupStart,targetDate:el('setup-goal').value,tier:Number(el('setup-tier').value),mode:el('setup-mode').value,timeZone:setupZone,algorithmVersion:CURRENT_PLAN_ALGORITHM};
+        const sport=el('setup-sport').value||SC_SINGLE.TRI,p=SC_SINGLE.profile(sport);
+        const settings={startDate:setupStart,targetDate:el('setup-goal').value,tier:Number(el('setup-tier').value),mode:el('setup-mode').value,timeZone:setupZone,algorithmVersion:p?MULTISPORT_PLAN_ALGORITHM:CURRENT_PLAN_ALGORITHM,...(p?{sportProfile:sport,currentBaselineHours:Number(el('setup-baseline').value)}:{})};
         if(setupExisting&&!scConfirm('Vytvořit nový plán a nahradit aktuální rozložení a zaznamenaná splnění? Předem si můžeš stáhnout zálohu JSON.'))return;
         const button=el('setup-submit');button.disabled=true;button.textContent='Sestavuji a kontroluji plán…';
         await new Promise(resolve=>setTimeout(resolve,30));
@@ -3685,6 +4099,8 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
  <form id="plan-setup-form" class="space-y-4">
   <div class="flex items-start justify-between gap-3"><h2 class="font-display text-2xl font-bold">Nastav si vlastní plán</h2><button type="button" id="plan-setup-close" class="rounded-lg border border-white/20 px-3 py-1" aria-label="Zavřít">×</button></div>
   <div class="text-sm text-doksy-secondary">Příprava začne <strong class="text-white" id="setup-start-label"></strong>. Datum zůstane stejné i po dalším přihlášení.</div>
+  <label class="block text-sm font-bold" for="setup-sport">Disciplína</label>
+  <select id="setup-sport" class="block w-full rounded-lg border border-white/20 bg-doksy-bg p-3"><option value="triathlon">Triatlon</option><option value="cycling_road">Cyklistika</option><option value="running_endurance">Běh</option></select>
   <label class="block text-sm font-bold" for="setup-goal">Kdy chceš být ve formě?</label>
   <p class="text-sm text-doksy-secondary">Nemusíš mít naplánovaný závod. Cílem může být třeba dobrá kondice na letní vyjížďky s přáteli. Forma se buduje postupně už před zvoleným datem.</p>
   <input id="setup-goal" type="date" required class="block w-full rounded-lg border border-white/20 bg-doksy-bg p-3 text-white" style="color-scheme:dark">
@@ -3693,6 +4109,12 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
   <label class="block text-sm font-bold" for="setup-tier">Průměrný týdenní objem</label>
   <p class="text-xs text-doksy-secondary">Vyber podle toho, jaký objem už pravidelně zvládáš. Rozmezí zohledňuje lehčí a náročnější týdny.</p>
   <select id="setup-tier" required class="block w-full rounded-lg border border-white/20 bg-doksy-bg p-3"></select>
+  <div id="setup-baseline-wrap" hidden style="margin-top:12px">
+    <label class="block text-sm font-bold" for="setup-baseline">Dosavadní pravidelný objem (h / týden)</label>
+    <input id="setup-baseline" type="number" min="0" max="40" step="0.1" inputmode="decimal" disabled class="block w-full rounded-lg border border-white/20 bg-doksy-bg p-3">
+    <p class="text-xs text-doksy-secondary">Průměr posledních 6–8 týdnů v této disciplíně včetně síly, nikoli plánovaný budoucí objem.</p>
+    <p id="setup-baseline-info" class="text-xs text-doksy-secondary"></p>
+  </div>
   <p id="setup-preview" class="text-sm text-doksy-secondary"></p>
   <p class="text-xs text-doksy-secondary">Doporučený model pro 6–52 týdnů; vhodnost zátěže vždy přizpůsob své kondici.</p>
   <p id="setup-error" role="alert" class="text-sm text-red-300" hidden></p>
