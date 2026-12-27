@@ -5,12 +5,13 @@ const root=path.resolve(__dirname,'..'),[out,mode]=process.argv.slice(2);
 if(!out||!['bootstrap','hosting','enable','rules','hosting-update','access-update'].includes(mode))throw Error('Use bootstrap, hosting, enable, rules, hosting-update or access-update.');
 const dir=path.resolve(out);
 const origin='https://selfcoach-b0622.web.app';
+const publicOrigin='https://selfcoachendurance.eu';
 if(fs.existsSync(path.join(dir,'firebase.json')))throw Error('Use a fresh output directory.');
 fs.mkdirSync(path.join(dir,'functions'),{recursive:true});
 function replaceOne(s,from,to){if(!s.includes(from)||s.indexOf(from)!==s.lastIndexOf(from))throw Error('Unexpected source; review before launch: '+from);return s.replace(from,to);}
 let code=fs.readFileSync(path.join(root,'functions','index.js'),'utf8');
 code=replaceOne(code,"const LIVE=defineBoolean('STRIPE_LIVE_MODE',{default:false});",'const LIVE=Object.freeze({value:()=>true});');
-code=replaceOne(code,"cors:['https://selfcoach.github.io']","cors:['https://selfcoach-b0622.web.app']");
+code=replaceOne(code,"cors:['https://selfcoach.github.io']","cors:['https://selfcoach-b0622.web.app','https://selfcoachendurance.eu']");
 // The authenticated account must explicitly accept the published terms before a paid checkout.
 code=replaceOne(code,"const tier=req.body?.tier, ids=priceIds();","if(req.body?.acceptedTerms!=='2026-12-25-v4')throw new HttpError(400,'Před pokračováním potvrď obchodní podmínky.');\n  const tier=req.body?.tier, ids=priceIds();");
 code=code.replaceAll("metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState}","metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState,termsVersion:'2026-12-25-v4'}");
@@ -42,13 +43,13 @@ const translations=fs.readFileSync(path.join(root,'i18n.js'));
 const translationAsset='i18n-'+crypto.createHash('sha256').update(translations).digest('hex').slice(0,16)+'.js';
 const versionTranslations=s=>replaceOne(s,'src="./i18n.js"','src="./'+translationAsset+'"');
 let html=versionTranslations(fs.readFileSync(path.join(root,'index.html'),'utf8'));
-html=html.replaceAll('https://selfcoach.github.io/',origin+'/').replaceAll('>selfcoach.github.io<','>selfcoach-b0622.web.app<');
+html=html.replaceAll('https://selfcoach.github.io/',publicOrigin+'/').replaceAll('>selfcoach.github.io<','>selfcoachendurance.eu<');
 html=replaceOne(html,"const billingBase=location.origin==='https://selfcoach.github.io'?SELFCOACH_LIVE_BILLING_V1:'/api/billing';","const billingBase='/api/billing';");
 html=replaceOne(html,'<head>','<head>\n<script>if(location.hostname==="selfcoach-b0622.firebaseapp.com"&&location.pathname==="/"){location.replace("https://selfcoach-b0622.web.app"+location.pathname+location.search+location.hash);}</script>');
 // A legal page is supplied after the owner confirms the actual public merchant identity.
 const legalPath=path.join(root,'legal.html');
 if(fs.existsSync(legalPath)){
- const legal=fs.readFileSync(legalPath,'utf8');
+ const legal=fs.readFileSync(legalPath,'utf8').replaceAll(origin+'/',publicOrigin+'/').replaceAll('>selfcoach-b0622.web.app<','>selfcoachendurance.eu<');
  if(!legal.includes('SELFCOACH_PUBLIC_TERMS_V1')||!legal.includes('SELFCOACH_TERMS_PAID_PLAN_V2')||/__(MERCHANT_[A-Z_]+|SUPPORT_PHONE)__/.test(legal)||/\[DOPLNIT[^\]]*\]/i.test(legal))throw Error('Incomplete merchant terms; do not activate.');
  // The approved imported-data policy has one canonical source; display it on both pages.
  const importedPolicy=legal.match(/<section id="importovana-data"[^>]*>[\s\S]*?<\/section>/)?.[0];
