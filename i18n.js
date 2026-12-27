@@ -54,6 +54,7 @@ Sleduj plnění týdenních cílů. Selfcoach hlídá rozložení zátěže v t�
 Bez reklam. Po skončení přístupu se vlastní plán uzamkne; export celého plánu je dostupný jen s placeným předplatným. Rozložení kontroluje automatický validátor, nikoli osobní trenér.|No ads. When access expires, your personal plan is locked; full plan export is available only with a paid subscription. Workout distribution is checked by an automated validator, not a personal coach.
 Moderní periodizace pro hobby triatlonistu|Modern periodisation for amateur triathletes
 TESTOVACÍ PLÁN|DEMO PLAN
+TESTOVACÍ PLÁN – TRIATLON|DEMO PLAN – TRIATHLON
 Ukázkový tréninkový plán|Sample training plan
 Toto je pouze interaktivní ukázka, ne tvůj osobní tréninkový plán. Přesuň nebo uprav trénink a sleduj plánovaný a splněný týdenní objem i doporučení validátoru. Změny v ukázce zůstávají jen v tomto prohlížeči. Vlastní plán si vytvoříš po registraci.|This is an interactive demo, not your personal training plan. Move or edit a workout and see planned and completed weekly volume and validator recommendations. Demo changes stay in this browser. Create your own plan after signing up.
 Toto je zkušební režim bez účtu. Změny v tomto plánu zůstávají pouze v tomto prohlížeči. Vytvoř si účet nebo se přihlas a pokračuj s vlastním uloženým plánem.|This is a guest demo. Changes stay only in this browser. Create an account or sign in to continue with your saved personal plan.
@@ -628,7 +629,7 @@ Podnikatel evidovaný v živnostenském rejstříku.|Sole trader registered in t
 E-mail:|Email:
 Na uvedeném e-mailu vyřizujeme dotazy k účtu, předplatnému, fakturám, reklamacím i ochraně osobních údajů. Neposílejte nám heslo ani údaje z platební karty.|We use the listed email to handle enquiries about accounts, subscriptions, invoices, complaints and personal data protection. Do not send us your password or payment card details.
 1. Co Selfcoach poskytuje|1. What Selfcoach provides
-Selfcoach je online nástroj pro plánování triatlonového tréninku. Umožňuje vytvořit plán podle zadaného cíle, období a objemu, upravovat jednotlivé jednotky, evidovat splnění, synchronizovat plán mezi zařízeními; u aktivního placeného předplatného také exportovat kompletní plán do JSON. Doporučené tréninky a validátor jsou orientační; nenahrazují individuálního trenéra, zdravotní posouzení ani lékařskou péči. Zátěž přizpůsobte svému zdravotnímu stavu a zkušenostem. Nástroj nezaručuje určitý sportovní výsledek.|Selfcoach is an online triathlon training planning tool. It lets you create a plan based on your chosen goal, period and volume, edit individual sessions, record completion and synchronise your plan between devices; an active paid subscription also allows you to export the complete plan to JSON. Recommended workouts and the validator are guidance only; they do not replace individual coaching, health assessment or medical care. Adapt the workload to your health and experience. The tool does not guarantee a particular sporting result.
+Selfcoach je online nástroj pro plánování tréninku v triatlonu, cyklistice a běhu. Umožňuje vytvořit plán podle zadaného cíle, období a objemu, upravovat jednotlivé jednotky, evidovat splnění, synchronizovat plán mezi zařízeními; u aktivního placeného předplatného také exportovat kompletní plán do JSON. Doporučené tréninky a validátor jsou orientační; nenahrazují individuálního trenéra, zdravotní posouzení ani lékařskou péči. Zátěž přizpůsobte svému zdravotnímu stavu a zkušenostem. Nástroj nezaručuje určitý sportovní výsledek.|Selfcoach is an online training planning tool for triathlon, cycling and running. It lets you create a plan based on your chosen goal, period and volume, edit individual sessions, record completion and synchronise your plan between devices; an active paid subscription also allows you to export the complete plan to JSON. Recommended workouts and the validator are guidance only; they do not replace individual coaching, health assessment or medical care. Adapt the workload to your health and experience. The tool does not guarantee a particular sporting result.
 Pro online účet je potřeba aktuální prohlížeč s JavaScriptem, internetové připojení a ověřený e-mail nebo podporované přihlášení Google. Rozhraní je dostupné v češtině a angličtině. Závazek poskytovat potřebné aktualizace a zákonná práva při vadách služby tím nejsou dotčeny.|An online account requires an up-to-date browser with JavaScript, an internet connection and a verified email or supported Google sign-in. The interface is available in Czech and English. This does not affect the obligation to provide necessary updates or statutory rights in the event of service defects.
 2. Zkušební období, ceny a objednávka|2. Trial, prices and order
 Po prvním ověřeném přihlášení a aktivaci služby získáte 30 dní bezplatného přístupu. Platební kartu k zahájení zkušebního období nepotřebujete. Po jeho konci se bez vašeho souhlasu peníze nestrhnou. Během zkoušky lze plán zobrazovat, upravovat a synchronizovat; export kompletního tréninkového plánu do JSON není součástí zkušebního období. Po jeho skončení se vlastní plán uzamkne, dokud nebude aktivováno placené předplatné.|After your first verified sign-in and activation, you receive 30 days of free access. You do not need a payment card to start the trial. You will not be charged without your consent when it ends. During the trial you can view, edit and synchronise the plan; export of the complete training plan to JSON is not included. After the trial, your personal plan is locked until a paid subscription is activated.
@@ -665,7 +666,7 @@ Správcem je výše uvedený provozovatel. S požadavky na ochranu údajů se lz
 Účet a ověření:|Account and verification:
 e-mail, identifikátor uživatele, zvolený jazyk a údaje nezbytné k přihlášení. Účel: vytvoření a zabezpečení účtu, plnění smlouvy. Autentizaci zajišťuje Firebase Authentication.|email, user identifier, selected language and information necessary for sign-in. Purpose: account creation and security, performance of contract. Authentication is provided by Firebase Authentication.
 Tréninkový plán:|Training plan:
-zvolený objem a termín cíle, plánované i splněné tréninky, úpravy, poznámky a nastavení. Účel: poskytování funkce, ukládání a synchronizace na základě smlouvy. Není nutné poskytovat zdravotnickou dokumentaci ani diagnózy; nevkládejte je do poznámek.|selected volume and goal date, planned and completed workouts, edits, notes and settings. Purpose: providing functionality, storage and synchronisation based on the contract. Medical records or diagnoses are not required; do not enter them in notes.
+zvolená disciplína, dosavadní a cílový objem a termín cíle, plánované i splněné tréninky, úpravy, poznámky a nastavení. Účel: poskytování funkce, ukládání a synchronizace na základě smlouvy. Není nutné poskytovat zdravotnickou dokumentaci ani diagnózy; nevkládejte je do poznámek.|selected sport, current and target volume and goal date, planned and completed workouts, edits, notes and settings. Purpose: providing functionality, storage and synchronisation based on the contract. Medical records or diagnoses are not required; do not enter them in notes.
 Předplatné:|Subscription:
 stav bezplatného a zaplaceného období, identifikátory zákazníka a předplatného, fakturační zemi a údaje, údaje o úhradách a zrušení. Účel: plnění smlouvy, vedení účetních a daňových záznamů, ochrana před podvody. Platební kartu zadáváte Stripe, její plné číslo Selfcoach neukládá.|trial and paid-period status, customer and subscription identifiers, billing country and details, payment and cancellation data. Purpose: contract performance, accounting and tax records, fraud prevention. You enter payment card data with Stripe; Selfcoach does not store the full number.
 Podpora a bezpečnost:|Support and security:
@@ -1021,6 +1022,100 @@ min běh), přechody; jedna klíčová jednotka.|min run), transitions; one key 
 `.trim().split('\n').map(l=>l.split('|'))));
 // Exact server errors can also be followed by the support instruction.
 for(const [cs,en] of Object.entries(additionalMessages))if(!Object.hasOwn(phrases,cs))phrases[cs]=en;
+const multisportText=Object.fromEntries(`
+Tréninkový plánovač pro triatlon, cyklistiku a běh|Training planner for triathlon, cycling and running
+Dlouhodobý tréninkový plán pro triatlon, cyklistiku a běh,|Long-term training plan for triathlon, cycling and running,
+Moderní periodizace pro vytrvalostní sportovce|Modern periodisation for endurance athletes
+Vyber disciplínu, svůj cíl a průměrný týdenní objem.|Choose your sport, goal and average weekly volume.
+Disciplína|Sport
+Triatlon|Triathlon
+Cyklistika|Cycling
+Běh|Running
+Dosavadní pravidelný objem (h / týden)|Current regular training volume (h / week)
+Průměr posledních 6–8 týdnů v této disciplíně včetně síly, nikoli plánovaný budoucí objem.|Average over the last 6–8 weeks in this sport including strength training, not your future target volume.
+Pro tuto kategorii doporučujeme dosavadní pravidelný objem alespoň|For this category, we recommend a current regular volume of at least
+Zvolený objem neodpovídá dosavadnímu tréninku.|The selected volume does not match your current training.
+Vyber nižší objemovou kategorii.|Choose a lower volume category.
+Při tomto datu je dosažitelný průměr|With this goal date, the achievable average is
+kvůli odlehčení a dostupným dnům.|because of recovery weeks and available days.
+Tvůj tréninkový plán – Cyklistika|Your training plan – Cycling
+Tvůj tréninkový plán – Běh|Your training plan – Running
+Dlouhá vyjížďka|Long ride
+Dlouhý běh|Long run
+Dlouhý běh v Z1, konverzační tempo.|Long run in Z1 at a conversational pace.
+Dlouhá vyjížďka v Z1, plynulé lehké šlapání.|Long ride in Z1 with smooth, easy pedalling.
+Lehký běh v Z1 pod LT1, konverzační tempo.|Easy run in Z1 below LT1 at a conversational pace.
+Lehká vytrvalost v Z1 pod LT1, plynulá kadence.|Easy endurance in Z1 below LT1 with a smooth cadence.
+krátká aktivace bez únavy|short activation without fatigue
+horní mez Z1 (LT1)|upper Z1 boundary (LT1)
+kontrolovaný práh u FTP|controlled threshold near FTP
+kontrolovaný práh u LT2|controlled threshold near LT2
+VO2max, individuálně podle FTP|VO2max, personalised to FTP
+VO2max, svižně a kontrolovaně, ne sprint|VO2max, brisk and controlled, not sprinting
+Zbývající čas lehce v Z1.|Remaining time easy in Z1.
+Simulace tempa: pracuj v předepsané zóně, nikoli do vyčerpání.|Pace simulation: stay in the prescribed zone, not to exhaustion.
+Specifické tempo: rovnoměrné úseky a kontrolovaný závěr.|Specific pace: even efforts and a controlled finish.
+Dlouhá jednotka: zbývající čas Z1 před pracovními úseky.|Long session: complete the remaining Z1 time before the work intervals.
+Delší intervaly blízko individuálního prahu (FTP / LT2).|Longer intervals near your individual threshold (FTP / LT2).
+Delší intervaly v kontrolovaném tempu u individuálního LT2.|Longer intervals at a controlled pace near your individual LT2.
+Z2 a těžká síla ve stejný den|Z2 and heavy strength on the same day
+Vytrvalost nejdřív, síla s odstupem alespoň 6 h. Čas jednotek aplikace nezná.|Endurance first, strength at least 6 h later. The app does not know workout times.
+Pracovní čas v zónách|Time in training zones
+Kontrola délky úseku, součtu v jednotce a týdnu podle disciplíny a objemové kategorie.|Checks interval length, work per workout and weekly work by sport and volume category.
+Délka intervalového rozpisu|Interval prescription duration
+Ověří, že rozcvičení, úseky, pauzy a zakončení nepřesáhnou plánovaný čas. Vlastní text nelze vždy vyhodnotit.|Checks that warm-up, intervals, recoveries and cool-down fit the planned time. Free-form notes cannot always be evaluated.
+Podíl dlouhé jednotky|Long session share
+Délka dlouhé jednotky vůči plánovanému objemu týdne podle disciplíny a kategorie.|Long session duration relative to planned weekly volume by sport and category.
+Délka dlouhého běhu|Long run duration
+Orientační absolutní strop podle objemové kategorie.|Indicative absolute cap by volume category.
+LT1 nebo Z2 po dlouhém běhu|LT1 or Z2 after a long run
+Náročnější běh hned po dlouhém běhu.|More demanding running immediately after a long run.
+Tři náročné běžecké dny za sebou|Three demanding running days in a row
+Tři dny se Z2, Z3 nebo dlouhým během.|Three days with Z2, Z3 or long runs.
+Počet běhů za den|Runs per day
+Tip při dvou bězích v nižší kategorii; varování při třech nebo více.|Tip for two runs in a lower volume category; warning for three or more.
+Denní objem a počet jízd|Daily volume and ride count
+Dynamická hranice denní doby tréninku podle objemové kategorie.|Dynamic daily training duration limit by volume category.
+Dny s alespoň 2 h: tip 28–33 % týdne, varování nad 33 %. Výjimka při nejvýše třech dostupných dnech.|Days with at least 2 h: tip at 28–33% of the week, warning above 33%. Exception when at most three days are available.
+Dlouhý blok → těžké nohy / Z3|Long session → heavy legs / Z3
+Těžká síla nohou nebo Z3 den po dlouhém bloku.|Heavy leg strength or Z3 the day after a long session.
+Dvě nebo více klíčových jednotek Z2 nebo Z3 v jeden den.|Two or more key Z2 or Z3 sessions on one day.
+Z2 + těžká síla: vytrvalost nejdřív, s odstupem alespoň 6 h.|Z2 + heavy strength: endurance first, with at least 6 h between sessions.
+Po dlouhém bloku následuje těžká síla nohou nebo Z3.|Heavy leg strength or Z3 follows a long session.
+Po dlouhém běhu následuje LT1 nebo Z2.|LT1 or Z2 follows a long run.
+Příliš vysoký denní objem.|Excessive daily volume.
+Vyšší denní objem nebo počet tréninků.|Higher daily volume or workout count.
+Tři nebo více běhů za den.|Three or more runs in a day.
+Dva běhy za den v nižší objemové kategorii.|Two runs in a day in a lower volume category.
+Příliš velký podíl denního objemu na týdnu:|Excessive daily share of weekly volume:
+Vysoký podíl denního objemu na týdnu:|High daily share of weekly volume:
+Dlouhý běh překračuje orientační maximální délku.|Long run exceeds the indicative maximum duration.
+Dlouhý běh přesahuje 150 min.|Long run exceeds 150 min.
+Dlouhá jednotka přesahuje doporučený podíl týdne.|Long session exceeds the recommended share of the week.
+Intervaly, pauzy a rozcvičení se nevejdou do délky tréninku.|Intervals, recoveries and warm-up do not fit the workout duration.
+Délka úseků nebo pracovní čas překračují doporučení pro|Interval length or work time exceeds the recommendation for
+Vlastní intervalový rozpis: pracovní čas v zónách nelze automaticky ověřit.|Custom interval prescription: time in zones cannot be verified automatically.
+Týdenní pracovní čas|Weekly work time
+Chybí dostupný tréninkový den.|No available workout day.
+Nelze rozložit tréninkový objem.|Unable to distribute the training volume.
+Varianta A|Option A
+Varianta B|Option B
+Varianta C|Option C
+2–3 opakování v rezervě|2–3 reps in reserve
+Core: 20–40 s nebo 6–10 kontrolovaných opakování.|Core: 20–40 s or 6–10 controlled reps.
+Rozcvičení 5–8 min.|Warm-up 5–8 min.
+stabilizace kyčlí|hip stability
+výpady|lunges
+antirotace|anti-rotation
+výpony lýtek|calf raises
+Bulharský dřep|Bulgarian split squat
+rumunský mrtvý tah|Romanian deadlift
+Dřep|Squat
+přítahy|rows
+tlaky|presses
+`.trim().split('\n').map(l=>l.split('|')));
+Object.assign(dictionary,multisportText);
+for(const [cs,en] of Object.entries(multisportText))if(!Object.hasOwn(phrases,cs))phrases[cs]=en;
 const norm=s=>s.trim().replace(/\s+/gu,' ');
 const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const replacements=Object.entries(phrases).sort((a,b)=>b[0].length-a[0].length);
