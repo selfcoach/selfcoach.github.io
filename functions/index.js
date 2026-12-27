@@ -252,7 +252,10 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
   if(req.method!=='POST')throw new HttpError(405,'Použij POST.');
   if(route==='webhook')return await webhook(req,res);
   if(!['access','checkout','portal','expire-trial','withdrawal'].includes(route)||(route==='expire-trial'&&LIVE.value()))throw new HttpError(404,'Neznámá akce.');
-  if(req.get('Origin')&&req.get('Origin')!==ORIGIN.value())throw new HttpError(403,'Nedůvěryhodný původ.');
+  // The new public domain and the existing Firebase address share the same live accounts.
+  // Never use arbitrary Host, Referer, forwarded headers or request-body URLs as Stripe redirects.
+  const returnOrigin=req.get('Origin')||ORIGIN.value();
+  if(returnOrigin!==ORIGIN.value()&&!(LIVE.value()&&returnOrigin==='https://selfcoachendurance.eu'))throw new HttpError(403,'Nedůvěryhodný původ.');
   const token=await verified(req), uid=token.uid;
   if(route==='withdrawal')return res.json(await withdrawal(token,req.body));
   let data=await ensureTrial(uid);
@@ -277,7 +280,7 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
    if(!data.customerId)throw new HttpError(409,'Zatím nemáš předplatné.');
    const configuration=PORTAL.value().trim()||(LIVE.value()?LIVE_CATALOG.portal:TEST_CATALOG.portal);
    if(configuration===(LIVE.value()?TEST_CATALOG.portal:LIVE_CATALOG.portal))throw new Error('Stripe portal mode mismatch');
-   const portal=await stripe.billingPortal.sessions.create({customer:data.customerId,return_url:ORIGIN.value()+'/',configuration,locale});
+   const portal=await stripe.billingPortal.sessions.create({customer:data.customerId,return_url:returnOrigin+'/',configuration,locale});
    return res.json({url:portal.url});
   }
   const tier=req.body?.tier, ids=priceIds();
@@ -306,7 +309,7 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
    // Other countries may reuse a session only if its exact country and mode still match current settings.
    for(const s of sessions.data){
     if(s.mode!=='subscription'||s.metadata?.firebaseUid!==uid)continue;
-    if(!guarded&&s.metadata?.tier===tier&&s.metadata?.billingRoute===preliminary.route&&s.metadata?.billingCountry===country&&(s.metadata?.billingState||'')===billingState&&(s.locale||'auto')===locale&&s.url)return res.json({url:s.url});
+    if(!guarded&&s.metadata?.tier===tier&&s.metadata?.billingRoute===preliminary.route&&s.metadata?.billingCountry===country&&(s.metadata?.billingState||'')===billingState&&(s.locale||'auto')===locale&&s.success_url===returnOrigin+'/?billing=success'&&s.cancel_url===returnOrigin+'/?billing=canceled'&&s.url)return res.json({url:s.url});
     await stripe.checkout.sessions.expire(s.id);
    }
    let allowed=false;
@@ -319,8 +322,8 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
     billing_address_collection:'required',customer_update:{address:'auto',name:'auto'},name_collection:{individual:{enabled:true,optional:false},business:{enabled:true,optional:true}},
     managed_payments:{enabled:managed}, // Explicit country-specific server decision.
     ...(!managed&&country!=='CZ'?{adaptive_pricing:{enabled:false},expires_at:Math.floor(Date.now()/1000)+2100}:{}),
-    subscription_data:{billing_mode:{type:'flexible'},metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState}},success_url:ORIGIN.value()+'/?billing=success',
-    cancel_url:ORIGIN.value()+'/?billing=canceled',allow_promotion_codes:false});
+    subscription_data:{billing_mode:{type:'flexible'},metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState}},success_url:returnOrigin+'/?billing=success',
+    cancel_url:returnOrigin+'/?billing=canceled',allow_promotion_codes:false});
    return res.json({url:session.url});
   }finally{try{if(releaseGuard)await releaseGuard();}finally{await release();}}
  }catch(err){
