@@ -51,11 +51,11 @@ const legalPath=path.join(root,'legal.html');
 if(fs.existsSync(legalPath)){
  const legal=fs.readFileSync(legalPath,'utf8').replaceAll(origin+'/',publicOrigin+'/').replaceAll('>selfcoach-b0622.web.app<','>selfcoachendurance.eu<');
  if(!legal.includes('SELFCOACH_PUBLIC_TERMS_V1')||!legal.includes('SELFCOACH_TERMS_PAID_PLAN_V2')||/__(MERCHANT_[A-Z_]+|SUPPORT_PHONE)__/.test(legal)||/\[DOPLNIT[^\]]*\]/i.test(legal))throw Error('Incomplete merchant terms; do not activate.');
- // The approved imported-data policy has one canonical source; display it on both pages.
+ // Keep the approved imported-data policy exclusively on the legal page.
  const importedPolicy=legal.match(/<section id="importovana-data"[^>]*>[\s\S]*?<\/section>/)?.[0];
  if(!importedPolicy)throw Error('Missing canonical imported-data policy.');
- const syncPolicy=replaceOne(replaceOne(importedPolicy,'<div class="integration-status" role="status">Připravujeme</div>',''),'href="#soukromi"','href="/legal.html#soukromi"');
- const sync=replaceOne(fs.readFileSync(path.join(root,'sync.template.html'),'utf8'),'<!-- SELFCOACH_IMPORT_PRIVACY -->',syncPolicy);
+ const sync=fs.readFileSync(path.join(root,'sync.template.html'),'utf8');
+ if(sync.includes('id="importovana-data"')||!sync.includes('href="/legal.html#importovana-data"'))throw Error('Sync page must link to the canonical legal policy, not reproduce it.');
  fs.writeFileSync(path.join(dir,'public','sync.html'),versionTranslations(sync));
  const linkedLegal=replaceOne(legal,'<h2 id="importovana-data-title">Podmínky zpracování importovaných dat (další aplikace)</h2>','<h2 id="importovana-data-title">Podmínky zpracování importovaných dat (další aplikace)</h2><p><a href="/sync.html">Synchronizace s dalšími aplikacemi</a></p>');
  fs.writeFileSync(path.join(dir,'public','legal.html'),versionTranslations(linkedLegal));
