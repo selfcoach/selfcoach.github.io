@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synchronizace s aplikacemi | Selfcoach</title>
+<meta name="description" content="Připravujeme propojení Selfcoach s Garmin Connect a Stravou.">
+<script src="./i18n.js" defer></script>
+<style>
+:root{color-scheme:dark;--bg:#101014;--panel:#1a1a21;--text:#f2f2f5;--muted:#b3b3bf;--accent:#ff6969;--border:#34343b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1000px;margin:auto;padding:28px 20px 70px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:20px;margin-bottom:28px}.brand{font-weight:850;font-size:26px;letter-spacing:-.04em;text-decoration:none;color:var(--text)}.back{display:inline-block;margin-left:12px;color:var(--muted);font-size:14px}.sc-legal-languages{display:flex;gap:4px}.sc-legal-languages button{background:#24242b;color:var(--text);border:1px solid #555;padding:8px 10px;border-radius:8px;font-weight:700;min-height:44px;cursor:pointer}.sc-legal-languages button[aria-pressed=true]{background:#b91c1c;border-color:#ef4444}
+a{color:var(--accent);text-underline-offset:3px}a:hover{color:#fff}button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+h1{font-size:clamp(34px,6vw,57px);line-height:1.04;margin:16px 0;letter-spacing:-.045em}h2{font-size:clamp(23px,3vw,30px);line-height:1.2;margin:36px 0 16px;letter-spacing:-.025em}h3{font-size:19px;margin:26px 0 8px}p,li{color:var(--muted)}strong{color:var(--text)}
+.hero{border:1px solid #783837;border-radius:20px;background:radial-gradient(ellipse at 96% 0%,#3b1a1d,transparent 70%),#15151b;padding:clamp(22px,5vw,44px)}.hero p{max-width:720px;margin:0;font-size:17px}.integration-status{display:inline-flex;font-weight:800;letter-spacing:.03em;color:#ffdb91;border:1px solid #82612e;background:#3b2b14;padding:5px 12px;border-radius:8px;font-size:13px}
+.apps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}.app-card,.panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:20px 22px}.app-card h2{margin:0 0 14px;font-size:26px}.app-card ul{margin:12px 0 0;padding-left:22px}.app-card li+li{margin-top:8px}.app-card p{margin:0}.panel p{margin:5px 0}.integration-notice{margin:0 0 24px;border-left:3px solid #ffbd66}.integration-notice p{margin:0}.section-divider{border-top:1px solid var(--border);margin-top:36px}.text-link{display:inline-block;margin-top:16px;font-weight:650}section{scroll-margin:20px}.small{font-size:14px}.policy{overflow-wrap:anywhere}
+@media(max-width:600px){main{padding:18px 14px 40px}.apps{grid-template-columns:1fr;gap:12px}.app-card,.panel{padding:17px}.hero p{font-size:15px}.back{margin-left:8px}.brand{font-size:23px}header{gap:8px}}@media print{body{color:#111;background:white}p,li,a,strong,.brand{color:#222}.hero,.app-card,.panel,.integration-status{background:white;border-color:#aaa;color:#111}.sc-legal-languages{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><a class="brand" href="/">Selfcoach</a><a class="back" href="/">← Zpět na plán</a></div>
+<div class="sc-legal-languages" data-no-i18n role="group" aria-label="Language / Jazyk"><button type="button" lang="cs" data-language="cs" aria-label="Čeština" aria-pressed="false">CZ</button><button type="button" lang="en" data-language="en" aria-label="English" aria-pressed="false">EN</button></div>
+</header>
+<section class="hero" aria-labelledby="sync-title">
+<div class="integration-status" role="status">Připravujeme</div>
+<h1 id="sync-title">Synchronizace s dalšími aplikacemi</h1>
+<p>Chystáme propojení Selfcoach s Garmin Connect a Stravou, aby bylo jednodušší evidovat dokončené tréninky a pracovat s vlastním plánem.</p>
+<a class="text-link" href="#importovana-data">Jak budeme zpracovávat vaše data</a>
+</section>
+<div class="apps" aria-label="Připravovaná propojení">
+<section class="app-card" aria-labelledby="garmin-title">
+<h2 id="garmin-title">Garmin Connect</h2>
+<p>Plánované funkce:</p>
+<ul><li>Import dokončených aktivit přímo z Garmin Connect, bez nutnosti používat Stravu.</li><li>Přiřazení dokončených aktivit k tréninkovému plánu.</li><li>Odesílání naplánovaných tréninků do kompatibilních zařízení Garmin.</li></ul>
+</section>
+<section class="app-card" aria-labelledby="strava-title">
+<h2 id="strava-title">Strava</h2>
+<p>Plánované funkce:</p>
+<ul><li>Import vlastních dokončených aktivit ze Stravy.</li><li>Přiřazení aktivit k plánovaným tréninkům bez ručního přepisování.</li><li>Kontrola duplicit při propojení více služeb.</li></ul>
+</section>
+</div>
+<section aria-labelledby="sync-setup-title">
+<h2 id="sync-setup-title">Jak propojení nastavíte</h2>
+<div class="panel"><p>Po spuštění zde najdete návod, možnost připojit jednotlivé účty a nastavení synchronizace včetně odpojení služeb.</p><p>Propojení zatím nelze aktivovat. Dostupnost uvedených funkcí závisí na schválení příslušnými poskytovateli.</p></div>
+</section>
+<div class="section-divider policy">
+<!-- SELFCOACH_IMPORT_PRIVACY -->
+</div>
+<section id="provozovatel" aria-labelledby="sync-contact-title">
+<h2 id="sync-contact-title">Kontakt</h2>
+<p><a href="/legal.html#provozovatel">Provozovatel a kontakt</a> · <a href="mailto:vlastikdesign@gmail.com">vlastikdesign@gmail.com</a></p>
+</section>
+<footer class="section-divider"><p class="small"><a href="/">Zpět na Selfcoach</a> · <a href="/legal.html">Právní informace</a></p></footer>
+</main>
+</body>
+</html>
