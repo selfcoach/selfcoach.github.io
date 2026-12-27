@@ -6,11 +6,11 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync(require.resolve('../functions/index.js'),'utf8');
 const {TRIAL_MS}=require('../functions/entitlements');
-function fixture(liveMode=false,managedReady=false){
+function fixture(liveMode=false,managedReady=false,checkoutReady=false){
  const db=new Map(), deleted=Symbol('deleted'), ts=n=>({toMillis:()=>n});
  let event, subs=[], customerCalls=0, checkoutCalls=0, sessions=[],accountInvoices=[],scanFail=false,lastCheckout=null,lastPortal=null;
  const origin='https://selfcoach-b0622.web.app';
- const conf={STRIPE_LIVE_MODE:liveMode,STRIPE_SECRET_KEY:liveMode?'sk_live_mock':'sk_test_mock',STRIPE_WEBHOOK_SECRET:'whsec_mock',STRIPE_MONTHLY_PRICE_ID:'price_month',STRIPE_YEARLY_PRICE_ID:'price_year',SELFCOACH_SANDBOX_TESTERS:'owner@example.test,other@example.test',SELFCOACH_MANAGED_PAYMENTS_READY:managedReady};
+ const conf={STRIPE_LIVE_MODE:liveMode,SELFCOACH_LIVE_CHECKOUT_ENABLED:checkoutReady,STRIPE_SECRET_KEY:liveMode?'sk_live_mock':'sk_test_mock',STRIPE_WEBHOOK_SECRET:'whsec_mock',STRIPE_MONTHLY_PRICE_ID:'price_month',STRIPE_YEARLY_PRICE_ID:'price_year',SELFCOACH_SANDBOX_TESTERS:'owner@example.test,other@example.test',SELFCOACH_MANAGED_PAYMENTS_READY:managedReady};
  const snapshot=path=>({exists:db.has(path),data:()=>db.has(path)?{...db.get(path)}:undefined});
  function write(path,fields){const d={...db.get(path)};for(const [k,v] of Object.entries(fields)){if(v===deleted)delete d[k];else d[k]=v;}db.set(path,d);}
  function ref(path){return {path,get:async()=>snapshot(path),collection:name=>collection(path+'/'+name),set:async fields=>write(path,fields)};}
@@ -23,7 +23,7 @@ function fixture(liveMode=false,managedReady=false){
   customers:{create:async()=>{customerCalls++;return {id:'cus_mock'};}},
   subscriptions:{list:async function*(){yield* subs;}},
   prices:{retrieve:async id=>price(id)},
-  checkout:{sessions:{list:listSessions,expire:async id=>{sessions=sessions.filter(s=>s.id!==id);},create:async opts=>{assert.equal(opts.managed_payments?.enabled,opts.metadata.billingRoute==='managed-international');checkoutCalls++;lastCheckout=opts;const s={id:'cs_'+checkoutCalls,url:'https://example.test/checkout/'+checkoutCalls,mode:opts.mode,metadata:opts.metadata,locale:opts.locale};sessions.push(s);return s;}}},
+  checkout:{sessions:{list:listSessions,expire:async id=>{sessions=sessions.filter(s=>s.id!==id);},create:async opts=>{assert.equal(opts.managed_payments?.enabled,opts.metadata.billingRoute==='managed-international');checkoutCalls++;lastCheckout=opts;const s={id:'cs_'+checkoutCalls,url:'https://example.test/checkout/'+checkoutCalls,mode:opts.mode,metadata:opts.metadata,locale:opts.locale,success_url:opts.success_url,cancel_url:opts.cancel_url};sessions.push(s);return s;}}},
   billingPortal:{sessions:{create:async opts=>{lastPortal=opts;return {url:'https://example.test/portal/'+opts.customer}}}},
   webhooks:{constructEvent:(_body,signature)=>{if(signature!=='mock-valid')throw new Error('Invalid signature');return event;}}
  };
@@ -174,4 +174,19 @@ test('withdrawal acknowledgement uses the selected notice language and leaves su
  const retry=await f.request('withdrawal',{body:{...body,language:'cs'}});assert.equal(retry.body.text,en.body.text);assert.equal(retry.body.language,'en');
  const cs=await f.request('withdrawal',{body:{...body,language:'cs',requestId:'bcbedcb9-9b30-485b-ad76-70589f9cdf8f'}});assert.equal(cs.status,200);assert.equal(cs.body.language,'cs');assert.match(cs.body.text,/Potvrzení přijetí oznámení/);
  assert.equal(f.counts().customerCalls,0);assert.equal(f.counts().checkoutCalls,0);
+});
+
+test('New production origin shares accounts, preserves checkout and portal return URLs, rejects lookalike domains and sandbox access',async()=>{
+ const live=fixture(true,false,true),domain='https://selfcoachendurance.eu',old='https://selfcoach-b0622.web.app';
+ const a=await live.request('access',{headers:{Origin:domain}}),b=await live.request('access',{headers:{Origin:old}});
+ assert.equal(a.status,200);assert.equal(b.status,200);assert.equal(a.body.trialEndsAt,b.body.trialEndsAt);assert.equal(live.db.has('billing/owner'),true);
+ for(const origin of [domain+'.evil.test','http://selfcoachendurance.eu','https://www.selfcoachendurance.eu','null'])assert.equal((await live.request('access',{headers:{Origin:origin}})).status,403);
+ assert.equal((await fixture().request('access',{headers:{Origin:domain}})).status,403);
+ const d=live.db.get('billing/owner'),expired={toMillis:()=>Date.now()-10000};live.db.set('billing/owner',{...d,trialEndsAt:expired,accessUntil:expired});
+ const checkout=async origin=>live.request('checkout',{headers:{Origin:origin},body:{tier:'monthly',billingCountry:'CZ',returnUrl:'https://evil.test'}});
+ const first=await checkout(domain);assert.equal(first.status,200,JSON.stringify(first.body));assert.equal(live.lastCheckout().success_url,domain+'/?billing=success');assert.equal(live.lastCheckout().cancel_url,domain+'/?billing=canceled');
+ assert.equal((await checkout(domain)).body.url,first.body.url);
+ assert.notEqual((await checkout(old)).body.url,first.body.url);assert.equal(live.lastCheckout().success_url,old+'/?billing=success');
+ assert.equal((await live.request('portal',{headers:{Origin:domain}})).status,200);assert.equal(live.lastPortal().return_url,domain+'/');
+ assert.equal((await live.request('portal',{headers:{Origin:old}})).status,200);assert.equal(live.lastPortal().return_url,old+'/');
 });
