@@ -72,7 +72,7 @@ function validPaidInvoice(invoice,subs,uid,customer,prices,validPrice){
 }
 // Firestore documents contain only compact campaign dimensions and opaque one-way event IDs, not click identifiers or browser user agents.
 // A short lease prevents concurrent sends; Meta deduplicates all retries with the stable event_id.
-function service({db,timestamp,loadToken,fetchFn=fetch,now=Date.now,log=()=>{}}){
+function service({db,timestamp,loadToken,tokenFailure=()=>'token-unavailable',fetchFn=fetch,now=Date.now,log=()=>{}}){
  async function record(event,canSend=async()=>true){
   if(!event)return {delivery:'not-eligible'};
   const ref=db.collection('marketingEvents').doc(event.id),p=payload(event),t=now();
@@ -83,21 +83,21 @@ function service({db,timestamp,loadToken,fetchFn=fetch,now=Date.now,log=()=>{}})
    if(d?.leaseUntil>t||d?.retryAfter>t)return {delivery:'pending',retryAfter:Math.max(d.leaseUntil||0,d.retryAfter||0)};
    if(!d)tx.create(ref,{...summary(event),createdAt:timestamp(t),expiresAt:timestamp(t+180*DAY),delivery:deliver?'pending':'not-eligible',leaseUntil:deliver?t+15000:0});
    else if(deliver)tx.update(ref,{leaseUntil:t+15000});
-   else tx.update(ref,{delivery:'not-eligible',leaseUntil:0});
+   else tx.update(ref,{delivery:'not-eligible',leaseUntil:0,deliveryError:null});
    return deliver?{claimed:true}:{delivery:'not-eligible'};
   });
   if(!claim.claimed)return claim;
   async function defer(reason){
    const retryAfter=now()+5*60000;
    log('Advertising event delivery pending: '+reason);
-   try{await ref.set({delivery:'pending',leaseUntil:0,retryAfter},{merge:true});}catch{}
+   try{await ref.set({delivery:'pending',leaseUntil:0,retryAfter,deliveryError:reason},{merge:true});}catch{}
    return {delivery:'pending',retryAfter};
   }
-  async function ineligible(){await ref.set({delivery:'not-eligible',leaseUntil:0},{merge:true});return {delivery:'not-eligible'};}
+  async function ineligible(){await ref.set({delivery:'not-eligible',leaseUntil:0,deliveryError:null},{merge:true});return {delivery:'not-eligible'};}
   try{
    if(!await canSend())return await ineligible();
    const token=await loadToken();
-   if(!token)return await defer('token-unavailable');
+   if(!token){const detail=tokenFailure();return await defer(/^(?:token-unavailable|token-invalid|token-request-failed|token-http-[1-5][0-9]{2})$/.test(detail)?detail:'token-unavailable');}
    if(!await canSend())return await ineligible();
    const res=await fetchFn('https://graph.facebook.com/v25.0/'+PIXEL+'/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:[p],access_token:token}),signal:AbortSignal.timeout(3500)});
    const data=await res.json();
@@ -105,7 +105,7 @@ function service({db,timestamp,loadToken,fetchFn=fetch,now=Date.now,log=()=>{}})
     const code=Number.isSafeInteger(data?.error?.code)?data.error.code:0,sub=Number.isSafeInteger(data?.error?.error_subcode)?data.error.error_subcode:0;
     return await defer('meta-http-'+res.status+'-code-'+code+'-subcode-'+sub);
    }
-   await ref.set({delivery:'sent',leaseUntil:0,retryAfter:0,sentAt:timestamp(now())},{merge:true});
+   await ref.set({delivery:'sent',leaseUntil:0,retryAfter:0,deliveryError:null,sentAt:timestamp(now())},{merge:true});
    return {delivery:'sent'};
   }catch{return await defer('transport-or-store');}
  }

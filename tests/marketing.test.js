@@ -59,8 +59,8 @@ test('pending delivery is retried only after the cooldown; confirmed delivery is
  let t=now,token=null,calls=0;
  const m=ad.startMarketing(opt,'browser',now),e=ad.acquisitionEvent('PageView',a.visitId,now,m.attribution,m.userAgent);
  const svc=ad.service({db,timestamp:n=>n,loadToken:async()=>token,now:()=>t,fetchFn:async()=>{calls++;return {ok:true,json:async()=>({events_received:1})}}});
- const first=await svc.record(e);assert.equal(first.delivery,'pending');assert.equal(first.retryAfter,t+300000);
+ const first=await svc.record(e);assert.equal(first.delivery,'pending');assert.equal(first.retryAfter,t+300000);assert.equal(rows.get(e.id).deliveryError,'token-unavailable');
  token='mock';assert.equal((await svc.record(e)).delivery,'pending');assert.equal(calls,0);
- t+=300001;assert.equal((await svc.record(e)).delivery,'sent');assert.equal(calls,1);
+ t+=300001;assert.equal((await svc.record(e)).delivery,'sent');assert.equal(calls,1);assert.equal(rows.get(e.id).deliveryError,null);
  assert.equal((await svc.record(e)).delivery,'sent');assert.equal(calls,1);
 });

@@ -13,23 +13,23 @@ initializeApp();
 const db=getFirestore(), auth=getAuth();
 // Optional, least-privilege Meta token in Secret Manager. Missing token never interrupts billing.
 // This secret is intentionally NOT mounted as a required deployment parameter.
-let adTokenCache={value:null,until:0},adTokenLoading;
+let adTokenCache={value:null,until:0,reason:'token-unavailable'},adTokenLoading;
 async function loadMetaToken(){
  if(adTokenCache.until>Date.now())return adTokenCache.value;
  if(adTokenLoading)return adTokenLoading;
  adTokenLoading=(async()=>{
-  let value=null;
+  let value=null,reason='token-unavailable';
   try{
    const token=await applicationDefault().getAccessToken();
    const r=await fetch('https://secretmanager.googleapis.com/v1/projects/selfcoach-b0622/secrets/SELFCOACH_META_CAPI_TOKEN/versions/latest:access',{headers:{Authorization:'Bearer '+token.access_token},signal:AbortSignal.timeout(2500)});
-   if(r.ok){const candidate=Buffer.from((await r.json()).payload.data,'base64').toString('utf8').trim();if(candidate&&candidate.length<=4096)value=candidate;}
-   else console.warn('Meta token access HTTP '+r.status);
-  }catch{console.warn('Meta token access failed');}
-  adTokenCache={value,until:Date.now()+5*60000};return value;
+   if(r.ok){const candidate=Buffer.from((await r.json()).payload.data,'base64').toString('utf8').trim();if(candidate&&candidate.length<=4096){value=candidate;reason=null;}else reason='token-invalid';}
+   else{reason='token-http-'+r.status;console.warn('Meta token access HTTP '+r.status);}
+  }catch{reason='token-request-failed';console.warn('Meta token access failed');}
+  adTokenCache={value,reason,until:Date.now()+5*60000};return value;
  })();
  try{return await adTokenLoading;}finally{adTokenLoading=null;}
 }
-const adService=ad.service({db,timestamp:ms=>Timestamp.fromMillis(ms),loadToken:loadMetaToken,log:msg=>console.warn(msg)});
+const adService=ad.service({db,timestamp:ms=>Timestamp.fromMillis(ms),loadToken:loadMetaToken,tokenFailure:()=>adTokenCache.reason,log:msg=>console.warn(msg)});
 // Bounded anonymous click reporting. No anonymous registration/purchase endpoint.
 let visitBucket=0,visitCount=0;
 function allowVisit(){const bucket=Math.floor(Date.now()/60000);if(bucket!==visitBucket){visitBucket=bucket;visitCount=0;}return ++visitCount<=120;}
