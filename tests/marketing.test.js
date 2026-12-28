@@ -1,0 +1,54 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const ad=require('../functions/marketing');
+const now=Date.now(),a={visitId:'a1234567-1234-1234-1234-123456789abc',clickedAt:now,source:'ig',medium:'paid_social',campaignId:'1234',adSetId:'456',adId:'789',fbclid:'AbCdEf_0123456789'};
+const opt={version:1,decision:'allow',decidedAt:now,attribution:a};
+test('explicit consent and validated attribution required; old or unknown inputs fail closed',()=>{
+ assert.equal(ad.startMarketing({},'agent',now),null);
+ assert.equal(ad.startMarketing({...opt,decision:'deny'},'agent',now),null);
+ assert.equal(ad.startMarketing({...opt,attribution:{...a,source:'unknown',fbclid:''}},'agent',now),null);
+ assert.equal(ad.startMarketing({...opt,attribution:{...a,clickedAt:now-ad.WINDOW-1}},'agent',now),null);
+ assert.equal(ad.startMarketing(opt,'agent',now).attribution.source,'instagram');
+ assert.equal(ad.updateMarketing(null,opt,'agent',now),null);
+});
+test('revocation and expiry suppress further attribution',()=>{
+ const m=ad.startMarketing(opt,'agent',now);
+ assert.equal(ad.allowed(m,now),true);
+ assert.equal(ad.allowed({...m,expiresAt:{toMillis:()=>m.expiresAt}},now),true);
+ const denied=ad.updateMarketing(m,{...opt,decision:'deny',decidedAt:now+1},'agent',now+1);
+ assert.equal(ad.allowed(denied,now+1),false);
+ assert.equal(ad.updateMarketing(denied,opt,'agent',now+2),denied);
+ assert.equal(ad.allowed(m,now+ad.WINDOW+1),false);
+});
+test('no account, training, payment instrument or arbitrary URL data in event; stable IDs; currency correct',()=>{
+ const m=ad.startMarketing({...opt,attribution:{...a,campaignId:'name@example.test',email:'secret@example.test',health:'private'}},'browser',now);
+ const e=ad.acquisitionEvent('Purchase','private-account-id',now,m.attribution,m.userAgent,{amountMinor:19900,currency:'czk',email:'private@example.test'});
+ const p=ad.payload(e);
+ assert.deepEqual(p.custom_data,{value:199,currency:'CZK'});
+ assert.equal(p.event_source_url,ad.ORIGIN+'/');assert.deepEqual(Object.keys(p.user_data).sort(),['client_user_agent','fbc']);
+ assert.equal(e.id,ad.acquisitionEvent('Purchase','private-account-id',now,m.attribution,'other',{amountMinor:199000,currency:'czk'}).id);
+ assert.doesNotMatch(JSON.stringify(p),/private-account-id|private@example.test|secret@example.test|health/);
+ assert.equal(ad.payload({...e,attribution:{...m.attribution,fbc:''}}),null);
+ assert.equal(ad.acquisitionEvent('Purchase','u',now,m.attribution,'browser',{amountMinor:0,currency:'CZK'}),null);
+ assert.equal(ad.acquisitionEvent('Purchase','u',now,m.attribution,'browser',{amountMinor:1000,currency:'JPY'}).value,1000);
+ assert.equal(ad.acquisitionEvent('Purchase','u',now,m.attribution,'browser',{amountMinor:999,currency:'EUR'}).value,9.99);
+ assert.equal(ad.summary(e).campaignId,'');
+ assert.doesNotMatch(JSON.stringify(ad.summary(e)),/browser|AbCdEf|private-account-id/);
+});
+test('only actual positive paid first invoice for reconciled active subscription and correct price is eligible',()=>{
+ const invoice={id:'in_1',status:'paid',billing_reason:'subscription_create',amount_paid:19900,currency:'czk',subscription:'sub_1'};
+ const subs=[{id:'sub_1',customer:'cus_1',status:'active',metadata:{firebaseUid:'u'},latest_invoice:{id:'in_1',status:'paid'},items:{data:[{quantity:1,price:{id:'price_1'}}]}}];
+ const valid=i=>ad.validPaidInvoice(i,subs,'u','cus_1',{monthly:'price_1'},()=>true);
+ assert.equal(valid(invoice),true);
+ for(const change of [{amount_paid:0},{billing_reason:'subscription_cycle'},{status:'open'},{subscription:'wrong'},{id:'other'}])assert.equal(valid({...invoice,...change}),false);
+});
+test('server deduplicates events, does not deliver revoked consent or missing click ID, never exposes token in summaries',async()=>{
+ const rows=new Map(),ref=id=>({id,set:async d=>rows.set(id,{...rows.get(id),...d})});
+ const db={collection:()=>({doc:ref}),runTransaction:async fn=>fn({get:async r=>({data:()=>rows.get(r.id)}),create:(r,d)=>{assert(!rows.has(r.id));rows.set(r.id,d)},update:(r,d)=>rows.set(r.id,{...rows.get(r.id),...d})})};
+ let calls=0;
+ const m=ad.startMarketing(opt,'browser',now);
+ const svc=ad.service({db,timestamp:n=>n,loadToken:async()=>'private-token',now:()=>now,fetchFn:async(_url,params)=>{calls++;assert.equal(JSON.parse(params.body).access_token,'private-token');return {ok:true,json:async()=>({events_received:1})}}});
+ const e=ad.acquisitionEvent('StartTrial','uid',now,m.attribution,'browser');
+ await svc.record(e);await svc.record(e);assert.equal(calls,1);assert.equal(rows.get(e.id).delivery,'sent');assert.doesNotMatch(JSON.stringify(rows.get(e.id)),/private-token|AbCdEf|browser/);
+ await svc.record(ad.acquisitionEvent('CompleteRegistration','uid',now,m.attribution,'browser'),async()=>false);assert.equal(calls,1);
+});

@@ -900,6 +900,7 @@
 
   <footer class="border-t border-white/10 py-6 text-center text-xs text-doksy-muted">
     selfcoach · Osobní tréninkový plán · Bez přihlášení se data ukládají lokálně do tvého prohlížeče (<code class="text-doksy-secondary">localStorage</code>).
+    <button id="sc-ad-settings" data-no-i18n type="button" hidden></button>
   </footer>
 
   <!-- =========================================================
@@ -4197,7 +4198,84 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
   <p>Jiný účet má samostatný plán. Export celého plánu do JSON je dostupný pouze s aktivním placeným předplatným. Pro přenos na jiné zařízení stačí přihlášení stejným účtem. Import do účtu s aktivním přístupem nahradí jeho plán.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="account-export" disabled>Export zálohy JSON</button><button id="account-import">Import zálohy JSON</button></div>
   <p>Bez přihlášení se změny v ukázce ukládají jen v tomto prohlížeči. Počkej na stav „Uloženo v cloudu“, než zavřeš stránku nebo přejdeš na jiné zařízení.</p>
-</dialog><script type="module">
+</dialog>
+<style>
+#sc-ad-consent[hidden],#sc-ad-settings[hidden]{display:none!important}
+#sc-ad-consent{position:fixed;bottom:12px;left:12px;right:12px;margin:0 auto;width:min(calc(100% - 24px),640px);z-index:90;background:#18181b;color:#f5f5f5;border:1px solid #52525b;border-radius:16px;padding:17px;box-shadow:0 12px 40px #000b;font-size:14px;line-height:1.55}
+#sc-ad-consent strong{font-size:16px;display:block;margin-bottom:4px}
+#sc-ad-consent p{margin:0 0 12px;color:#dedee1}
+#sc-ad-consent a,#sc-ad-settings{color:#d4d4d8;text-decoration:underline;text-underline-offset:3px}
+#sc-ad-consent .sc-ad-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#sc-ad-consent button{flex:1 1 190px;background:#27272a;border:1px solid #71717a;color:white;border-radius:9px;padding:11px 12px;font-weight:650;min-height:44px}
+#sc-ad-consent button:hover,#sc-ad-consent button:focus-visible{background:#3f3f46;outline:2px solid #fafafa;outline-offset:2px}
+#sc-ad-settings{display:block;margin:10px auto 0;background:none;border:0;padding:8px}
+</style>
+<aside id="sc-ad-consent" role="region" aria-labelledby="sc-ad-title" data-no-i18n hidden>
+<strong id="sc-ad-title"></strong><p id="sc-ad-copy"></p>
+<a id="sc-ad-info" href="/legal.html#cookies"></a>
+<div class="sc-ad-buttons"><button id="sc-ad-deny" type="button"></button><button id="sc-ad-allow" type="button"></button></div>
+</aside>
+<script>
+(function(){
+'use strict';
+const ORIGIN='https://selfcoachendurance.eu', KEY='selfcoach:ads-consent:v1', DAY=86400000;
+if(location.origin!==ORIGIN)return;
+const by=id=>document.getElementById(id),banner=by('sc-ad-consent'),settings=by('sc-ad-settings');
+const text={
+ cs:['Volitelné měření reklam','Pomoz nám zjistit, zda reklamy na Facebooku a Instagramu přivádějí nové zákazníky. Pokud souhlasíš, přiřadíme návštěvu, registraci, zahájení zkušebního období a první platbu ke kliknutí na reklamu. Tréninkové ani zdravotní údaje neposíláme. Odmítnutí nijak neomezí Selfcoach.','Soukromí a cookies','Odmítnout','Povolit měření reklam','Nastavení měření reklam'],
+ en:['Optional advertising measurement','Help us understand whether Facebook and Instagram ads bring in new customers. If you agree, we link a visit, registration, trial start and first payment to the ad click. We do not send training or health data. Declining does not limit Selfcoach.','Privacy and cookies','Decline','Allow advertising measurement','Advertising preferences']
+};
+let consent=null, unavailable=false, sending=false;
+function read(){
+ try{
+  const c=JSON.parse(localStorage.getItem(KEY)||'null'),now=Date.now();
+  if(!c||c.version!==1||!['allow','deny'].includes(c.decision)||!Number.isSafeInteger(c.decidedAt)||c.decidedAt>now+60000||now-c.decidedAt>=180*DAY){localStorage.removeItem(KEY);return null;}
+  if(c.attribution&&now-c.attribution.clickedAt>=60*DAY){delete c.attribution;localStorage.setItem(KEY,JSON.stringify(c));}
+  return c;
+ }catch{unavailable=true;return null;}
+}
+function save(c){try{localStorage.setItem(KEY,JSON.stringify(c));consent=c;return true;}catch{unavailable=true;consent=null;return false;}}
+function click(){
+ const q=new URLSearchParams(location.search),src=(q.get('utm_source')||'').toLowerCase(),medium=q.get('utm_medium')||'';
+ const fbclid=q.get('fbclid')||'',valid=/^[A-Za-z0-9_-]{10,250}$/.test(fbclid),paid=['paid_social','cpc','paid'].includes(medium)&&/^(fb|facebook|ig|instagram|meta|msg|an)$/.test(src);
+ if(!paid&&!valid)return null;
+ const id=k=>/^\d{1,24}$/.test(q.get(k)||'')?q.get(k):'';
+ if(!window.crypto?.randomUUID)return null;
+ return {visitId:crypto.randomUUID(),clickedAt:Date.now(),source:paid?src:(/^(fb|facebook|ig|instagram|meta|msg|an)$/.test(src)?src:'meta'),medium:paid?medium:'',fbclid:valid?fbclid:'',campaignId:id('utm_campaign'),adSetId:id('utm_term'),adId:id('utm_content')};
+}
+function input(){const c=read();if(!c)return null;return {version:1,decision:c.decision,decidedAt:c.decidedAt,attribution:c.decision==='allow'?c.attribution||null:null};}
+async function report(){
+ if(sending||unavailable||consent?.decision!=='allow'||!consent.attribution||consent.sent||Date.now()-consent.attribution.clickedAt>DAY)return;
+ const id=consent.attribution.visitId,body=input();if(!body)return;
+ sending=true;
+ try{const r=await fetch('/api/billing/marketing-visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({marketing:body}),keepalive:true,cache:'no-store'});
+  if(r.ok){const c=read();if(c?.decision==='allow'&&c.attribution?.visitId===id)save({...c,sent:true});}
+ }catch{}finally{sending=false;}
+}
+function labels(){
+ const t=text[(window.SelfcoachI18n?.language||document.documentElement.lang)==='en'?'en':'cs'];
+ ['sc-ad-title','sc-ad-copy','sc-ad-info','sc-ad-deny','sc-ad-allow','sc-ad-settings'].forEach((id,i)=>by(id).textContent=t[i]);
+}
+function open(){labels();banner.hidden=false;}
+function decide(decision){
+ const previous=read(),now=Date.now(),a=decision==='allow'?(previous?.attribution||click()):null;
+ if(!save({version:1,decision,decidedAt:now,...(a?{attribution:a,sent:previous?.attribution?.visitId===a.visitId&&!!previous.sent}:{})})){banner.hidden=true;return;}
+ banner.hidden=true;settings.focus({preventScroll:true});window.dispatchEvent(new CustomEvent('selfcoach-marketing-change'));if(decision==='allow')report();
+}
+settings.hidden=false;settings.onclick=open;by('sc-ad-deny').onclick=()=>decide('deny');by('sc-ad-allow').onclick=()=>decide('allow');
+window.SelfcoachMarketing={input};
+window.addEventListener('selfcoach-language-change',labels);
+window.addEventListener('storage',e=>{if(e.key===KEY){consent=read();banner.hidden=!!consent;window.dispatchEvent(new CustomEvent('selfcoach-marketing-change'));}});
+function init(){
+ labels();consent=read();
+ if(unavailable)return;
+ if(consent?.decision==='allow'&&!consent.attribution){const a=click();if(a)save({...consent,attribution:a,sent:false});}
+ if(!consent||new URLSearchParams(location.search).get('ads')==='settings')open();else report();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script>
+<script type="module">
 const el = id => document.getElementById(id);
 const dlg = el('account-dialog'), status = el('account-status'), open = el('account-open');
 const login = el('account-login'), logout = el('account-logout'), retry = el('account-retry'), cloud = el('account-cloud'), local = el('account-local');
@@ -4274,7 +4352,7 @@ async function billingCall(route,body={},account=user){
  // Keep the existing GitHub Pages domain; authentication tokens are sent only to our own Firebase function.
  const SELFCOACH_LIVE_BILLING_V1='https://europe-west1-selfcoach-b0622.cloudfunctions.net/billing';
  const billingBase=location.origin==='https://selfcoach.github.io'?SELFCOACH_LIVE_BILLING_V1:'/api/billing';
- const resp=await fetch(billingBase+'/'+route,{method:'POST',headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify({language:window.SelfcoachI18n?.language||'cs',...body}),cache:'no-store'});
+ const resp=await fetch(billingBase+'/'+route,{method:'POST',headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify({language:window.SelfcoachI18n?.language||'cs',...body,...(['access','checkout'].includes(route)?{marketing:window.SelfcoachMarketing?.input()||null}:{})}),cache:'no-store'});
  let data;try{data=await resp.json();}catch{throw Error('Platby nejsou na této adrese dostupné.');}
  if(!resp.ok)throw Error(data.error||'Předplatné se nepodařilo ověřit.');
  return data;
@@ -4398,6 +4476,7 @@ el('billing-retry').onclick=async()=>{if(await refreshBilling(user,true)&&pendin
 setInterval(()=>{if(user?.emailVerified)renderBilling();},30000);
 setInterval(()=>{if(user?.emailVerified)refreshBilling();},300000);
 window.addEventListener('focus',()=>{if(user?.emailVerified)refreshBilling();});
+window.addEventListener('selfcoach-marketing-change',()=>{if(user?.emailVerified)refreshBilling(user,false,false);});
 
 // Výjimka pro jediný ověřený účet; ve veřejném zdrojovém kódu není e-mail ani UID.
 const namedRaceAccountHash="469f0413020c06a558daec6f364ada1c3affa408b343adc5834218ddeacd03bb";

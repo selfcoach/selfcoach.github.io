@@ -624,7 +624,7 @@ Nohy: dřep, RDL, bulharský dřep, lýtka. 2–3 série/cvik; přiměřeně fá
 Lehká celotělová síla / dynamika podle fáze; bez práce do selhání.|Light full-body strength / explosive work according to the phase; avoid training to failure.
 ← Zpět na plán|← Back to plan
 Provozovatel, obchodní podmínky, předplatné, soukromí a cookies na jednom místě.|Operator, terms of service, subscriptions, privacy and cookies in one place.
-Verze 2 · 25. 12. 2026|Version 2 · 25 December 2026
+Verze 2 · 28. 12. 2026|Version 2 · 28 December 2026
 Tato verze popisuje nové podmínky služby. Dříve vzniklá práva uživatelů nejsou touto změnou dotčena; v případě dotazu nás prosím kontaktujte.|This version describes the updated service terms. Users' existing rights are unaffected by this change; please contact us with any questions.
 Podmínky|Terms
 Ochrana osobních údajů|Privacy
@@ -688,7 +688,14 @@ Podrobnosti o technologiích v prohlížeči a jejich správě jsou uvedeny v č
 Podle GDPR máte zejména právo na přístup k údajům, opravu, výmaz, omezení zpracování, přenositelnost a v příslušných případech právo vznést námitku. Případný souhlas můžete odvolat. Žádné rozhodnutí se závažnými právními či obdobnými účinky není založeno výlučně na automatizovaném profilování. Máte právo podat stížnost k Úřadu pro ochranu osobních údajů,|Under the GDPR you have, in particular, rights of access, rectification, erasure, restriction of processing, portability and, where applicable, objection. You may withdraw any consent. No decision with significant legal or similar effects is based solely on automated profiling. You may lodge a complaint with the Czech Office for Personal Data Protection,
 . K vytvoření účtu se vyžadují údaje nutné pro autentizaci; bez nich nelze synchronizovaný účet poskytnout. Bez aktivního přístupu po skončení zkušební doby nejsou přístupné vlastní uložené tréninkové plány; export kompletního plánu v aplikaci vyžaduje aktivní placený tarif. Uplatnění práv podle GDPR není podmíněno předplatným.|. Account creation requires authentication data; without it we cannot provide a synchronised account. Without active access after the trial, personal saved training plans cannot be accessed; complete in-app plan export requires an active paid subscription. Exercising GDPR rights does not depend on a subscription.
 Cookies a úložiště v prohlížeči|Cookies and browser storage
-Selfcoach ukládá technické údaje do vašeho zařízení, aby mohl fungovat plán, přihlášení a synchronizace. Vlastní aplikace v této verzi nemá nasazenou reklamní ani marketingovou analytiku a nevyužívá volitelné analytické či reklamní cookies. K nezbytnému technickému ukládání se souhlas nevyžaduje; pokud bychom zavedli volitelné technologie, vyžádáme si před jejich aktivací souhlas. Podrobnosti k pravidlům:|Selfcoach stores technical data on your device so that the plan, sign-in and synchronisation can function. In this version the application itself does not deploy advertising or marketing analytics and does not use optional analytics or advertising cookies. Consent is not required for necessary technical storage; if optional technologies are introduced, we will seek consent before activating them. Further information:
+Selfcoach ukládá technické údaje do vašeho zařízení, aby mohl fungovat plán, přihlášení a synchronizace. K nezbytnému technickému ukládání se souhlas nevyžaduje. Volitelné měření reklam je vypnuté, dokud jej výslovně nepovolíte. Odmítnutí nemá vliv na dostupnost služby. Podrobnosti k pravidlům:|Selfcoach stores technical data on your device so that the plan, sign-in and synchronisation can function. Consent is not required for necessary technical storage. Optional advertising measurement is disabled until you explicitly allow it. Declining does not limit access to the service. Further information:
+Volitelné měření reklam Meta|Optional Meta advertising measurement
+Pouze po souhlasu přiřazujeme reklamní návštěvy, ověřené registrace, zahájení bezplatného období a první skutečně zaplacené předplatné (hodnotu a měnu) ke zdroji návštěvy. Účelem je vyhodnocení a zlepšení reklam na Facebooku a Instagramu. Právním základem je váš souhlas.|Only with consent, we link advertising visits, verified registrations, trial starts and the first actually paid subscription (value and currency) to the source of the visit. The purpose is to evaluate and improve Facebook and Instagram advertising. The legal basis is your consent.
+V prohlížeči ukládáme volbu měření nejvýše na 180 dní a identifikátor kliknutí na Meta reklamu, identifikátory kampaně a čas kliknutí nejvýše na 60 dní. Na serveru je propojení s účtem určeno k automatickému vymazání nejpozději po uplynutí 60 dní od kliknutí; pseudonymizované záznamy událostí jsou určeny k vymazání po 180 dnech. Technické vymazání může následovat s krátkým zpožděním.|In the browser, we store your measurement choice for up to 180 days and the Meta ad click identifier, campaign identifiers and click time for up to 60 days. Account attribution on the server is scheduled for automatic deletion no later than 60 days after the click; pseudonymised event records are scheduled for deletion after 180 days. Technical deletion may follow with a short delay.
+Při povoleném měření předává server Meta (Meta Platforms Ireland Limited) identifikátor kliknutí, technický údaj o prohlížeči, typ a čas události, pseudonymní identifikátor události a u první platby částku a měnu. Nepředáváme e-mail, jméno, identifikátor účtu, údaje o kartě, tréninkové nebo zdravotní údaje, trasu ani obsah poznámek. Nepoužíváme reklamní skripty Meta v tréninkovém rozhraní. Meta může údaje zpracovat i mimo EHP s příslušnými zárukami.|When measurement is enabled, our server sends Meta (Meta Platforms Ireland Limited) the click identifier, technical browser information, event type and time, a pseudonymous event identifier and, for the first payment, the amount and currency. We do not send your email, name, account identifier, card details, training or health data, route or note contents. We do not use Meta advertising scripts in the training interface. Meta may process data outside the EEA subject to appropriate safeguards.
+Souhlas můžete kdykoli změnit v nastavení měření reklam v patičce hlavní stránky. Pro odvolání souhlasu u dříve propojeného účtu se přihlaste k tomuto účtu a zvolte odmítnutí. Odvolání nemá vliv na zákonnost předchozího zpracování.|You can change your consent at any time using Advertising preferences in the footer of the main page. To withdraw consent for a previously attributed account, sign in to that account and select Decline. Withdrawal does not affect the lawfulness of processing before withdrawal.
+Nastavení měření reklam|Advertising preferences
+Zásady ochrany soukromí Meta|Meta Privacy Policy
 ÚOOÚ – Cookies|Czech Data Protection Office – Cookies
 Používaná technická úložiště|Technical storage used
 Místní plán (localStorage)|Local plan (localStorage)
@@ -1217,7 +1224,8 @@ function english(s){
 const KEY='selfcoach:language:v1',supported=x=>x==='cs'||x==='en';
 function localGet(){try{return root.localStorage?.getItem(KEY)}catch{return null}}
 function localSet(v){try{root.localStorage?.setItem(KEY,v)}catch{}}
-let choice=localGet(),language=supported(choice)?choice:(root.navigator?.language||'cs').toLowerCase().startsWith('cs')?'cs':'en';
+const requested=(()=>{try{return new URLSearchParams(root.location?.search||'').get('lang')}catch{return null}})();
+let choice=localGet(),language=supported(requested)?requested:supported(choice)?choice:/^(cs|sk)(-|$)/i.test(root.navigator?.language||'cs')?'cs':'en';
 let generation=0,listener=null,observer=null;
 const saved=new WeakMap(),attrs=new WeakMap();
 const trans=s=>language==='en'?english(s):s;
@@ -1301,7 +1309,7 @@ function initialise(){
  });
  apply();
  const dlg=doc.getElementById('language-dialog');
- if(dlg&&!supported(choice)){
+ if(dlg&&!supported(choice)&&!supported(requested)){
   if(typeof dlg.showModal==='function'&&!dlg.open)dlg.showModal();
   dlg.addEventListener('cancel',e=>{e.preventDefault();set(language);});
  }

@@ -35,6 +35,7 @@ function fixture(liveMode=false,managedReady=false,checkoutReady=false){
   'firebase-admin/firestore':{getFirestore:()=>store,Timestamp:{fromMillis:ts},FieldValue:{delete:()=>deleted}},
   stripe:function Stripe(){return stripe;},
   './entitlements':require('../functions/entitlements'),
+  './marketing':require('../functions/marketing'),
   './country-policy':require('../functions/country-policy')
  };
  const exports={};
