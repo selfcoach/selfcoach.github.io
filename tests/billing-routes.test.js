@@ -6,9 +6,11 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync(require.resolve('../functions/index.js'),'utf8');
 const {TRIAL_MS}=require('../functions/entitlements');
+const ad=require('../functions/marketing');
 function fixture(liveMode=false,managedReady=false,checkoutReady=false){
  const db=new Map(), deleted=Symbol('deleted'), ts=n=>({toMillis:()=>n});
  let event, subs=[], customerCalls=0, checkoutCalls=0, sessions=[],accountInvoices=[],scanFail=false,lastCheckout=null,lastPortal=null;
+ const sentEvents=[];let failPurchase=false;
  const origin='https://selfcoach-b0622.web.app';
  const conf={STRIPE_LIVE_MODE:liveMode,SELFCOACH_LIVE_CHECKOUT_ENABLED:checkoutReady,STRIPE_SECRET_KEY:liveMode?'sk_live_mock':'sk_test_mock',STRIPE_WEBHOOK_SECRET:'whsec_mock',STRIPE_MONTHLY_PRICE_ID:'price_month',STRIPE_YEARLY_PRICE_ID:'price_year',SELFCOACH_SANDBOX_TESTERS:'owner@example.test,other@example.test',SELFCOACH_MANAGED_PAYMENTS_READY:managedReady};
  const snapshot=path=>({exists:db.has(path),data:()=>db.has(path)?{...db.get(path)}:undefined});
@@ -35,7 +37,7 @@ function fixture(liveMode=false,managedReady=false,checkoutReady=false){
   'firebase-admin/firestore':{getFirestore:()=>store,Timestamp:{fromMillis:ts},FieldValue:{delete:()=>deleted}},
   stripe:function Stripe(){return stripe;},
   './entitlements':require('../functions/entitlements'),
-  './marketing':require('../functions/marketing'),
+  './marketing':{...ad,service:opts=>ad.service({...opts,loadToken:async()=>'mock-only-token',fetchFn:async(url,params)=>{assert.match(url,/1527817699220058\/events$/);const body=JSON.parse(params.body);assert.equal(body.access_token,'mock-only-token');if(failPurchase&&body.data.some(e=>e.event_name==='Purchase'))return {ok:false,status:503,json:async()=>({error:{code:2}})};sentEvents.push(...body.data);return {ok:true,json:async()=>({events_received:1})};}})},
   './country-policy':require('../functions/country-policy')
  };
  const exports={};
@@ -47,10 +49,10 @@ function fixture(liveMode=false,managedReady=false,checkoutReady=false){
   const res={set:()=>{},status:n=>{result.status=n;return res;},json:d=>{result.body=d;return res;},send:d=>{result.body=d;return res;}};
   await exports.billing(req,res);return result;
  }
- const expire=()=>write('billingSandbox/owner',{trialEndsAt:ts(Date.now()-1000),accessUntil:ts(Date.now()-1000)});
+ const expire=()=>write((liveMode?'billing':'billingSandbox')+'/owner',{trialEndsAt:ts(Date.now()-1000),accessUntil:ts(Date.now()-1000)});
  const paid=(over={})=>({customer:'cus_mock',metadata:{firebaseUid:'owner'},status:'active',latest_invoice:{id:'in_mock',status:'paid'},items:{data:[{price:price('price_month'),quantity:1,current_period_end:Math.floor(Date.now()/1000)+86400}]},...over});
- const hook=async(type='invoice.paid',livemode=false,signature='mock-valid')=>{event={type,livemode,data:{object:{customer:'cus_mock'}}};return request('webhook',{headers:{'Stripe-Signature':signature}});};
- return {request,expire,paid,hook,db,counts:()=>({customerCalls,checkoutCalls}),setSubs:v=>{subs=v;},setInvoices:v=>{accountInvoices=v;},failScan:()=>{scanFail=true;},lastCheckout:()=>lastCheckout,lastPortal:()=>lastPortal};
+ const hook=async(type='invoice.paid',livemode=false,signature='mock-valid',invoice={})=>{event={type,livemode,data:{object:{customer:'cus_mock',...invoice}}};return request('webhook',{headers:{'Stripe-Signature':signature}});};
+ return {request,expire,paid,hook,db,sentEvents,failPurchase:v=>{failPurchase=v;},counts:()=>({customerCalls,checkoutCalls}),setSubs:v=>{subs=v;},setInvoices:v=>{accountInvoices=v;},failScan:()=>{scanFail=true;},lastCheckout:()=>lastCheckout,lastPortal:()=>lastPortal};
 }
 test('routing rejects unauthenticated, unverified, wrong origin and non-POST requests',async()=>{
  const f=fixture();
@@ -190,4 +192,55 @@ test('New production origin shares accounts, preserves checkout and portal retur
  assert.notEqual((await checkout(old)).body.url,first.body.url);assert.equal(live.lastCheckout().success_url,old+'/?billing=success');
  assert.equal((await live.request('portal',{headers:{Origin:domain}})).status,200);assert.equal(live.lastPortal().return_url,domain+'/');
  assert.equal((await live.request('portal',{headers:{Origin:old}})).status,200);assert.equal(live.lastPortal().return_url,old+'/');
+});
+
+function marketingConsent(decision='allow'){
+ const now=Date.now();
+ return {version:1,decision,decidedAt:now,attribution:{visitId:'a1234567-1234-1234-1234-123456789abc',clickedAt:now,source:'fb',medium:'paid_social',campaignId:'1234',adSetId:'456',adId:'789',fbclid:'MockClickId_0123456789'}};
+}
+test('consented first verified sign-in starts trial and emits registration and StartTrial exactly once; real invoice flow emits first Purchase with exact price',async()=>{
+ const f=fixture(true,false,true),marketing=marketingConsent();
+ const headers={Origin:ad.ORIGIN,'User-Agent':'mock-browser'},body={marketing};
+ const first=await f.request('access',{headers,body});
+ assert.equal(first.status,200);assert.equal(first.body.kind,'trial');assert.equal(first.body.remainingDays,7);
+ assert.deepEqual(f.sentEvents.map(e=>e.event_name).sort(),['CompleteRegistration','StartTrial']);
+ const trial=f.sentEvents.find(e=>e.event_name==='StartTrial');assert.equal(trial.action_source,'website');assert.equal(trial.event_source_url,ad.ORIGIN+'/');assert.equal(trial.custom_data,undefined);
+ const again=await f.request('access',{headers,body});assert.equal(again.body.trialEndsAt,first.body.trialEndsAt);
+ assert.equal(f.sentEvents.length,2);
+ // Simulate seven elapsed days in the isolated mock only. No live account or external calls.
+ const key='marketingAttribution/'+ad.accountKey('owner'),d=f.db.get(key);
+ f.db.set(key,{...d,firstTrialAt:Date.now()-TRIAL_MS-10000,checkedAt:0});
+ f.expire();
+ const checkout=await f.request('checkout',{headers,body:{...body,tier:'monthly',billingCountry:'CZ'}});
+ assert.equal(checkout.status,200);assert.equal(f.sentEvents.length,2,'Opening Checkout must not report a purchase');
+ const inv={id:'in_mock',status:'paid',billing_reason:'subscription_create',amount_paid:29900,currency:'czk',customer_address:{country:'CZ'},subscription:'sub_mock',status_transitions:{paid_at:Math.floor(Date.now()/1000)}};
+ f.setSubs([f.paid({id:'sub_mock',metadata:{firebaseUid:'owner',billingRoute:'direct-cz'},latest_invoice:inv})]);
+ await f.hook('invoice.paid',true,'bad-signature',inv);assert.equal(f.sentEvents.length,2);
+ await f.hook('invoice.paid',false,'mock-valid',inv);assert.equal(f.sentEvents.length,2);
+ await f.hook('invoice.paid',true,'mock-valid',{...inv,billing_reason:'subscription_cycle'});assert.equal(f.sentEvents.length,2);
+ await f.hook('invoice.paid',true,'mock-valid',{...inv,amount_paid:0});assert.equal(f.sentEvents.length,2);
+ f.failPurchase(true);
+ const firstAttempt=await f.hook('invoice.paid',true,'mock-valid',inv);assert.equal(firstAttempt.status,503);
+ assert.equal(f.sentEvents.length,2);
+ assert.equal((await f.request('access',{headers,body})).body.kind,'paid','Payment access must remain unlocked during CAPI failure');
+ const pendingKey=[...f.db.keys()].find(k=>k.startsWith('marketingEvents/')&&f.db.get(k).event==='Purchase');
+ assert.equal(f.db.get(pendingKey).delivery,'pending');
+ f.failPurchase(false);
+ const coolingDown=await f.hook('invoice.paid',true,'mock-valid',inv);assert.equal(coolingDown.status,503);
+ assert.equal(f.sentEvents.length,2,'A retry during cooldown must not duplicate the Meta request');
+ f.db.set(pendingKey,{...f.db.get(pendingKey),retryAfter:0});
+ const paid=await f.hook('invoice.paid',true,'mock-valid',inv);assert.equal(paid.status,200);
+ assert.equal(f.sentEvents.length,3);const purchase=f.sentEvents[2];assert.equal(purchase.event_name,'Purchase');assert.deepEqual(purchase.custom_data,{value:299,currency:'CZK'});
+ await f.hook('invoice.paid',true,'mock-valid',inv);assert.equal(f.sentEvents.length,3,'Duplicated webhook must not double count');
+});
+test('unverified sign-in, declined consent, pre-existing accounts and test-mode trial never send Meta trial events',async()=>{
+ const headers={Origin:ad.ORIGIN,'User-Agent':'mock-browser'};
+ const f=fixture(true,false,true);
+ await f.request('access',{headers:{...headers,Authorization:'Bearer unverified'},body:{marketing:marketingConsent()}});
+ await f.request('access',{headers,body:{marketing:marketingConsent('deny')}});
+ await f.request('access',{headers,body:{marketing:marketingConsent()}});
+ assert.equal(f.sentEvents.length,0);
+ const sandbox=fixture();
+ await sandbox.request('access',{body:{marketing:marketingConsent()},headers:{'User-Agent':'mock-browser'}});
+ assert.equal(sandbox.sentEvents.length,0);
 });

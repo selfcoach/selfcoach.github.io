@@ -60,8 +60,8 @@ async function currentMarketing(uid,input,ua){
   return next;
  });
 }
-async function recordAccountAds(uid,m){
- if(!LIVE.value()||!ad.allowed(m)||m.checkedAt>Date.now()-5*60000)return;
+async function recordAccountAds(uid,m,force=false){
+ if(!LIVE.value()||!ad.allowed(m)||(!force&&m.checkedAt>Date.now()-5*60000))return;
  const ref=marketingRef(uid);
  const canSend=async()=>ad.allowed((await ref.get()).data());
  const events=[];
@@ -69,8 +69,9 @@ async function recordAccountAds(uid,m){
   for(const name of ['CompleteRegistration','StartTrial'])events.push(ad.acquisitionEvent(name,uid,m.firstTrialAt,m.attribution,m.userAgent));
  if(m.purchase&&Date.now()-m.purchase.at<=7*86400000)
   events.push(ad.acquisitionEvent('Purchase',uid,m.purchase.at,m.attribution,m.userAgent,m.purchase));
- if(events.length)await Promise.all(events.map(e=>adService.record(e,canSend)));
+ const outcomes=Object.fromEntries(await Promise.all(events.filter(Boolean).map(async e=>[e.name,await adService.record(e,canSend)])));
  await db.runTransaction(async tx=>{const d=(await tx.get(ref)).data();if(ad.allowed(d))tx.update(ref,{checkedAt:Date.now()});});
+ return outcomes;
 }
 async function recordPaidAd(uid,customer,invoice,subs){
  if(!LIVE.value()||!ad.validPaidInvoice(invoice,subs,uid,customer,priceIds(),validPrice))return;
@@ -86,7 +87,12 @@ async function recordPaidAd(uid,customer,invoice,subs){
   const purchase={at:Math.min(at,Date.now()),amountMinor:invoice.amount_paid,currency:invoice.currency};
   tx.update(ref,{purchase,checkedAt:0});return {...d,purchase,checkedAt:0};
  });
- if(m)await recordAccountAds(uid,m);
+ if(m){
+  // A signed Stripe webhook is a durable retry trigger for the first paid conversion.
+  // Bypass the account-view throttle, but keep the per-event lease, cooldown and stable ID.
+  const outcomes=await recordAccountAds(uid,m,true);
+  if(outcomes?.Purchase?.delivery==='pending')throw new Error('Advertising purchase delivery pending');
+ }
 }
 
 const KEY=defineSecret('STRIPE_SECRET_KEY'), WEBHOOK=defineSecret('STRIPE_WEBHOOK_SECRET');
@@ -317,19 +323,23 @@ async function webhook(req,res){
   'customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed',
   'invoice.paid','invoice.payment_failed','invoice.voided','invoice.marked_uncollectible'];
  if(!types.includes(event.type))return res.json({received:true});
+ let purchaseDeliveryPending=false;
  const c=event.data.object.customer,customer=typeof c==='string'?c:c?.id;
  if(customer){
   const m=await mapping(customer).get();
   if(m.exists){
    const uid=m.data().uid,subs=await reconcile(stripe,uid,customer);
    // Only signed, live, successfully reconciled first subscription invoices count.
-   if(event.type==='invoice.paid')try{await recordPaidAd(uid,customer,event.data.object,subs);}catch{console.warn('Advertising purchase measurement pending');}
+   if(event.type==='invoice.paid')try{await recordPaidAd(uid,customer,event.data.object,subs);}catch{purchaseDeliveryPending=true;console.warn('Advertising purchase measurement pending; Stripe will retry');}
   }
  }
  // Every foreign/unknown paid invoice is a signal to re-evaluate the safety margin, including renewals.
  if(event.type==='invoice.paid'&&event.data.object.customer_address?.country!=='CZ'&&event.data.object.id&&activePolicy().foreignDirectReviewed){
   await inspectTaxGuard(stripe,'monthly');
  }
+ // Billing was already reconciled; a retry cannot re-charge the card. Only the
+ // idempotent event delivery is retried, and consent is re-checked every time.
+ if(purchaseDeliveryPending)return res.status(503).json({received:false,retry:true});
  return res.json({received:true});
 }
 exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github.io'],secrets:[KEY,WEBHOOK],maxInstances:5,timeoutSeconds:90},async(req,res)=>{
