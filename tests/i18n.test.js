@@ -129,3 +129,27 @@ test('Guest landing page highlights the monthly price, keeps annual alternative 
  assert.match(panel,/Roční tarif: 2 990 Kč \(cca 249 Kč\/měsíc\)\./);
  for(const [cs,en] of [["Strukturovaná příprava","Structured training"],["299 Kč","CZK 299"],["/ měsíc","/ month"],["Roční tarif: 2 990 Kč (cca 249 Kč/měsíc).","Annual plan: CZK 2,990 (approx. CZK 249/month)."],["Roční předplatné ušetří 598 Kč oproti dvanácti měsíčním platbám.","The annual plan saves CZK 598 compared with twelve monthly payments."]])assert.equal(i.english(cs),en);
 });
+
+test('Cross-week controls, validator and workout move confirmations are completely localized',()=>{
+ const i=require('../i18n.js');
+ const pairs=[
+  ['Přesunout na jiný den','Move to another day'],
+  ['Pondělí následujícího týdne','Monday of the following week'],
+  ['Neděle předchozího týdne','Sunday of the previous week'],
+  ['Přesun mezi týdny: zkontroluj rozložení tréninků a plánovaný objem hodin v obou týdnech.','Cross-week move: review the training schedule and planned hours in both weeks.'],
+  ['Před resetem vrať přesunuté původní tréninky do jejich týdne.','Before resetting, return moved original workouts to their original week.'],
+  ['Na tento den nelze trénink přesunout.','The workout cannot be moved to this day.'],
+  ['Plán je příliš velký.','The plan is too large.'],
+  ['Tipy: 1','Tips: 1'],
+  ['299 Kč / měsíc','CZK 299 / month'],
+  ['2 990 Kč / rok','CZK 2,990 / year'],
+  ['Vyzkoušet 7 dní zdarma','Try 7 days free'],
+  ['Celý plán na 7 dní zdarma, bez platební karty. Po týdnu se plán uzamkne až do zaplacení předplatného.','Explore your entire plan free for 7 days, no card required. After a week, the plan is locked until you pay for a subscription.']
+ ];
+ for(const [cs,en] of pairs)assert.equal(i.english(cs),en);
+ for(const [cs,en] of [['Pondělí','Monday'],['Úterý','Tuesday'],['Středa','Wednesday'],['Čtvrtek','Thursday'],['Pátek','Friday'],['Sobota','Saturday'],['Neděle','Sunday']]) {
+  assert.equal(i.english('Přesunuto na '+cs+'.'),'Moved to '+en+'.');
+  assert.equal(i.english('Brick přesunut na '+cs+'.'),'Brick moved to '+en+'.');
+ }
+ assert.match(source('index.html'),/>Přesunout na jiný den<\/div>/);
+});

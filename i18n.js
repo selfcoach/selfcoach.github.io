@@ -176,6 +176,7 @@ Skutečně odtrénované hodiny|Actual hours trained
 Volitelné. Prázdné pole = plánovaná délka.|Optional. Leave blank to use planned duration.
 Uložit čas|Save time
 Přesunout na jiný den v tomto týdnu|Move to another day this week
+Přesunout na jiný den|Move to another day
 Pondělí následujícího týdne|Monday of the following week
 Neděle předchozího týdne|Sunday of the previous week
 Přesun mezi týdny: zkontroluj rozložení tréninků a plánovaný objem hodin v obou týdnech.|Cross-week move: review the training schedule and planned hours in both weeks.
@@ -1201,6 +1202,8 @@ function english(s){
  if(typeof s!=='string'||!s.trim())return s;
  const v=norm(s);
  if(Object.hasOwn(dictionary,v))return s.replace(/\S[\s\S]*\S|\S/u,dictionary[v]);
+ const moved=v.match(/^(Brick přesunut|Přesunuto) na (Pondělí|Úterý|Středa|Čtvrtek|Pátek|Sobota|Neděle)\.$/u);
+ if(moved)return s.replace(/\S[\s\S]*\S|\S/u,(moved[1]==='Brick přesunut'?'Brick moved':'Moved')+' to '+dictionary[moved[2]]+'.');
  if(v.endsWith(' | selfcoach')){const label=v.slice(0,-12);return english(label)+' | selfcoach';}
  const option=v.match(/^(\d+\. )(.+?)( \(min\. \d+ min\))?$/u);
  if(option&&Object.hasOwn(dictionary,option[2]))return option[1]+dictionary[option[2]]+(option[3]?' (min. '+option[3].match(/\d+/)[0]+' min)':'');
