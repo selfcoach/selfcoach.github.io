@@ -23,11 +23,11 @@ test('revocation and expiry suppress further attribution',()=>{
 });
 test('no account, training, payment instrument or arbitrary URL data in event; stable IDs; currency correct',()=>{
  const m=ad.startMarketing({...opt,attribution:{...a,campaignId:'name@example.test',email:'secret@example.test',health:'private'}},'browser',now);
- const e=ad.acquisitionEvent('Purchase','private-account-id',now,m.attribution,m.userAgent,{amountMinor:19900,currency:'czk',email:'private@example.test'});
+ const e=ad.acquisitionEvent('Purchase','private-account-id',now,m.attribution,m.userAgent,{amountMinor:29900,currency:'czk',email:'private@example.test'});
  const p=ad.payload(e);
- assert.deepEqual(p.custom_data,{value:199,currency:'CZK'});
+ assert.deepEqual(p.custom_data,{value:299,currency:'CZK'});
  assert.equal(p.event_source_url,ad.ORIGIN+'/');assert.deepEqual(Object.keys(p.user_data).sort(),['client_user_agent','fbc']);
- assert.equal(e.id,ad.acquisitionEvent('Purchase','private-account-id',now,m.attribution,'other',{amountMinor:199000,currency:'czk'}).id);
+ assert.equal(e.id,ad.acquisitionEvent('Purchase','private-account-id',now,m.attribution,'other',{amountMinor:299000,currency:'czk'}).id);
  assert.doesNotMatch(JSON.stringify(p),/private-account-id|private@example.test|secret@example.test|health/);
  assert.equal(ad.payload({...e,attribution:{...m.attribution,fbc:''}}),null);
  assert.equal(ad.acquisitionEvent('Purchase','u',now,m.attribution,'browser',{amountMinor:0,currency:'CZK'}),null);
@@ -37,7 +37,7 @@ test('no account, training, payment instrument or arbitrary URL data in event; s
  assert.doesNotMatch(JSON.stringify(ad.summary(e)),/browser|AbCdEf|private-account-id/);
 });
 test('only actual positive paid first invoice for reconciled active subscription and correct price is eligible',()=>{
- const invoice={id:'in_1',status:'paid',billing_reason:'subscription_create',amount_paid:19900,currency:'czk',subscription:'sub_1'};
+ const invoice={id:'in_1',status:'paid',billing_reason:'subscription_create',amount_paid:29900,currency:'czk',subscription:'sub_1'};
  const subs=[{id:'sub_1',customer:'cus_1',status:'active',metadata:{firebaseUid:'u'},latest_invoice:{id:'in_1',status:'paid'},items:{data:[{quantity:1,price:{id:'price_1'}}]}}];
  const valid=i=>ad.validPaidInvoice(i,subs,'u','cus_1',{monthly:'price_1'},()=>true);
  assert.equal(valid(invoice),true);
@@ -52,4 +52,15 @@ test('server deduplicates events, does not deliver revoked consent or missing cl
  const e=ad.acquisitionEvent('StartTrial','uid',now,m.attribution,'browser');
  await svc.record(e);await svc.record(e);assert.equal(calls,1);assert.equal(rows.get(e.id).delivery,'sent');assert.doesNotMatch(JSON.stringify(rows.get(e.id)),/private-token|AbCdEf|browser/);
  await svc.record(ad.acquisitionEvent('CompleteRegistration','uid',now,m.attribution,'browser'),async()=>false);assert.equal(calls,1);
+});
+test('pending delivery is retried only after the cooldown; confirmed delivery is terminal',async()=>{
+ const rows=new Map(),ref=id=>({id,set:async d=>rows.set(id,{...rows.get(id),...d})});
+ const db={collection:()=>({doc:ref}),runTransaction:async fn=>fn({get:async r=>({data:()=>rows.get(r.id)}),create:(r,d)=>rows.set(r.id,d),update:(r,d)=>rows.set(r.id,{...rows.get(r.id),...d})})};
+ let t=now,token=null,calls=0;
+ const m=ad.startMarketing(opt,'browser',now),e=ad.acquisitionEvent('PageView',a.visitId,now,m.attribution,m.userAgent);
+ const svc=ad.service({db,timestamp:n=>n,loadToken:async()=>token,now:()=>t,fetchFn:async()=>{calls++;return {ok:true,json:async()=>({events_received:1})}}});
+ const first=await svc.record(e);assert.equal(first.delivery,'pending');assert.equal(first.retryAfter,t+300000);
+ token='mock';assert.equal((await svc.record(e)).delivery,'pending');assert.equal(calls,0);
+ t+=300001;assert.equal((await svc.record(e)).delivery,'sent');assert.equal(calls,1);
+ assert.equal((await svc.record(e)).delivery,'sent');assert.equal(calls,1);
 });

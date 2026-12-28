@@ -16,7 +16,7 @@ function fixture(liveMode=false,managedReady=false,checkoutReady=false){
  function ref(path){return {path,get:async()=>snapshot(path),collection:name=>collection(path+'/'+name),set:async fields=>write(path,fields)};}
  function collection(path){return {doc:id=>ref(path+'/'+id),where:(key,op,value)=>({get:async()=>({docs:[...db.keys()].filter(k=>k.startsWith(path+'/')&&db.get(k)[key]===value).map(snapshot)})})};}
  const store={collection,runTransaction:async callback=>callback({get:r=>r.get(),create:(r,d)=>{assert.equal(db.has(r.path),false);write(r.path,d);},update:(r,d)=>write(r.path,d),set:(r,d)=>write(r.path,d)})};
- const price=id=>({id,active:true,currency:'czk',unit_amount:id==='price_month'?19900:199000,recurring:{interval:id==='price_month'?'month':'year',interval_count:1,usage_type:'licensed'}});
+ const price=id=>({id,active:true,currency:'czk',unit_amount:id==='price_month'?29900:299000,recurring:{interval:id==='price_month'?'month':'year',interval_count:1,usage_type:'licensed'}});
  const listSessions=opts=>{const rows=opts.customer?sessions.filter(s=>s.metadata.firebaseUid==='owner'):sessions;const p=Promise.resolve({data:rows});p[Symbol.asyncIterator]=async function*(){yield* rows;};return p;};
  const stripe={
   invoices:{list:async function*(){if(scanFail)throw Error('scan inaccessible');yield* accountInvoices;}},
@@ -59,7 +59,7 @@ test('routing rejects unauthenticated, unverified, wrong origin and non-POST req
 });
 test('trial starts once per verified user, never creates Stripe customer or Checkout during trial',async()=>{
  const f=fixture(), first=await f.request('access'), later=await f.request('access');
- assert.equal(first.status,200);assert.equal(first.body.kind,'trial');assert.equal(first.body.remainingDays,30);
+ assert.equal(first.status,200);assert.equal(first.body.kind,'trial');assert.equal(first.body.remainingDays,7);
  assert.equal(first.body.trialEndsAt,later.body.trialEndsAt);assert.equal(first.body.testMode,true);
  const other=await f.request('access',{headers:{Authorization:'Bearer other'}});assert.equal(other.body.kind,'trial');assert.equal(f.db.size,2);assert.equal(f.db.has('billing/owner'),false);
  assert.equal((await f.request('checkout',{body:{tier:'monthly',billingCountry:'CZ'}})).status,409);

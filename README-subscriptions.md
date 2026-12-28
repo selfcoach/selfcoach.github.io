@@ -3,16 +3,16 @@
 **Větev subscription-web není produkční nasazení.** Stávající GitHub Pages web a Firestore pravidla ponechat beze změny, dokud není ověřen celé platební tok.
  
 ## Chování
-- 30 dní od prvního ověřeného přihlášení po aktivaci plateb (nové i stávající účty). Čas nastavuje server. Bez karty, bez automatického stržení peněz.
-- Po skončení zkušebního období 199 Kč / měsíc nebo 1 990 Kč / rok. Předplatné založí uživatel výslovně přes Stripe Checkout. Automatické obnovování a zrušení v Stripe Customer Portal; přístup do konce zaplaceného období.
+- 7 dní od prvního ověřeného přihlášení po aktivaci plateb (nově založená zkušební období; již zahájená zůstávají beze změny). Čas nastavuje server. Bez karty, bez automatického stržení peněz.
+- Po skončení zkušebního období 299 Kč / měsíc nebo 2 990 Kč / rok. Předplatné založí uživatel výslovně přes Stripe Checkout. Automatické obnovování a zrušení v Stripe Customer Portal; přístup do konce zaplaceného období.
 - V případě expirace plán zůstane ke čtení a exportu; úpravy jsou uzamčené, Firestore zápis zamítá server podle request.time. Nemění se existující dokumenty plans ani přihlašovací účty.
 - Při selhání ověření plateb není možné upravovat účet; demo je nadále volně dostupné. Zrušení platby neotevírá předplatné; potvrzená platba a aktualizace stavu přicházejí přes Stripe webhook.
 - Server chrání synchronizaci, nikoliv zdrojový kód algoritmu: původní generátor je již veřejný, zůstává v klientu. Je-li požadováno zcela serverové poskytování algoritmu, jde o další refaktor, který je nezbytné otestovat na všech variantách plánu.
  
 ## Stripe — již vytvořeno a ověřeno v ostrém režimu
 Produkt `selfcoach-subscription`, oba opakované tarify aktivní:
-- Měsíční 199 Kč: `price_1UqcMd1ddc8jlar7MSL8VJ5F`.
-- Roční 1 990 Kč: `price_1UqcMl1ddc8jlar7oc2LYv2A`.
+- Měsíční 299 Kč: `price_1UrkWk1ddc8jlar7kKGMTYHG`.
+- Roční 2 990 Kč: `price_1UrkWn1ddc8jlar7zfkcGETJ`.
 - Zákaznický portál `bpc_1UqcMP1ddc8jlar7D1dhPNVY`: výpis faktur, aktualizace platební metody a fakturačních údajů, zrušení na konci období; měnění tarifu uprostřed období vypnuto.
 - Účet má povolené platby a výplaty. Uživatel potvrdil, že nyní DPH neúčtuje; Stripe Tax není zapnutý pro výběr daní. Ceny jsou nastavené jako konečné (inclusive); případné budoucí povinnosti DPH, zejména přeshraniční prodej, ověřit před skutečným spuštěním.
 - Live ID jsou výchozí pouze při `STRIPE_LIVE_MODE=true`; sandbox vyžaduje samostatné testovací ceny a vlastní konfiguraci portálu. Žádné klíče v repozitáři.
@@ -47,7 +47,7 @@ Před produkčním přepnutím uložit aktuální pravidla a zálohu dat, otesto
 node --test tests/entitlements.test.js
 node guest-audit.cjs
 ```
-Lokální testy jsou s mockovaným Stripe/Firebase přístupem; neprokazují skutečné doručení webhooku nebo provedení platby. Před publikací otestovat v Stripe sandboxu úspěšnou/zamítnutou platbu, vypršení 30 dnů, zrušení/obnovení, opakovaný webhook, náhodný/verifikačně neplatný webhook, zákaz zápisu do billing, cizího plánu a expirovaného vlastního plánu, návrat z Checkout, mobil, zachování existujícího plánu. Spustit Firestore Emulator test pravidel. V produkci nespouštět žádné testovací platby.
+Lokální testy jsou s mockovaným Stripe/Firebase přístupem; neprokazují skutečné doručení webhooku nebo provedení platby. Před publikací otestovat v Stripe sandboxu úspěšnou/zamítnutou platbu, vypršení 7 dnů, zrušení/obnovení, opakovaný webhook, náhodný/verifikačně neplatný webhook, zákaz zápisu do billing, cizího plánu a expirovaného vlastního plánu, návrat z Checkout, mobil, zachování existujícího plánu. Spustit Firestore Emulator test pravidel. V produkci nespouštět žádné testovací platby.
 
 ### Odstoupení a oddělení fakturačních zemí
 - Online tlačítko pro ověřené účty přijímá oznámení nezávisle na dostupnosti plánu. Server ukládá přesný text a čas přijetí v neveřejné kolekci `withdrawalRequests`. Opakované odeslání stejného identifikátoru nezakládá nové oznámení. Provozovatel musí vyřídit žádosti; formulář sám nevrací peníze ani neruší Stripe předplatné.

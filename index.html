@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Selfcoach – trénuj podle sebe, týden po týdnu</title>
-  <meta name="description" content="Dlouhodobý tréninkový plán pro triatlon, cyklistiku a běh, který se přizpůsobí tvému životu. Jednotlivé dny si řídíš sám, Selfcoach hlídá týdenní objem a rozložení tréninků. 30 dní zdarma." />
+  <meta name="description" content="Dlouhodobý tréninkový plán pro triatlon, cyklistiku a běh, který se přizpůsobí tvému životu. Jednotlivé dny si řídíš sám, Selfcoach hlídá týdenní objem a rozložení tréninků. 7 dní zdarma." />
   <meta name="facebook-domain-verification" content="lr4ezcoss79qfup9oh13298owgy6kc" />
 
   <!-- Google Fonts: Barlow Condensed (sportovní nadpisy/čísla) & Inter (čitelnost) -->
@@ -565,8 +565,8 @@
         <p id="billing-error" hidden role="alert" class="mt-1 text-sm text-red-300"></p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <button id="billing-monthly" hidden type="button" class="rounded-lg bg-white px-4 py-3 text-sm font-bold text-black">199 Kč / měsíc</button>
-        <button id="billing-yearly" hidden type="button" class="rounded-lg border border-white/25 px-4 py-3 text-sm font-bold text-white">1 990 Kč / rok</button>
+        <button id="billing-monthly" hidden type="button" class="rounded-lg bg-white px-4 py-3 text-sm font-bold text-black">299 Kč / měsíc</button>
+        <button id="billing-yearly" hidden type="button" class="rounded-lg border border-white/25 px-4 py-3 text-sm font-bold text-white">2 990 Kč / rok</button>
         <button id="billing-portal" hidden type="button" class="rounded-lg border border-white/25 px-4 py-3 text-sm font-bold text-white">Správa předplatného</button>
         <button id="billing-withdrawal" type="button" class="rounded-lg border border-white/20 px-4 py-3 text-sm font-semibold">Odstoupit od smlouvy</button>
         <button id="billing-retry" type="button" class="rounded-lg border border-white/20 px-4 py-3 text-sm font-semibold">Ověřit stav</button>
@@ -593,11 +593,11 @@
       </div>
       <div class="guest-auth-panel">
         <p class="guest-offer-label">Strukturovaná příprava</p>
-        <p class="guest-price"><strong>199 Kč</strong><span>/ měsíc</span></p>
-        <p class="guest-price-compare">Roční tarif: 1 990 Kč (cca 166 Kč/měsíc).</p>
-        <p class="guest-price-alternative">Roční předplatné je cenově srovnatelné s jedním měsícem některých základních trenérských balíčků. Dlouhodobý směr bez pevného denního rozpisu.</p>
-        <button id="guest-register" type="button">Vyzkoušet 30 dní zdarma <span aria-hidden="true">→</span></button>
-        <p class="guest-register-note">Bez platební karty a bez automatického stržení po zkoušce.</p>
+        <p class="guest-price"><strong>299 Kč</strong><span>/ měsíc</span></p>
+        <p class="guest-price-compare">Roční tarif: 2 990 Kč (cca 249 Kč/měsíc).</p>
+        <p class="guest-price-alternative">Roční předplatné ušetří 598 Kč oproti dvanácti měsíčním platbám.</p>
+        <button id="guest-register" type="button">Vyzkoušet 7 dní zdarma <span aria-hidden="true">→</span></button>
+        <p class="guest-register-note">Celý plán na 7 dní zdarma, bez platební karty. Po týdnu se plán uzamkne až do zaplacení předplatného.</p>
         <button id="guest-login" type="button">Přihlásit se k existujícímu účtu</button>
         <button id="guest-demo-link" type="button" class="!min-h-0 !p-1 !text-xs !font-semibold">Vyzkoušet interaktivní ukázku</button>
       </div>
@@ -4226,7 +4226,7 @@ const text={
  cs:['Volitelné měření reklam','Pomoz nám zjistit, zda reklamy na Facebooku a Instagramu přivádějí nové zákazníky. Pokud souhlasíš, přiřadíme návštěvu, registraci, zahájení zkušebního období a první platbu ke kliknutí na reklamu. Tréninkové ani zdravotní údaje neposíláme. Odmítnutí nijak neomezí Selfcoach.','Soukromí a cookies','Odmítnout','Povolit měření reklam','Nastavení měření reklam'],
  en:['Optional advertising measurement','Help us understand whether Facebook and Instagram ads bring in new customers. If you agree, we link a visit, registration, trial start and first payment to the ad click. We do not send training or health data. Declining does not limit Selfcoach.','Privacy and cookies','Decline','Allow advertising measurement','Advertising preferences']
 };
-let consent=null, unavailable=false, sending=false;
+let consent=null, unavailable=false, sending=false, retryTimer;
 function read(){
  try{
   const c=JSON.parse(localStorage.getItem(KEY)||'null'),now=Date.now();
@@ -4245,13 +4245,25 @@ function click(){
  return {visitId:crypto.randomUUID(),clickedAt:Date.now(),source:paid?src:(/^(fb|facebook|ig|instagram|meta|msg|an)$/.test(src)?src:'meta'),medium:paid?medium:'',fbclid:valid?fbclid:'',campaignId:id('utm_campaign'),adSetId:id('utm_term'),adId:id('utm_content')};
 }
 function input(){const c=read();if(!c)return null;return {version:1,decision:c.decision,decidedAt:c.decidedAt,attribution:c.decision==='allow'?c.attribution||null:null};}
+function scheduleRetry(at){
+ clearTimeout(retryTimer);
+ const c=read(),now=Date.now();
+ if(c?.decision!=='allow'||!c.attribution||c.sentVersion===2||now-c.attribution.clickedAt>DAY)return;
+ // Bounded retry only on this consented browser; never store the raw click ID on the server.
+ const delay=Math.max(30000,Math.min(5*60000,(Number(at)||now+5*60000)-now));
+ retryTimer=setTimeout(report,delay);
+}
 async function report(){
- if(sending||unavailable||consent?.decision!=='allow'||!consent.attribution||consent.sent||Date.now()-consent.attribution.clickedAt>DAY)return;
+ consent=read();
+ if(sending||unavailable||consent?.decision!=='allow'||!consent.attribution||consent.sentVersion===2||Date.now()-consent.attribution.clickedAt>DAY)return;
  const id=consent.attribution.visitId,body=input();if(!body)return;
  sending=true;
  try{const r=await fetch('/api/billing/marketing-visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({marketing:body}),keepalive:true,cache:'no-store'});
-  if(r.ok){const c=read();if(c?.decision==='allow'&&c.attribution?.visitId===id)save({...c,sent:true});}
- }catch{}finally{sending=false;}
+  const data=r.ok?await r.json():null,c=read();
+  if(c?.decision!=='allow'||c.attribution?.visitId!==id)return;
+  if(['sent','not-eligible'].includes(data?.delivery)){save({...c,sent:true,sentVersion:2});clearTimeout(retryTimer);}
+  else scheduleRetry(data?.retryAfter);
+ }catch{scheduleRetry();}finally{sending=false;}
 }
 function labels(){
  const t=text[(window.SelfcoachI18n?.language||document.documentElement.lang)==='en'?'en':'cs'];
@@ -4259,18 +4271,18 @@ function labels(){
 }
 function open(){labels();banner.hidden=false;}
 function decide(decision){
- const previous=read(),now=Date.now(),a=decision==='allow'?(previous?.attribution||click()):null;
- if(!save({version:1,decision,decidedAt:now,...(a?{attribution:a,sent:previous?.attribution?.visitId===a.visitId&&!!previous.sent}:{})})){banner.hidden=true;return;}
+ clearTimeout(retryTimer);const previous=read(),now=Date.now(),a=decision==='allow'?(previous?.attribution||click()):null;
+ if(!save({version:1,decision,decidedAt:now,...(a?{attribution:a,sentVersion:previous?.attribution?.visitId===a.visitId?previous.sentVersion||0:0}:{})})){banner.hidden=true;return;}
  banner.hidden=true;settings.focus({preventScroll:true});window.dispatchEvent(new CustomEvent('selfcoach-marketing-change'));if(decision==='allow')report();
 }
 settings.hidden=false;settings.onclick=open;by('sc-ad-deny').onclick=()=>decide('deny');by('sc-ad-allow').onclick=()=>decide('allow');
 window.SelfcoachMarketing={input};
 window.addEventListener('selfcoach-language-change',labels);
-window.addEventListener('storage',e=>{if(e.key===KEY){consent=read();banner.hidden=!!consent;window.dispatchEvent(new CustomEvent('selfcoach-marketing-change'));}});
+window.addEventListener('storage',e=>{if(e.key===KEY){clearTimeout(retryTimer);consent=read();banner.hidden=!!consent;if(consent?.decision==='allow')report();window.dispatchEvent(new CustomEvent('selfcoach-marketing-change'));}});
 function init(){
  labels();consent=read();
  if(unavailable)return;
- if(consent?.decision==='allow'&&!consent.attribution){const a=click();if(a)save({...consent,attribution:a,sent:false});}
+ if(consent?.decision==='allow'&&!consent.attribution){const a=click();if(a)save({...consent,attribution:a,sentVersion:0});}
  if(!consent||new URLSearchParams(location.search).get('ads')==='settings')open();else report();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
@@ -4366,7 +4378,7 @@ function renderBilling(){
  const title=el('billing-title'),detail=el('billing-detail');
  const access=billingAccess,active=hasAccess();
  let heading,description;
- if(!verified){heading='Ověř svůj e-mail';description='30 dní zdarma začne prvním ověřeným přihlášením.';}
+ if(!verified){heading='Ověř svůj e-mail';description='7 dní zdarma začne prvním ověřeným přihlášením.';}
  else if(!access){heading='Ověřuji předplatné';description='Tvůj vlastní plán se zobrazí po ověření aktivního přístupu.';}
  else if(active&&access.kind==='trial'){heading='Zkušební období zdarma';description='Přístup do '+billingDate(access.trialEndsAt)+' · bez platební karty a bez automatické platby. Export je součástí placeného tarifu.';}
  else if(active&&access.kind==='paid'){heading='Předplatné aktivní';description=(access.plan==='yearly'?'Roční tarif':'Měsíční tarif')+' · přístup do '+billingDate(access.paidUntil)+(access.cancelAtPeriodEnd?' · automatické obnovení zrušeno.':' · automatické obnovení.');}
@@ -4384,7 +4396,7 @@ function renderBilling(){
  el('header-actions').dataset.locked=String(locked);
  el('billing-locked-note').hidden=!locked;
  el('locked-heading').textContent=!verified?'Ověř svůj e-mail':!access?'Ověřujeme přístup':active?'Načítáme tvůj plán':'Tvůj plán je uzamčený';
- el('locked-description').textContent=!verified?'Po potvrzení e-mailu se spustí 30denní zkušební období.':!access?'Bez ověření předplatného se vlastní plán nenačte.':active?'Plán se načítá z tvého účtu. Pokud načítání selže, zkus ověřit stav znovu.':'Po úspěšném zaplacení se tvůj plán odemkne včetně uložených změn a dokončených tréninků.';
+ el('locked-description').textContent=!verified?'Po potvrzení e-mailu se spustí 7denní zkušební období.':!access?'Bez ověření předplatného se vlastní plán nenačte.':active?'Plán se načítá z tvého účtu. Pokud načítání selže, zkus ověřit stav znovu.':'Po úspěšném zaplacení se tvůj plán odemkne včetně uložených změn a dokončených tréninků.';
  if(locked){el('header-countdown').hidden=true;el('legacy-race-link').hidden=true;el('plan-header-dates').textContent='Přístup k plánu';}
  const visible=!signed||allowed;
  if(visible!==lastPlanVisible){lastPlanVisible=visible;renderPageRoute();}

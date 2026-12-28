@@ -16,8 +16,8 @@ Rozšířené nastavení validátoru|Advanced validator settings
 Vytvořit účet|Create account
 Přihlásit se|Sign in
 Ověřuji předplatné…|Checking subscription…
-199 Kč / měsíc|CZK 199 / month
-1 990 Kč / rok|CZK 1,990 / year
+299 Kč / měsíc|CZK 299 / month
+2 990 Kč / rok|CZK 2,990 / year
 Správa předplatného|Manage subscription
 Odstoupit od smlouvy|Withdraw from contract
 Ověřit stav|Check status
@@ -38,22 +38,22 @@ Klíčem k dlouhodobému úspěchu je trénink, který dokážeš zvládat týde
 Selfcoach ti dá dlouhodobou strukturu přípravy a povede tě k cíli. Jednotlivé dny si přizpůsobíš podle práce, rodiny a regenerace — svůj život znáš nejlépe ty. My pohlídáme týdenní objem a rozložení tréninků.|Selfcoach gives you a long-term training structure and guides you towards your goal. Adapt each day to work, family and recovery — you know your life best. We'll keep an eye on weekly volume and workout distribution.
 Celý rok strukturované přípravy|A full year of structured training
 Strukturovaná příprava|Structured training
-199 Kč|CZK 199
+299 Kč|CZK 299
 / měsíc|/ month
-Roční tarif: 1 990 Kč (cca 166 Kč/měsíc).|Annual plan: CZK 1,990 (approx. CZK 166/month).
-Roční předplatné je cenově srovnatelné s jedním měsícem některých základních trenérských balíčků. Dlouhodobý směr bez pevného denního rozpisu.|The annual plan costs about the same as one month of some entry-level coaching packages. Long-term direction without a rigid daily schedule.
-1 990 Kč|CZK 1,990
+Roční tarif: 2 990 Kč (cca 249 Kč/měsíc).|Annual plan: CZK 2,990 (approx. CZK 249/month).
+Roční předplatné ušetří 598 Kč oproti dvanácti měsíčním platbám.|The annual plan saves CZK 598 compared with twelve monthly payments.
+2 990 Kč|CZK 2,990
 / rok|/ year
 Cena srovnatelná s jedním měsícem některých základních trenérských balíčků. Dlouhodobý směr bez pevného denního rozpisu.|Comparable to the price of one month of some entry-level coaching packages. Long-term direction without a rigid daily schedule.
-V přepočtu cca 166 Kč/měsíc při roční platbě. Nebo 199 Kč měsíčně.|Equivalent to about CZK 166/month when paid annually. Or CZK 199 monthly.
-Vyzkoušet 30 dní zdarma|Try 30 days free
-Bez platební karty a bez automatického stržení po zkoušce.|No card required and no automatic charge after the trial.
+V přepočtu cca 249 Kč/měsíc při roční platbě. Nebo 299 Kč měsíčně.|Equivalent to about CZK 249/month when paid annually. Or CZK 299 monthly.
+Vyzkoušet 7 dní zdarma|Try 7 days free
+Celý plán na 7 dní zdarma, bez platební karty. Po týdnu se plán uzamkne až do zaplacení předplatného.|Explore your entire plan free for 7 days, no card required. After a week, the plan is locked until you pay for a subscription.
 Přihlásit se k existujícímu účtu|Sign in to an existing account
 Vyzkoušet interaktivní ukázku|Try the interactive demo
 My ti dáme dlouhodobý směr|We give you long-term direction
 Vyber svůj cíl a průměrný týdenní objem. Selfcoach sestaví strukturovanou přípravu až k cílovému datu.|Choose your goal and average weekly volume. Selfcoach builds a structured training plan up to your target date.
 Vyber disciplínu, svůj cíl a průměrný týdenní objem. Selfcoach sestaví strukturovanou přípravu až k cílovému datu.|Choose your sport, goal and average weekly training volume. Selfcoach builds a structured training plan leading up to your target date.
-Dlouhodobý tréninkový plán pro triatlon, cyklistiku a běh, který se přizpůsobí tvému životu. Jednotlivé dny si řídíš sám, Selfcoach hlídá týdenní objem a rozložení tréninků. 30 dní zdarma.|A long-term training plan for triathlon, cycling and running that fits your life. Manage each day yourself; Selfcoach monitors weekly volume and workout distribution. 30 days free.
+Dlouhodobý tréninkový plán pro triatlon, cyklistiku a běh, který se přizpůsobí tvému životu. Jednotlivé dny si řídíš sám, Selfcoach hlídá týdenní objem a rozložení tréninků. 7 dní zdarma.|A long-term training plan for triathlon, cycling and running that fits your life. Manage each day yourself; Selfcoach monitors weekly volume and workout distribution. 7 days free.
 Každý den si řídíš ty|You manage each day
 Přesouvej, přidávej nebo upravuj tréninky tak, aby tvůj plán fungoval i v běžném životě.|Move, add or adjust workouts so your plan works in everyday life.
 Plň plán týden po týdnu|Follow your plan week by week
@@ -373,7 +373,7 @@ Nejdřív ověř svůj e-mail.|Verify your email first.
 Platby nejsou na této adrese dostupné.|Payments are unavailable at this address.
 Předplatné se nepodařilo ověřit.|Unable to verify your subscription.
 Ověř svůj e-mail|Verify your email
-30 dní zdarma začne prvním ověřeným přihlášením.|Your free 30 days start with your first verified sign-in.
+7 dní zdarma začne prvním ověřeným přihlášením.|Your free 7 days start with your first verified sign-in.
 Ověřuji předplatné|Checking subscription
 Tvůj vlastní plán se zobrazí po ověření aktivního přístupu.|Your personal plan will appear after active access is verified.
 Zkušební období zdarma|Free trial
@@ -386,7 +386,7 @@ Tvůj plán je bezpečně uložený a uzamčený. Pro jeho zobrazení, úpravy a
 Vyber zemi skutečné fakturační adresy. Dostupnost a způsob platby se ověří automaticky podle země.|Choose your actual billing country. Availability and payment method are checked automatically by country.
 Ověřujeme přístup|Verifying access
 Načítáme tvůj plán|Loading your plan
-Po potvrzení e-mailu se spustí 30denní zkušební období.|Your 30-day trial starts after email verification.
+Po potvrzení e-mailu se spustí 7denní zkušební období.|Your 7-day trial starts after email verification.
 Bez ověření předplatného se vlastní plán nenačte.|Your personal plan cannot load without subscription verification.
 Plán se načítá z tvého účtu. Pokud načítání selže, zkus ověřit stav znovu.|Loading your account plan. If loading fails, try checking the status again.
 Vyber stát fakturační adresy v USA.|Select the US state of your billing address.
@@ -603,7 +603,7 @@ např. 1,5|e.g. 1.5
 Importovat dříve uložený JSON|Import previously saved JSON
 Tréninkový plán|Training plan
 Selfcoach – osobní tréninkový plán|Selfcoach – personal training plan
-Dlouhodobý tréninkový plán pro triatlon, který se přizpůsobí tvému životu. Jednotlivé dny si řídíš sám, Selfcoach hlídá týdenní objem a rozložení tréninků. 30 dní zdarma.|A long-term triathlon training plan that fits your life. Manage each day yourself; Selfcoach monitors weekly volume and workout distribution. 30 days free.
+Dlouhodobý tréninkový plán pro triatlon, který se přizpůsobí tvému životu. Jednotlivé dny si řídíš sám, Selfcoach hlídá týdenní objem a rozložení tréninků. 7 dní zdarma.|A long-term triathlon training plan that fits your life. Manage each day yourself; Selfcoach monitors weekly volume and workout distribution. 7 days free.
 Neplatné nastavení plánu|Invalid plan settings
 Neplatný plán|Invalid plan
 Neplatný týden|Invalid week
@@ -639,9 +639,9 @@ Na uvedeném e-mailu vyřizujeme dotazy k účtu, předplatnému, fakturám, rek
 Selfcoach je online nástroj pro plánování tréninku v triatlonu, cyklistice a běhu. Umožňuje vytvořit plán podle zadaného cíle, období a objemu, upravovat jednotlivé jednotky, evidovat splnění, synchronizovat plán mezi zařízeními; u aktivního placeného předplatného také exportovat kompletní plán do JSON. Doporučené tréninky a validátor jsou orientační; nenahrazují individuálního trenéra, zdravotní posouzení ani lékařskou péči. Zátěž přizpůsobte svému zdravotnímu stavu a zkušenostem. Nástroj nezaručuje určitý sportovní výsledek.|Selfcoach is an online training planning tool for triathlon, cycling and running. It lets you create a plan based on your chosen goal, period and volume, edit individual sessions, record completion and synchronise your plan between devices; an active paid subscription also allows you to export the complete plan to JSON. Recommended workouts and the validator are guidance only; they do not replace individual coaching, health assessment or medical care. Adapt the workload to your health and experience. The tool does not guarantee a particular sporting result.
 Pro online účet je potřeba aktuální prohlížeč s JavaScriptem, internetové připojení a ověřený e-mail nebo podporované přihlášení Google. Rozhraní je dostupné v češtině a angličtině. Závazek poskytovat potřebné aktualizace a zákonná práva při vadách služby tím nejsou dotčeny.|An online account requires an up-to-date browser with JavaScript, an internet connection and a verified email or supported Google sign-in. The interface is available in Czech and English. This does not affect the obligation to provide necessary updates or statutory rights in the event of service defects.
 2. Zkušební období, ceny a objednávka|2. Trial, prices and order
-Po prvním ověřeném přihlášení a aktivaci služby získáte 30 dní bezplatného přístupu. Platební kartu k zahájení zkušebního období nepotřebujete. Po jeho konci se bez vašeho souhlasu peníze nestrhnou. Během zkoušky lze plán zobrazovat, upravovat a synchronizovat; export kompletního tréninkového plánu do JSON není součástí zkušebního období. Po jeho skončení se vlastní plán uzamkne, dokud nebude aktivováno placené předplatné.|After your first verified sign-in and activation, you receive 30 days of free access. You do not need a payment card to start the trial. You will not be charged without your consent when it ends. During the trial you can view, edit and synchronise the plan; export of the complete training plan to JSON is not included. After the trial, your personal plan is locked until a paid subscription is activated.
-199 Kč za měsíc|CZK 199 per month
-1 990 Kč za rok|CZK 1,990 per year
+Po prvním ověřeném přihlášení a aktivaci služby získáte 7 dní bezplatného přístupu. Platební kartu k zahájení zkušebního období nepotřebujete. Po jeho konci se bez vašeho souhlasu peníze nestrhnou. Během zkoušky lze vytvořit celý tréninkový plán až k cílovému datu, zobrazovat jej, upravovat a synchronizovat; export kompletního tréninkového plánu do JSON není součástí zkušebního období. Po jeho skončení se vlastní plán uzamkne, dokud nebude aktivováno placené předplatné. Již zahájená zkušební období se zpětně nezkracují a aktivní předplatné pokračuje za dosud sjednanou cenu.|After your first verified sign-in and activation, you receive 7 days of free access. You do not need a payment card to start the trial. You will not be charged without your consent when it ends. During the trial you can generate your entire training plan up to your target date, view, edit and synchronise it; export of the complete training plan to JSON is not included. After the trial, your personal plan is locked until a paid subscription is activated. Trials already started are not shortened retroactively, and active subscriptions continue at the agreed price.
+299 Kč za měsíc|CZK 299 per month
+2 990 Kč za rok|CZK 2,990 per year
 – opakovaná platba každý měsíc.|– recurring payment every month.
 – opakovaná platba každý rok.|– recurring payment every year.
 Uvedené ceny jsou konečné pro české zákazníky v Kč; provozovatel není aktuálně plátcem DPH. Dostupnost zahraničních plateb se ověřuje podle fakturační země. Konečnou cenu včetně případných daní a měny uvidíte před potvrzením placené objednávky.|The stated prices are final for Czech customers and are in CZK; the operator is not currently registered for VAT. Availability of foreign payments is checked according to the billing country. The final price, including any taxes and currency, is displayed before you confirm the paid order.

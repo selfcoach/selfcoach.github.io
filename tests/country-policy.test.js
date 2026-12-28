@@ -34,7 +34,7 @@ test('active subscriptions use actual price and open sessions reserve a year; ma
  recordSubscription(t,{status:'active',metadata:{tier:'yearly',billingCountry:'SK',billingRoute:'direct-eu'},items:{data:[{price:{unit_amount:19900,currency:'czk',recurring:{interval:'month',interval_count:1}},quantity:1}]}});
  recordSession(t,{mode:'subscription',metadata:{tier:'yearly',billingCountry:'SK',billingRoute:'direct-eu'}});
  recordInvoice(t,{...invoice('SK',99999),parent:{subscription_details:{metadata:{billingRoute:'managed-international',billingCountry:'SK'}}}});
- assert.equal(t.eu.amount,annualCost('monthly').amount+annualCost('yearly').amount);
+ assert.equal(t.eu.amount,19900*12+annualCost('yearly').amount);
  assert.equal(t.eu.count,13);
 });
 test('incomplete account signals fail closed and address mismatches require review',async()=>{

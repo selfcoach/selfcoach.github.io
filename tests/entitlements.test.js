@@ -3,12 +3,12 @@ const assert=require('node:assert/strict');
 const {TRIAL_MS,entitlement,validPrice,paidEntitlement}=require('../functions/entitlements');
 const now=Date.parse('2027-01-01T10:00:00Z');
 const ids={monthly:'price_month',yearly:'price_year'};
-const price=(id=ids.monthly)=>({id,currency:'czk',unit_amount:id===ids.monthly?19900:199000,recurring:{interval:id===ids.monthly?'month':'year',interval_count:1,usage_type:'licensed'}});
+const price=(id=ids.monthly)=>({id,currency:'czk',unit_amount:id===ids.monthly?29900:299000,recurring:{interval:id===ids.monthly?'month':'year',interval_count:1,usage_type:'licensed'}});
 const sub=(over={})=>({customer:'cus_owner',metadata:{firebaseUid:'owner'},status:'active',latest_invoice:{id:'in_paid',status:'paid'},items:{data:[{price:price(),quantity:1,current_period_end:(now+86400000)/1000}]},...over});
-test('exactly 30 days, expiry is exclusive, no renewal without payment',()=>{
+test('exactly 7 days, expiry is exclusive, no renewal without payment',()=>{
  const d={trialEndsAt:now+TRIAL_MS,paidUntil:0};
  assert.equal(entitlement(d,now).kind,'trial');
- assert.equal(entitlement(d,now).remainingDays,30);
+ assert.equal(entitlement(d,now).remainingDays,7);
  assert.equal(entitlement(d,now+TRIAL_MS-1).active,true);
  assert.equal(entitlement(d,now+TRIAL_MS).active,false);
 });
@@ -48,4 +48,12 @@ test('an active annual subscription wins over an older month',()=>{
 test('async payment, unpaid invoice or refund hold cannot grant access',()=>{
  assert.equal(paidEntitlement([sub({latest_invoice:{id:'in_open',status:'open'}})],'cus_owner','owner',ids,now).paidUntil,0);
  assert.equal(paidEntitlement([sub()],'cus_owner','owner',ids,now,new Set(['in_paid'])).paidUntil,0);
+});
+test('legacy catalog grants exactly the previously agreed paid price, never a new checkout price',()=>{
+ const legacy={price_old:{tier:'monthly',amount:19900,interval:'month'}};
+ const old={...price(),id:'price_old',unit_amount:19900};
+ const s=sub({items:{data:[{price:old,quantity:1,current_period_end:(now+86400000)/1000}]}});
+ assert.equal(validPrice(old,'monthly'),false);
+ assert.equal(paidEntitlement([s],'cus_owner','owner',ids,now,new Set(),legacy).paidUntil,now+86400000);
+ assert.equal(paidEntitlement([s],'cus_owner','owner',ids,now).paidUntil,0);
 });

@@ -23,7 +23,8 @@ async function loadMetaToken(){
    const token=await applicationDefault().getAccessToken();
    const r=await fetch('https://secretmanager.googleapis.com/v1/projects/selfcoach-b0622/secrets/SELFCOACH_META_CAPI_TOKEN/versions/latest:access',{headers:{Authorization:'Bearer '+token.access_token},signal:AbortSignal.timeout(2500)});
    if(r.ok){const candidate=Buffer.from((await r.json()).payload.data,'base64').toString('utf8').trim();if(candidate&&candidate.length<=4096)value=candidate;}
-  }catch{}
+   else console.warn('Meta token access HTTP '+r.status);
+  }catch{console.warn('Meta token access failed');}
   adTokenCache={value,until:Date.now()+5*60000};return value;
  })();
  try{return await adTokenLoading;}finally{adTokenLoading=null;}
@@ -33,13 +34,14 @@ const adService=ad.service({db,timestamp:ms=>Timestamp.fromMillis(ms),loadToken:
 let visitBucket=0,visitCount=0;
 function allowVisit(){const bucket=Math.floor(Date.now()/60000);if(bucket!==visitBucket){visitBucket=bucket;visitCount=0;}return ++visitCount<=120;}
 async function marketingVisit(req){
- if(!LIVE.value()||req.get('Origin')!==ad.ORIGIN||(req.get('Sec-Fetch-Site')&&req.get('Sec-Fetch-Site')!=='same-origin')||req.rawBody?.length>2048||!allowVisit())return;
- const c=ad.choice(req.body?.marketing);if(!c?.allowed||!c.attribution)return;
+ if(!LIVE.value()||req.get('Origin')!==ad.ORIGIN||(req.get('Sec-Fetch-Site')&&req.get('Sec-Fetch-Site')!=='same-origin')||req.rawBody?.length>2048)return {delivery:'not-eligible'};
+ if(!allowVisit())return {delivery:'pending',retryAfter:Date.now()+60000};
+ const c=ad.choice(req.body?.marketing);if(!c?.allowed||!c.attribution)return {delivery:'not-eligible'};
  const at=c.attribution.clickedAt;
  // A click can be reported only for a recent visit; historical registrations need no fake PageView.
- if(Date.now()-at>24*3600000)return;
- const e=ad.acquisitionEvent('PageView',c.attribution.visitId,Date.now(),c.attribution,req.get('User-Agent'));
- await adService.record(e);
+ if(Date.now()-at>24*3600000)return {delivery:'not-eligible'};
+ const e=ad.acquisitionEvent('PageView',c.attribution.visitId,at,c.attribution,req.get('User-Agent'));
+ return await adService.record(e);
 }
 // Keep short-lived marketing attribution separate from billing records so it can expire
 // without deleting the user's subscription/trial. No client access to these collections.
@@ -90,8 +92,11 @@ async function recordPaidAd(uid,customer,invoice,subs){
 const KEY=defineSecret('STRIPE_SECRET_KEY'), WEBHOOK=defineSecret('STRIPE_WEBHOOK_SECRET');
 const MONTH=defineString('STRIPE_MONTHLY_PRICE_ID',{default:''}), YEAR=defineString('STRIPE_YEARLY_PRICE_ID',{default:''});
 // Public Stripe catalog identifiers, not credentials. Keep live and sandbox catalogs isolated.
-const LIVE_CATALOG=Object.freeze({monthly:'price_1UqcMd1ddc8jlar7MSL8VJ5F',yearly:'price_1UqcMl1ddc8jlar7oc2LYv2A',portal:'bpc_1UqcMP1ddc8jlar7D1dhPNVY'});
-const TEST_CATALOG=Object.freeze({monthly:'price_1Uqcre12c32Deb09lE6ADluI',yearly:'price_1Uqcrc12c32Deb09nrpeoj4r',portal:'bpc_1UqcrH12c32Deb09cZ19K0Uz'});
+const LIVE_CATALOG=Object.freeze({monthly:'price_1UrkWk1ddc8jlar7kKGMTYHG',yearly:'price_1UrkWn1ddc8jlar7zfkcGETJ',portal:'bpc_1UqcMP1ddc8jlar7D1dhPNVY'});
+const TEST_CATALOG=Object.freeze({monthly:'price_1UrkX612c32Deb09Wde8spcp',yearly:'price_1UrkXA12c32Deb09TCdInMgM',portal:'bpc_1UqcrH12c32Deb09cZ19K0Uz'});
+// Preserve already agreed recurring prices; new Checkout may use only the current catalog.
+const LEGACY_LIVE=Object.freeze({'price_1UqcMd1ddc8jlar7MSL8VJ5F':{tier:'monthly',amount:19900,interval:'month'},'price_1UqcMl1ddc8jlar7oc2LYv2A':{tier:'yearly',amount:199000,interval:'year'}});
+const LEGACY_TEST=Object.freeze({'price_1Uqcre12c32Deb09lE6ADluI':{tier:'monthly',amount:19900,interval:'month'},'price_1Uqcrc12c32Deb09nrpeoj4r':{tier:'yearly',amount:199000,interval:'year'}});
 const PORTAL=defineString('STRIPE_PORTAL_CONFIGURATION_ID',{default:''});
 const ORIGIN=defineString('SELFCOACH_ORIGIN',{default:'https://selfcoach-b0622.web.app'});
 const LIVE=defineBoolean('STRIPE_LIVE_MODE',{default:false});
@@ -262,7 +267,7 @@ async function reconcile(stripe,uid,customer){
    await ref.collection('paymentReviews').doc('billing_country_'+invoice.id).set({invoiceId:invoice.id,type:'billing_country_mismatch',hold:true,reviewRequired:true,receivedAt:ts(Date.now())},{merge:true});
   }
  }
- const paid=paidEntitlement(subs,customer,uid,priceIds(),Date.now(),blockedInvoices);
+ const paid=paidEntitlement(subs,customer,uid,priceIds(),Date.now(),blockedInvoices,LIVE.value()?LEGACY_LIVE:LEGACY_TEST);
  await db.runTransaction(async tx=>{
   const d=(await tx.get(ref)).data();
   if(d?.customerId!==customer)throw new Error('Customer ownership mismatch');
@@ -334,7 +339,7 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
   if(route==='health'&&req.method==='GET')return res.json({status:'ok',liveMode:LIVE.value(),checkoutEnabled:checkoutEnabled(),managedPaymentsEnabled:managedReady()});
   if(req.method!=='POST')throw new HttpError(405,'Použij POST.');
   if(route==='webhook')return await webhook(req,res);
-  if(route==='marketing-visit'){try{await marketingVisit(req);}catch{console.warn('Advertising visit measurement pending');}return res.json({ok:true});}
+  if(route==='marketing-visit'){try{return res.json(await marketingVisit(req));}catch{console.warn('Advertising visit measurement pending');return res.json({delivery:'pending',retryAfter:Date.now()+5*60000});}}
   if(!['access','checkout','portal','expire-trial','withdrawal'].includes(route)||(route==='expire-trial'&&LIVE.value()))throw new HttpError(404,'Neznámá akce.');
   // The new public domain and the existing Firebase address share the same live accounts.
   // Never use arbitrary Host, Referer, forwarded headers or request-body URLs as Stripe redirects.
@@ -347,7 +352,7 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
   let data=await ensureTrial(uid,marketingInput,req.get('User-Agent'));
   if(data.marketingAttributed&&LIVE.value()){try{const m=await currentMarketing(uid,marketingInput,req.get('User-Agent'));if(route==='access'&&m)await recordAccountAds(uid,m);}catch{console.warn('Advertising measurement pending');}}
   if(route==='expire-trial'){
-   // An allowlisted, verified test account can skip waiting 30 days. Production has no such route.
+   // An allowlisted, verified test account can skip waiting 7 days. Production has no such route.
    const ref=billingRef(uid);
    data=await db.runTransaction(async tx=>{const d=(await tx.get(ref)).data(), now=Date.now()-1;const changed={trialEndsAt:ts(now),accessUntil:ts(Math.max(now,millis(d.paidUntil)))};tx.update(ref,changed);return {...d,...changed};});
    return res.json({...entitlement(data),testMode:true,serverNow:Date.now()});
@@ -396,7 +401,7 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
    // Other countries may reuse a session only if its exact country and mode still match current settings.
    for(const s of sessions.data){
     if(s.mode!=='subscription'||s.metadata?.firebaseUid!==uid)continue;
-    if(!guarded&&s.metadata?.tier===tier&&s.metadata?.billingRoute===preliminary.route&&s.metadata?.billingCountry===country&&(s.metadata?.billingState||'')===billingState&&(s.locale||'auto')===locale&&s.success_url===returnOrigin+'/?billing=success'&&s.cancel_url===returnOrigin+'/?billing=canceled'&&s.url)return res.json({url:s.url});
+    if(!guarded&&s.metadata?.priceId===ids[tier]&&s.metadata?.tier===tier&&s.metadata?.billingRoute===preliminary.route&&s.metadata?.billingCountry===country&&(s.metadata?.billingState||'')===billingState&&(s.locale||'auto')===locale&&s.success_url===returnOrigin+'/?billing=success'&&s.cancel_url===returnOrigin+'/?billing=canceled'&&s.url)return res.json({url:s.url});
     await stripe.checkout.sessions.expire(s.id);
    }
    let allowed=false;
@@ -405,7 +410,7 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
    if(selected.mode==='blocked')throw new HttpError(503,'Přímou zahraniční platbu teď nelze bezpečně zpracovat (kontrola daňového limitu nebo chybějící údaje). Kontaktuj podporu.');
    const managed=selected.mode==='managed',billingRoute=selected.route;
    const session=await stripe.checkout.sessions.create({mode:'subscription',customer,locale,integration_identifier:'selfcoach-web-kzmrqfvt',
-    line_items:[{price:price.id,quantity:1}],client_reference_id:uid,metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState},
+    line_items:[{price:price.id,quantity:1}],client_reference_id:uid,metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState,priceId:price.id},
     billing_address_collection:'required',customer_update:{address:'auto',name:'auto'},name_collection:{individual:{enabled:true,optional:false},business:{enabled:true,optional:true}},
     managed_payments:{enabled:managed}, // Explicit country-specific server decision.
     ...(!managed&&country!=='CZ'?{adaptive_pricing:{enabled:false},expires_at:Math.floor(Date.now()/1000)+2100}:{}),

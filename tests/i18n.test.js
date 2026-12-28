@@ -52,7 +52,7 @@ test('Multisport landing copy and search description are completely translated',
  const description=html.match(/<meta name="description" content="([^"]+)"/)[1];
  const sentence=html.match(/<p>(Vyber disciplínu, svůj cíl a průměrný týdenní objem\.[^<]+)<\/p>/)[1];
  for(const s of [description,sentence])assert.doesNotMatch(i.english(s),/[áčďéěíňóřšťúůýž]/i);
- assert.match(i.english(description),/triathlon, cycling and running.*30 days free\./);
+ assert.match(i.english(description),/triathlon, cycling and running.*7 days free\./);
  assert.match(i.english(sentence),/Choose your sport.*Selfcoach builds a structured training plan/);
 });
 test('Independent account preferences work without a paid entitlement',async()=>{
@@ -125,7 +125,7 @@ test('Generated training and manual variants preserve all numbers during transla
 test('Guest landing page highlights the monthly price, keeps annual alternative and translates both',()=>{
  const i=require('../i18n.js'),html=source('index.html');
  const panel=html.slice(html.indexOf('<div class="guest-auth-panel">'),html.indexOf('<div class="guest-principles"'));
- assert.match(panel,/<p class="guest-price"><strong>199 Kč<\/strong><span>\/ měsíc<\/span><\/p>/);
- assert.match(panel,/Roční tarif: 1 990 Kč \(cca 166 Kč\/měsíc\)\./);
- for(const [cs,en] of [["Strukturovaná příprava","Structured training"],["199 Kč","CZK 199"],["/ měsíc","/ month"],["Roční tarif: 1 990 Kč (cca 166 Kč/měsíc).","Annual plan: CZK 1,990 (approx. CZK 166/month)."],["Roční předplatné je cenově srovnatelné s jedním měsícem některých základních trenérských balíčků. Dlouhodobý směr bez pevného denního rozpisu.","The annual plan costs about the same as one month of some entry-level coaching packages. Long-term direction without a rigid daily schedule."]])assert.equal(i.english(cs),en);
+ assert.match(panel,/<p class="guest-price"><strong>299 Kč<\/strong><span>\/ měsíc<\/span><\/p>/);
+ assert.match(panel,/Roční tarif: 2 990 Kč \(cca 249 Kč\/měsíc\)\./);
+ for(const [cs,en] of [["Strukturovaná příprava","Structured training"],["299 Kč","CZK 299"],["/ měsíc","/ month"],["Roční tarif: 2 990 Kč (cca 249 Kč/měsíc).","Annual plan: CZK 2,990 (approx. CZK 249/month)."],["Roční předplatné ušetří 598 Kč oproti dvanácti měsíčním platbám.","The annual plan saves CZK 598 compared with twelve monthly payments."]])assert.equal(i.english(cs),en);
 });

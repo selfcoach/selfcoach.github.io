@@ -13,7 +13,7 @@ async function run(){
  const key=getSecret('STRIPE_SECRET_KEY');
  const signing=getSecret('STRIPE_WEBHOOK_SECRET');
  if(!key.startsWith('rk_live_')||!signing.startsWith('whsec_'))throw Error('Production restricted key or webhook secret format does not match.');
- for(const [id,interval,amount] of [['price_1UqcMd1ddc8jlar7MSL8VJ5F','month',19900],['price_1UqcMl1ddc8jlar7oc2LYv2A','year',199000]]){
+ for(const [id,interval,amount] of [['price_1UrkWk1ddc8jlar7kKGMTYHG','month',29900],['price_1UrkWn1ddc8jlar7zfkcGETJ','year',299000]]){
   const res=await fetch('https://api.stripe.com/v1/prices/'+id,{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(15000)});
   if(!res.ok)throw Error('Stripe price lookup failed: HTTP '+res.status+'. Check restricted key permissions.');
   const p=await res.json();
