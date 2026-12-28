@@ -95,3 +95,11 @@ test('Generated training and manual variants preserve all numbers during transla
  const numeric=s=>[...s.matchAll(/\d+(?:[,.]\d+)?/g)].map(m=>m[0].replace(',','.')).sort();
  for(const cs of checked){if(!cs)continue;const en=i.english(cs);assert.doesNotMatch(en,/[áčďéěíňóřšťúůýž]/i,cs);assert.deepEqual(numeric(en),numeric(cs),cs);}
 });
+
+test('Guest landing page highlights the monthly price, keeps annual alternative and translates both',()=>{
+ const i=require('../i18n.js'),html=source('index.html');
+ const panel=html.slice(html.indexOf('<div class="guest-auth-panel">'),html.indexOf('<div class="guest-principles"'));
+ assert.match(panel,/<p class="guest-price"><strong>199 Kč<\/strong><span>\/ měsíc<\/span><\/p>/);
+ assert.match(panel,/Roční tarif: 1 990 Kč \(cca 166 Kč\/měsíc\)\./);
+ for(const [cs,en] of [["Strukturovaná příprava","Structured training"],["199 Kč","CZK 199"],["/ měsíc","/ month"],["Roční tarif: 1 990 Kč (cca 166 Kč/měsíc).","Annual plan: CZK 1,990 (approx. CZK 166/month)."],["Roční předplatné je cenově srovnatelné s jedním měsícem některých základních trenérských balíčků. Dlouhodobý směr bez pevného denního rozpisu.","The annual plan costs about the same as one month of some entry-level coaching packages. Long-term direction without a rigid daily schedule."]])assert.equal(i.english(cs),en);
+});

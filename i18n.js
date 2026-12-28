@@ -37,6 +37,11 @@ Ani sebelepší a drahý plán od osobního trenéra ti nepomůže, pokud se nev
 Klíčem k dlouhodobému úspěchu je trénink, který dokážeš zvládat týden po týdnu.|Long-term success comes from training you can sustain week after week.
 Selfcoach ti dá dlouhodobou strukturu přípravy a povede tě k cíli. Jednotlivé dny si přizpůsobíš podle práce, rodiny a regenerace — svůj život znáš nejlépe ty. My pohlídáme týdenní objem a rozložení tréninků.|Selfcoach gives you a long-term training structure and guides you towards your goal. Adapt each day to work, family and recovery — you know your life best. We'll keep an eye on weekly volume and workout distribution.
 Celý rok strukturované přípravy|A full year of structured training
+Strukturovaná příprava|Structured training
+199 Kč|CZK 199
+/ měsíc|/ month
+Roční tarif: 1 990 Kč (cca 166 Kč/měsíc).|Annual plan: CZK 1,990 (approx. CZK 166/month).
+Roční předplatné je cenově srovnatelné s jedním měsícem některých základních trenérských balíčků. Dlouhodobý směr bez pevného denního rozpisu.|The annual plan costs about the same as one month of some entry-level coaching packages. Long-term direction without a rigid daily schedule.
 1 990 Kč|CZK 1,990
 / rok|/ year
 Cena srovnatelná s jedním měsícem některých základních trenérských balíčků. Dlouhodobý směr bez pevného denního rozpisu.|Comparable to the price of one month of some entry-level coaching packages. Long-term direction without a rigid daily schedule.
