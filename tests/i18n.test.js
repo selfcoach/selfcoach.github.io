@@ -29,6 +29,32 @@ test('Guest first visit, browser persistence and reversible display translation'
  vm.runInNewContext(source('i18n.js'),env);listeners.DOMContentLoaded();
  assert.equal(dialog.open,false);assert.equal(doc.documentElement.lang,'en');
 });
+test('A direct language link survives navigation, language switches and reloads without losing query parameters',()=>{
+ const local=new Map(), listeners={}, buttons=['cs','en'].map(lang=>({dataset:{language:lang},setAttribute(k,v){this[k]=v}}));
+ const link=href=>({nodeType:1,tagName:'A',childNodes:[],href,matches:()=>false,closest:()=>null,getAttribute(k){return k==='href'?this.href:null},setAttribute(k,v){if(k==='href')this.href=v}});
+ const legal=link('/legal.html#platby'),sync=link('/sync.html'),withdraw=link('/?withdraw=1'),ads=link('/?ads=settings'),external=link('https://support.link.com/');
+ const dialog={open:false,showModal(){this.open=true},close(){this.open=false},addEventListener(){}};
+ const doc={documentElement:{nodeType:9,childNodes:[legal,sync,withdraw,ads,external]},querySelectorAll:()=>buttons,getElementById:id=>id==='language-dialog'?dialog:null,addEventListener:(e,fn)=>listeners[e]=fn};
+ const env={document:doc,navigator:{language:'cs-CZ'},location:new URL('https://selfcoachendurance.eu/?utm_source=ig&lang=en#plan'),URL,URLSearchParams,localStorage:{getItem:k=>local.get(k),setItem:(k,v)=>local.set(k,v)},MutationObserver:class{disconnect(){} observe(){}}};
+ env.history={state:{},replaceState(state,title,url){env.location=new URL(url)}};
+ vm.runInNewContext(source('i18n.js'),env);listeners.DOMContentLoaded();
+ assert.equal(doc.documentElement.lang,'en');assert.equal(local.get('selfcoach:language:v1'),'en');assert.equal(dialog.open,false);
+ assert.equal(legal.href,'/legal.html?lang=en#platby');assert.equal(sync.href,'/sync.html?lang=en');assert.equal(withdraw.href,'/?withdraw=1&lang=en');assert.equal(ads.href,'/?ads=settings&lang=en');assert.equal(external.href,'https://support.link.com/');
+ listeners.click({target:{closest:()=>buttons[0]}});
+ assert.equal(doc.documentElement.lang,'cs');assert.equal(env.location.searchParams.get('lang'),'cs');assert.equal(env.location.searchParams.get('utm_source'),'ig');assert.equal(env.location.hash,'#plan');assert.equal(legal.href,'/legal.html?lang=cs#platby');
+ listeners.click({target:{closest:()=>buttons[1]}});
+ assert.equal(env.location.searchParams.get('lang'),'en');assert.equal(legal.href,'/legal.html?lang=en#platby');
+ env.location=new URL('https://selfcoachendurance.eu'+legal.href);vm.runInNewContext(source('i18n.js'),env);listeners.DOMContentLoaded();
+ assert.equal(doc.documentElement.lang,'en');assert.equal(dialog.open,false);
+});
+test('Multisport landing copy and search description are completely translated',()=>{
+ const i=require('../i18n.js'),html=source('index.html');
+ const description=html.match(/<meta name="description" content="([^"]+)"/)[1];
+ const sentence=html.match(/<p>(Vyber disciplínu, svůj cíl a průměrný týdenní objem\.[^<]+)<\/p>/)[1];
+ for(const s of [description,sentence])assert.doesNotMatch(i.english(s),/[áčďéěíňóřšťúůýž]/i);
+ assert.match(i.english(description),/triathlon, cycling and running.*30 days free\./);
+ assert.match(i.english(sentence),/Choose your sport.*Selfcoach builds a structured training plan/);
+});
 test('Independent account preferences work without a paid entitlement',async()=>{
  const html=source('index.html');
  const code=html.slice(html.indexOf('let languageAccountVersion=0,'),html.indexOf('let billingAccess=null,'));

@@ -52,6 +52,8 @@ Přihlásit se k existujícímu účtu|Sign in to an existing account
 Vyzkoušet interaktivní ukázku|Try the interactive demo
 My ti dáme dlouhodobý směr|We give you long-term direction
 Vyber svůj cíl a průměrný týdenní objem. Selfcoach sestaví strukturovanou přípravu až k cílovému datu.|Choose your goal and average weekly volume. Selfcoach builds a structured training plan up to your target date.
+Vyber disciplínu, svůj cíl a průměrný týdenní objem. Selfcoach sestaví strukturovanou přípravu až k cílovému datu.|Choose your sport, goal and average weekly training volume. Selfcoach builds a structured training plan leading up to your target date.
+Dlouhodobý tréninkový plán pro triatlon, cyklistiku a běh, který se přizpůsobí tvému životu. Jednotlivé dny si řídíš sám, Selfcoach hlídá týdenní objem a rozložení tréninků. 30 dní zdarma.|A long-term training plan for triathlon, cycling and running that fits your life. Manage each day yourself; Selfcoach monitors weekly volume and workout distribution. 30 days free.
 Každý den si řídíš ty|You manage each day
 Přesouvej, přidávej nebo upravuj tréninky tak, aby tvůj plán fungoval i v běžném životě.|Move, add or adjust workouts so your plan works in everyday life.
 Plň plán týden po týdnu|Follow your plan week by week
@@ -1226,6 +1228,9 @@ function localGet(){try{return root.localStorage?.getItem(KEY)}catch{return null
 function localSet(v){try{root.localStorage?.setItem(KEY,v)}catch{}}
 const requested=(()=>{try{return new URLSearchParams(root.location?.search||'').get('lang')}catch{return null}})();
 let choice=localGet(),language=supported(requested)?requested:supported(choice)?choice:/^(cs|sk)(-|$)/i.test(root.navigator?.language||'cs')?'cs':'en';
+// A direct campaign / shared URL is an explicit choice, not a one-page preview.
+// Store it before any navigation to the legal or sync pages.
+if(supported(requested)){choice=requested;localSet(requested);}
 let generation=0,listener=null,observer=null;
 const saved=new WeakMap(),attrs=new WeakMap();
 const trans=s=>language==='en'?english(s):s;
@@ -1238,7 +1243,15 @@ function translateText(node){
  if(node.data!==next)node.data=next;
 }
 const names=['title','aria-label','placeholder','label','content','href'];
+const localPageHref=url=>/^\/(?:index\.html|legal\.html|sync\.html)?(?:[?#]|$)/.test(url);
 function localizedHref(url){
+ // Preserve route, query (withdrawal / advertising preferences) and anchor.
+ // Explicit language travels with navigation even if localStorage is unavailable.
+ if(localPageHref(url)){
+  const hashAt=url.indexOf('#'),hash=hashAt<0?'':url.slice(hashAt),base=hashAt<0?url:url.slice(0,hashAt);
+  const qAt=base.indexOf('?'),path=qAt<0?base:base.slice(0,qAt),params=new URLSearchParams(qAt<0?'':base.slice(qAt+1));
+  params.set('lang',language);return path+'?'+params.toString()+hash;
+ }
  if(language!=='en'||!/^mailto:vlastikdesign@gmail\.com\?subject=/.test(url))return url;
  if(!url.includes('Odstoupen'))return url;
  const subject=encodeURIComponent('Withdrawal from Selfcoach contract');
@@ -1259,7 +1272,7 @@ function translateAttrs(el){
  const records=attrs.get(el)||{};
  for(const a of names){
   if(a==='content'&&!(el.tagName==='META'&&['description','og:description','og:title'].includes(el.getAttribute('name')||el.getAttribute('property'))))continue;
-  const val=el.getAttribute(a);if(val===null||a==='href'&&!val.startsWith('mailto:'))continue;
+  const val=el.getAttribute(a);if(val===null||a==='href'&&!val.startsWith('mailto:')&&!localPageHref(val))continue;
   const prev=records[a],raw=prev&&val===prev.last?prev.raw:val,next=a==='href'?localizedHref(raw):trans(raw);
   records[a]={raw,last:next};if(val!==next)el.setAttribute(a,next);
  }
@@ -1283,7 +1296,11 @@ function apply(){
 }
 function set(lang,{persist=true,notify=true}={}){
  if(!supported(lang))return;
- language=lang;generation++;if(persist){choice=lang;localSet(lang);}
+ language=lang;generation++;if(persist){choice=lang;localSet(lang);
+  // Keep the address consistent when switching from a ?lang= campaign link.
+  // Other query parameters and hash are untouched; no reload or tracking request.
+  try{const u=new URL(root.location.href);if(u.searchParams.has('lang')&&u.searchParams.get('lang')!==lang){u.searchParams.set('lang',lang);root.history.replaceState(root.history.state,'',u.href);}}catch{}
+ }
  apply();const modal=root.document?.getElementById('language-dialog');if(modal?.open)modal.close();
  if(notify){
   // Legal pages have no authenticated SDK; carry an explicit choice back to the same account in this tab.
