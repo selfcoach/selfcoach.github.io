@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const ad=require('../functions/marketing');
+test('Meta sends only to the new Selfcoach business dataset',()=>assert.equal(ad.PIXEL,'1527817699220058'));
 const now=Date.now(),a={visitId:'a1234567-1234-1234-1234-123456789abc',clickedAt:now,source:'ig',medium:'paid_social',campaignId:'1234',adSetId:'456',adId:'789',fbclid:'AbCdEf_0123456789'};
 const opt={version:1,decision:'allow',decidedAt:now,attribution:a};
 test('explicit consent and validated attribution required; old or unknown inputs fail closed',()=>{

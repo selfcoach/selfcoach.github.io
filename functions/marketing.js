@@ -3,7 +3,7 @@
 // health, card, invoice identifiers, arbitrary URLs or free-form campaign labels.
 const {createHash}=require('node:crypto');
 const DAY=86400000, WINDOW=60*DAY, CONSENT_WINDOW=180*DAY;
-const ORIGIN='https://selfcoachendurance.eu', PIXEL='2660121084810936';
+const ORIGIN='https://selfcoachendurance.eu', PIXEL='1527817699220058';
 const CLICK=/^[A-Za-z0-9_-]{10,250}$/, ID=/^\d{1,24}$/, UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const sourceNames=new Map([['fb','facebook'],['facebook','facebook'],['ig','instagram'],['instagram','instagram'],['meta','meta'],['msg','messenger'],['an','audience-network']]);
 const digest=s=>createHash('sha256').update('selfcoach-ad-v1:'+s).digest('hex');
