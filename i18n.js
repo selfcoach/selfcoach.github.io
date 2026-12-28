@@ -176,6 +176,10 @@ Skutečně odtrénované hodiny|Actual hours trained
 Volitelné. Prázdné pole = plánovaná délka.|Optional. Leave blank to use planned duration.
 Uložit čas|Save time
 Přesunout na jiný den v tomto týdnu|Move to another day this week
+Pondělí následujícího týdne|Monday of the following week
+Neděle předchozího týdne|Sunday of the previous week
+Přesun mezi týdny: zkontroluj rozložení tréninků a plánovaný objem hodin v obou týdnech.|Cross-week move: review the training schedule and planned hours in both weeks.
+Před resetem vrať přesunuté původní tréninky do jejich týdne.|Before resetting, return moved original workouts to their original week.
 Přidat trénink|Add workout
 Typ tréninku|Workout type
 Intenzita kola|Bike intensity

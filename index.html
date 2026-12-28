@@ -290,6 +290,7 @@
     }
 
     /* Validátor tooltip */
+    .week-row { scroll-margin-top: 96px; }
     .validator-popover {
       display: none;
     }
@@ -966,6 +967,7 @@
         <div id="modal-move-section">
           <div class="mb-2 text-[11px] font-bold uppercase tracking-wider text-doksy-muted">Přesunout na jiný den v tomto týdnu</div>
           <div id="modal-move-days" class="grid grid-cols-7 gap-1.5"></div>
+          <div id="modal-boundary-move" class="mt-2"></div>
         </div>
       </div>
     </div>
@@ -2601,7 +2603,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       // Pro nové plány ukládáme kompaktní záznamy. Všechny neměnné popisky obnoví deterministická reference.
       if(!planSettings)return {plan,activePhaseId,validatorRules};
       const refs=new Map(recommendedBundle(planSettings).plan.flatMap(p=>p.weeks.flatMap(w=>w.workouts.map(u=>[u.id,u]))));
-      return {planSettings,activePhaseId,validatorRules,plan:plan.map(p=>({id:p.id,weeks:p.weeks.map(w=>({num:w.num,...(w.customized?{customized:true}:{}),workouts:w.workouts.map(u=>{
+      return {planSettings,activePhaseId,validatorRules,plan:plan.map(p=>({id:p.id,weeks:p.weeks.map(w=>({num:w.num,...(w.customized?{customized:true}:{}),...(w.boundaryReview?{boundaryReview:true}:{}),workouts:w.workouts.map(u=>{
         const base=refs.get(u.id),v={id:u.id,day:u.day,completed:!!u.completed,actualHours:u.actualHours??null};
         if(w.customized&&!u.isRace){v.duration=u.duration;if(!base||u.detail!==base.detail)v.detail=u.detail;if(u.customType)v.customType=u.customType;if(u.brickId&&(!base||u.brickId!==base.brickId))v.brickId=u.brickId;}
         return v;
@@ -2641,6 +2643,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const plan = recommendedPlan(planSettings);
       if (!input || !Array.isArray(input.plan) || input.plan.length !== plan.length) throw Error('Neplatný plán');
       const ids=new Set(),brickIds=new Set();
+      const allCanonical=new Map(plan.flatMap(p=>p.weeks.flatMap(w=>w.workouts.map(u=>[u.id,{item:u,weekNum:w.num}]))));
       for (const phase of plan) {
         const original = input.plan.find(p => p.id === phase.id);
         if (!original || !Array.isArray(original.weeks) || original.weeks.length !== phase.weeks.length) throw Error('Neplatná fáze');
@@ -2652,7 +2655,9 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
           week.workouts = supplied.workouts.map(w => {
             if(!w||typeof w.id!=='string'||ids.has(w.id)||typeof w.completed!=='boolean')throw Error('Neplatné ID tréninku');
             ids.add(w.id);
-            const item = canonical.get(w.id);
+            const origin=allCanonical.get(w.id);
+            // Moved originals keep the exact ID and immutable training metadata. Race entries never move.
+            const item = canonical.get(w.id) || (customized&&origin&&!origin.item.isRace?origin.item:undefined);
             const isCustomId=/^custom_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(w.id);
             if(!item&&(!customized||!isCustomId||!Object.hasOwn(WORKOUT_TYPES,w.customType)))throw Error('Neplatný trénink');
             canonical.delete(w.id);
@@ -2685,6 +2690,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
             brickIds.add(group);
           }
           if(customized)week.customized=true;
+          if(supplied.boundaryReview===true)week.boundaryReview=true;
         }
       }
       const result={planSettings,plan, activePhaseId:plan.some(p => p.id === input.activePhaseId) ? input.activePhaseId : 'p1', validatorRules:normalizeRules(input.validatorRules)};
@@ -2734,6 +2740,12 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       if (!ref) return false;
       const recommended = recommendedPlan().find(p => p.id === ref.phase.id)?.weeks.find(w => w.num === weekNum);
       if (!recommended) return false;
+      // Do not duplicate or silently discard an original that currently lives in another week.
+      const originalIds=new Set(recommended.workouts.map(w=>w.id));
+      const otherOriginalIds=new Set(recommendedPlan().flatMap(p=>p.weeks.filter(w=>w.num!==weekNum).flatMap(w=>w.workouts.map(u=>u.id))));
+      if(state.plan.some(p=>p.weeks.some(w=>w.num!==weekNum&&w.workouts.some(u=>originalIds.has(u.id))))||ref.week.workouts.some(u=>otherOriginalIds.has(u.id))){
+        showToast('Před resetem vrať přesunuté původní tréninky do jejich týdne.');return false;
+      }
       const candidate = state.plan.map(p => p === ref.phase
         ? {...p, weeks: p.weeks.map(w => w === ref.week ? recommended : w)}
         : p);
@@ -2819,6 +2831,8 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const converted=engineWeek(week);
       const issues=(singleSport()?SC_SINGLE.validateWeek(converted,activeSport(),tier,flags,prev?engineWeek(prev):null):SC_ENGINE.validateWeek(converted,tier,config,flags,prev?engineWeek(prev):null)).map(i=>({id:i.id,kind:i.severity==='RED'?'warn':'tip',text:i.message}));
       if(!singleSport()&&converted.targetMin===0&&converted.workouts.length&&flags.weekPlannedVolume)issues.push({id:'weekPlannedVolume',kind:'warn',text:'Tento týden je doporučeno 0 minut tréninku.'});
+      // Always show a manual review reminder after a boundary transfer, even if individual rules are off.
+      if(week.boundaryReview)issues.push({id:'boundaryReview',kind:'tip',text:'Přesun mezi týdny: zkontroluj rozložení tréninků a plánovaný objem hodin v obou týdnech.'});
       const warnings=issues.filter(x=>x.kind==='warn').length;
       return {ok:issues.length===0,warnings,tips:issues.length-warnings,enabled:profileRules().filter(r=>flags[r.id]).length,issues,unassigned:week.workouts.filter(x=>x.day===UNASSIGNED_DAY).length};
     }
@@ -2873,7 +2887,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     }
 
     function validationLabel(val){
-      if(!val.enabled)return 'Kontrola vypnutá';
+      if(!val.enabled&&!val.tips&&!val.warnings)return 'Kontrola vypnutá';
       if(val.ok)return val.unassigned?'✓ Zařazené OK':'✓ Rozložení OK';
       return (val.warnings ? '⚠ Varování: '+val.warnings:'')+(val.warnings&&val.tips?' · ':'')+(val.tips?'Tipy: '+val.tips:'');
     }
@@ -2975,12 +2989,55 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       return label;
     }
     function planWeeks(){return state.plan.flatMap(phase=>phase.weeks);}
+    function weekDateBounds(week){
+      if(week.dateStart&&week.dateEnd)return [SC_SCALING.parseIsoDate(week.dateStart),SC_SCALING.parseIsoDate(week.dateEnd)];
+      // The fixed legacy reference starts on 1 January 2027; its partial-week days are locked.
+      const monday=mobileWeekMonday(week),days=[0,1,2,3,4,5,6].filter(d=>!(week.lockedDays||[]).includes(d));
+      return [monday+(days[0]??0)*86400000,monday+(days.at(-1)??6)*86400000];
+    }
+    function calendarWeekRef(plan=state.plan,now=new Date(),zone=state.planSettings?.timeZone||'Europe/Prague'){
+      const refs=plan.flatMap(phase=>phase.weeks.map(week=>({phase,week,bounds:weekDateBounds(week)}))).sort((a,b)=>a.bounds[0]-b.bounds[0]);
+      const today=SC_SCALING.parseIsoDate(now,zone);
+      // Clamp dates outside the plan to its first or last week, not to an arbitrary number.
+      return refs.find(r=>today>=r.bounds[0]&&today<=r.bounds[1])||refs.find(r=>today<r.bounds[0])||refs.at(-1)||null;
+    }
+    function openCalendarWeek(){
+      const ref=calendarWeekRef();if(!ref)return;
+      mobileDayScroll.clear();mobilePlanKey=JSON.stringify(state.planSettings||null);mobileWeekNum=ref.week.num;state.activePhaseId=ref.phase.id;
+    }
+    function scrollToCalendarWeek(){
+      if(mobileView()||document.getElementById('plan-page')?.hidden)return;
+      const selected=mobileWeekNum,plan=state.plan;
+      requestAnimationFrame(()=>{if(state.plan!==plan||mobileWeekNum!==selected||document.getElementById('plan-page')?.hidden)return;[...document.querySelectorAll('.week-row')].find(row=>Number(row.dataset.weekNum)===selected)?.scrollIntoView({block:'start',behavior:'auto'});});
+    }
+    function boundaryTarget(source,day){
+      if(day!==0&&day!==6)return null;
+      const weeks=planWeeks(),monday=mobileWeekMonday(source),target=weeks.find(w=>mobileWeekMonday(w)===monday+(day===6?7:-7)*86400000);
+      return target?{week:target,day:day===6?0:6}:null;
+    }
+    function canMoveTo(ref,targetWeek,targetDay){
+      if(!ref||!targetWeek||ref.workout.isRace||!Number.isInteger(targetDay)||targetDay<0||targetDay>6||blockedDay(targetWeek,targetDay))return false;
+      if(ref.week===targetWeek)return true;
+      const target=boundaryTarget(ref.week,ref.workout.day);
+      return !!target&&target.week===targetWeek&&target.day===targetDay&&targetWeek.workouts.length+brickMembers(ref.week,ref.workout).length<=MAX_WEEK_WORKOUTS;
+    }
+    function movedWorkoutPlan(workoutId,targetWeekNum,targetDay){
+      const ref=findWorkoutRef(workoutId),target=findWeekRef(targetWeekNum)?.week;
+      if(!canMoveTo(ref,target,targetDay))return null;
+      const cross=ref.week!==target,moving=brickMembers(ref.week,ref.workout).map(u=>({...u,day:targetDay})),ids=new Set(moving.map(u=>u.id));
+      const plan=state.plan.map(p=>({...p,weeks:p.weeks.map(w=>{
+        if(w===ref.week)return {...w,...(cross?{customized:true,boundaryReview:true}:{}),workouts:w.workouts.filter(u=>!ids.has(u.id)).concat(cross?[]:moving)};
+        if(w===target)return {...w,customized:true,boundaryReview:true,workouts:w.workouts.concat(moving)};
+        return w;
+      })}));
+      return {plan,cross,moving};
+    }
     function currentMobileWeek(phase){
       const key=JSON.stringify(state.planSettings||null);
       if(key!==mobilePlanKey){mobilePlanKey=key;mobileWeekNum=null;mobileDayScroll.clear();}
       if(!phase.weeks.some(w=>w.num===mobileWeekNum)){
-        const today=Date.now();
-        mobileWeekNum=(phase.weeks.find(w=>today>=mobileWeekMonday(w)&&today<mobileWeekMonday(w)+7*86400000)||phase.weeks[0]).num;
+        const current=calendarWeekRef([phase]);
+        mobileWeekNum=current?.week.num??phase.weeks[0].num;
       }
       return mobileWeekNum;
     }
@@ -3241,10 +3298,10 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
           </div>
 
           <!-- Živý validátor -->
-          <details class="week-validator mt-3 rounded-lg border ${!val.enabled?'border-white/10 bg-white/5':val.warnings?'border-red-500/50 bg-red-500/10':val.tips?'border-amber-500/40 bg-amber-500/10':'border-emerald-500/30 bg-emerald-500/10'}">
-            <summary class="cursor-pointer px-2 py-1.5 text-[11px] font-bold ${!val.enabled?'text-doksy-muted':val.warnings?'text-red-300':val.tips?'text-amber-300':'text-emerald-300'}">${validationLabel(val)}</summary>
+          <details class="week-validator mt-3 rounded-lg border ${!val.enabled&&!val.tips&&!val.warnings?'border-white/10 bg-white/5':val.warnings?'border-red-500/50 bg-red-500/10':val.tips?'border-amber-500/40 bg-amber-500/10':'border-emerald-500/30 bg-emerald-500/10'}">
+            <summary class="cursor-pointer px-2 py-1.5 text-[11px] font-bold ${!val.enabled&&!val.tips&&!val.warnings?'text-doksy-muted':val.warnings?'text-red-300':val.tips?'text-amber-300':'text-emerald-300'}">${validationLabel(val)}</summary>
             <div class="border-t border-white/10 px-2 pb-2 pt-1.5 text-[11px] leading-relaxed">
-              ${!val.enabled ? '<p class="text-doksy-secondary">V nastavení můžeš zapnout pravidla.</p>' : val.ok ? '<p class="text-doksy-secondary">Žádná kolize podle aktivních pravidel.</p>' : '<ul class="space-y-1.5">'+val.issues.slice().sort((a,b)=>a.kind===b.kind?0:a.kind==='warn'?-1:1).map(issue=>'<li class="'+(issue.kind==='warn'?'text-red-300':'text-amber-300')+'"><strong>'+(issue.kind==='warn'?'Varování: ':'Tip: ')+'</strong>'+issue.text+'</li>').join('')+'</ul>'}
+              ${!val.enabled&&!val.tips&&!val.warnings ? '<p class="text-doksy-secondary">V nastavení můžeš zapnout pravidla.</p>' : val.ok ? '<p class="text-doksy-secondary">Žádná kolize podle aktivních pravidel.</p>' : '<ul class="space-y-1.5">'+val.issues.slice().sort((a,b)=>a.kind===b.kind?0:a.kind==='warn'?-1:1).map(issue=>'<li class="'+(issue.kind==='warn'?'text-red-300':'text-amber-300')+'"><strong>'+(issue.kind==='warn'?'Varování: ':'Tip: ')+'</strong>'+issue.text+'</li>').join('')+'</ul>'}
             </div>
           </details>
         `;
@@ -3347,7 +3404,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     }
 
     /* ---------------------------------------------------------
-       6. DRAG & DROP (OMEZENO NA STEJNÝ TÝDEN)
+       6. DRAG & DROP (TÝDEN A HRANICE NE/PO)
        --------------------------------------------------------- */
     let draggedWorkoutId = null;
     let draggedWeekNum = null;
@@ -3360,9 +3417,9 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', draggedWorkoutId);
 
-      // Zvýraznit povolené buňky pouze ve stejném týdnu
-      document.querySelectorAll(`.day-cell:not(.locked-cell)[data-week-num="${draggedWeekNum}"]`).forEach((c) => {
-        c.classList.add('valid-week-target');
+      const ref=findWorkoutRef(draggedWorkoutId);
+      document.querySelectorAll('.day-cell:not(.locked-cell)').forEach(c=>{
+        if(canMoveTo(ref,findWeekRef(Number(c.dataset.weekNum))?.week,Number(c.dataset.day)))c.classList.add('valid-week-target');
       });
     }
 
@@ -3377,7 +3434,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
 
     function onDragOver(e) {
       const targetWeekNum = Number(e.currentTarget.dataset.weekNum);
-      if (targetWeekNum !== draggedWeekNum) return; // Zablokovat přesun do jiného týdne
+      if(!canMoveTo(findWorkoutRef(draggedWorkoutId),findWeekRef(targetWeekNum)?.week,Number(e.currentTarget.dataset.day)))return;
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
       e.currentTarget.classList.add('drag-over');
@@ -3394,28 +3451,22 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
 
       const targetWeekNum = Number(cell.dataset.weekNum);
       const targetDay = Number(cell.dataset.day);
-      if (!draggedWorkoutId || targetWeekNum !== draggedWeekNum) return;
-
-      moveWorkoutToDay(draggedWorkoutId, targetDay);
+      if (!draggedWorkoutId) return;
+      moveWorkoutToDay(draggedWorkoutId, targetDay,targetWeekNum);
     }
 
-    function moveWorkoutToDay(workoutId, targetDay) {
+    function moveWorkoutToDay(workoutId,targetDay,targetWeekNum=findWorkoutRef(workoutId)?.week.num) {
       if(!requirePlanEdit())return false;
-      const ref = findWorkoutRef(workoutId);
-      if (!ref || ref.workout.isRace || !Number.isInteger(targetDay) || targetDay<0 || targetDay>6) return;
-      const locked = ref.week.lockedDays || [];
-      if (blockedDay(ref.week,targetDay)) {
-        showToast('Na tento den nelze trénink přesunout.');
-        return;
-      }
-      const moving=brickMembers(ref.week,ref.workout);
-      const ids=new Set(moving.map(x=>x.id));
-      for(const item of moving)item.day=targetDay;
-      // Propojené karty se přesunou v pořadí kolo → běh.
-      ref.week.workouts=ref.week.workouts.filter(x=>!ids.has(x.id)).concat(moving);
-      saveState();
-      renderAll();
-      showToast(`${moving.length===2?'Brick přesunut':'Přesunuto'} na ${DAY_FULL[targetDay]}.`);
+      const move=movedWorkoutPlan(workoutId,targetWeekNum,targetDay);
+      if(!move){showToast('Na tento den nelze trénink přesunout.');return false;}
+      if(planBytes(move.plan,state.activePhaseId,state.validatorRules)>MAX_PLAN_BYTES){showToast('Plán je příliš velký.');return false;}
+      state.plan=move.plan;saveState();renderAll();
+      if(move.cross){
+        selectMobileWeek(targetWeekNum,false);
+        if(!mobileView())scrollToCalendarWeek();
+        showToast('Přesun mezi týdny: zkontroluj rozložení tréninků a plánovaný objem hodin v obou týdnech.');
+      }else showToast(`${move.moving.length===2?'Brick přesunut':'Přesunuto'} na ${DAY_FULL[targetDay]}.`);
+      return true;
     }
 
     /* ---------------------------------------------------------
@@ -3506,6 +3557,14 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
         moveDays.appendChild(btn);
       }
 
+      const boundary=document.getElementById('modal-boundary-move');boundary.replaceChildren();
+      const adjacent=boundaryTarget(week,workout.day);
+      if(adjacent&&!workout.isRace){
+        const btn=document.createElement('button');btn.type='button';btn.className='w-full rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-3 text-xs font-semibold text-amber-300 disabled:opacity-40';
+        btn.textContent=workout.day===6?'Pondělí následujícího týdne':'Neděle předchozího týdne';
+        btn.disabled=!canMoveTo(ref,adjacent.week,adjacent.day);
+        btn.onclick=()=>{if(moveWorkoutToDay(workout.id,adjacent.day,adjacent.week.num))closeModal();};boundary.appendChild(btn);
+      }
       document.getElementById('workout-modal').setAttribute('aria-hidden','false');
       document.getElementById('workout-modal').classList.add('open');
     }
@@ -3913,7 +3972,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
           if(!b.ready)throw Error('Rozvrh má '+b.red+' varování. Vyzkoušej jiné datum nebo objem.');
           const plan=clone(b.plan),rules=normalizeRules(state.validatorRules);
           if(planBytes(plan,plan[0].id,rules,settings)>MAX_PLAN_BYTES)throw Error('Plán překračuje velikost úložiště.');
-          state.planSettings=settings;state.plan=plan;state.activePhaseId=plan[0].id;state.activeFilter='all';state.validatorRules=rules;mobileWeekNum=null;
+          state.planSettings=settings;state.plan=plan;state.activePhaseId=plan[0].id;state.activeFilter='all';state.validatorRules=rules;openCalendarWeek();
           saveState();renderAll();el('plan-setup').close();showToast('Vlastní plán vytvořen.');
         }catch(e){el('setup-error').textContent=e.message;el('setup-error').hidden=false;console.warn(e);}
         finally{button.disabled=false;button.textContent='Vytvořit tréninkový plán';}
@@ -3926,6 +3985,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
         if(activeEditor&&!activeEditor.own&&activeEditor.autoSource!=null)setAutomaticEditorDetail(activeEditor.autoSource);
       });
       loadState();
+      openCalendarWeek();
       renderAll();
       renderPageRoute();
       window.addEventListener('hashchange',renderPageRoute);
@@ -4084,6 +4144,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
           state.plan = normalized.plan;
             state.activePhaseId = normalized.activePhaseId;
           state.validatorRules = normalized.validatorRules;
+            openCalendarWeek();
             saveState();
             renderAll();
             showToast('Plán úspěšně importován.');
@@ -4548,7 +4609,7 @@ function controls(){
  renderExportControls();
  local.disabled=!hasAccess();
 }
-function apply(value,allowLegacyRace=legacyRaceAccount){ const v=normalizeAccountPlan(value); closeModal(); closeWorkoutEditor(); state.legacyRaceAccount=!!user&&allowLegacyRace===true;state.planSettings=v.planSettings;state.plan=v.plan;state.activePhaseId=v.activePhaseId;state.validatorRules=v.validatorRules;state.activeFilter='all';renderAll(); }
+function apply(value,allowLegacyRace=legacyRaceAccount,openCurrent=true){ const v=normalizeAccountPlan(value); const previousPhase=state.activePhaseId,previousSettings=JSON.stringify(state.planSettings);closeModal(); closeWorkoutEditor(); state.legacyRaceAccount=!!user&&allowLegacyRace===true;state.planSettings=v.planSettings;state.plan=v.plan;state.activePhaseId=v.activePhaseId;state.validatorRules=v.validatorRules;state.activeFilter='all';if(openCurrent||previousSettings!==JSON.stringify(state.planSettings))openCalendarWeek();else if(state.plan.some(p=>p.id===previousPhase))state.activePhaseId=previousPhase;renderAll(); }
 function cache(){try{if(user){if(pending)localStorage.setItem(cacheKey(user.uid),JSON.stringify({payload:pending,revision,pending:true}));else localStorage.removeItem(cacheKey(user.uid));}}catch(e){tell('Místní záloha selhala. Nezavírej stránku před synchronizací.','Účet • chyba zálohy');}}
 function readCache(uid){try{return JSON.parse(localStorage.getItem(cacheKey(uid))||'null');}catch{return null;}}
 function guest(){apply(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')||defaultState(),false);}
@@ -4620,7 +4681,7 @@ async function loadAccount(u){
    else {apply(defaultState());needsSetup=true;}
    if(hasAccess()||backup?.pending)pending=snap();
   }
-  ready=true;if(hasAccess()||backup?.pending||remote.exists())cache();controls();renderBilling();
+  ready=true;if(hasAccess()||backup?.pending||remote.exists())cache();controls();renderBilling();if(hasAccess()&&!needsSetup&&!conflict)scrollToCalendarWeek();
   if(needsSetup&&!conflict&&hasAccess()){if(dlg.open)dlg.close();openPlanSetup(true);}
   else if(dlg.open)dlg.close();
   if(conflict)tell('Existuje novější cloudová verze. Vyber, kterou zachovat.','Účet • konflikt');
@@ -4630,7 +4691,7 @@ async function loadAccount(u){
   unsubscribe=api.onSnapshot(ref,{includeMetadataChanges:true},doc=>{
    if(token!==epoch||!hasAccess()||!ready||doc.metadata.fromCache||doc.metadata.hasPendingWrites||!doc.exists()||writing||doc.data().revision<=revision)return;
    if(pending){conflict=true;controls();tell('Novější verze z jiného zařízení. Vyber verzi, kterou zachovat.','Účet • konflikt');if(!dlg.open)dlg.showModal();return;}
-   revision=doc.data().revision;try{apply(JSON.parse(doc.data().payload));cache();tell('Aktualizováno z cloudu • '+u.email,'Účet • uloženo');}catch{tell('Cloudový plán se nepodařilo načíst.','Účet • chyba');}
+   revision=doc.data().revision;try{apply(JSON.parse(doc.data().payload),legacyRaceAccount,false);cache();tell('Aktualizováno z cloudu • '+u.email,'Účet • uloženo');}catch{tell('Cloudový plán se nepodařilo načíst.','Účet • chyba');}
   },()=>{if(token===epoch){tell('Živé spojení s cloudem není dostupné. Ověř stav přístupu.','Účet • bez spojení');refreshBilling(user,true);}});
  }catch(e){if(token!==epoch)return;legacyRaceAccount=false;ready=false;apply(defaultState(),false);tell('Plán účtu nelze načíst. Zkus ověřit stav znovu. Původní data účtu nebyla změněna.','Účet • chyba');if(dlg.open)dlg.close();controls();renderBilling();}
  }finally{if(token===epoch)loadingAccount=false;}
