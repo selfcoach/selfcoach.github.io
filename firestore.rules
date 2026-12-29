@@ -18,6 +18,19 @@ service cloud.firestore {
     && request.resource.data.revision > 0
     && request.resource.data.updatedAt == request.time;
   }
+  // A read-only archive is written with the active-plan revision in one transaction.
+  match /plans/{uid}/history/{id} {
+   allow get, list: if owner(uid) && canEdit(uid);
+   function validArchive() {
+    return request.resource.data.keys().hasOnly(['payload','cutoff','updatedAt'])
+     && request.resource.data.payload is string && request.resource.data.payload.size() <= 300000
+     && request.resource.data.cutoff is string && request.resource.data.cutoff.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+     && request.resource.data.updatedAt == request.time;
+   }
+   allow create: if owner(uid) && canEdit(uid) && validArchive();
+   allow update: if owner(uid) && canEdit(uid) && validArchive()
+    && request.resource.data.payload == resource.data.payload && request.resource.data.cutoff == resource.data.cutoff;
+  }
   // Account preferences are available even if a trial or paid plan has expired.
   match /preferences/{uid} {
    allow get: if owner(uid);

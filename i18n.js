@@ -1194,6 +1194,174 @@ Object.assign(dictionary,{
   "Propojení s Garmin Connect a Stravou.": "Integration with Garmin Connect and Strava.",
   "Více o synchronizaci": "Learn more about sync"
 });
+Object.assign(dictionary,Object.fromEntries(`
+Správa plánu|Manage plan
+Historie plánů|Plan history
+Přerušit plán|Pause plan
+Přerušit plán na dobu neurčitou|Pause for an indefinite period
+Důvod přerušení|Reason for pause
+Nemoc|Illness
+Zranění|Injury
+Dovolená nebo osobní důvody|Holiday or personal reasons
+Tvůj plán zůstane uložený. Až budeš připraven na lehkou zátěž, zahájíš postupný návrat. Původní tréninky se nebudou dohánět.|Your plan stays saved. When ready for easy activity, begin a gradual return. Missed workouts are not made up.
+Pokud očekáváš přerušení na měsíc nebo déle, můžeš zrušit automatické obnovování předplatného. Data zůstanou uložená a přístup potrvá do konce zaplaceného období.|If you expect a break of a month or longer, you can cancel automatic renewal. Your data stays saved and access lasts until the end of the paid period.
+Pokud očekáváš volno na měsíc nebo déle, můžeš zrušit automatické obnovování předplatného. Data zůstanou uložená.|If you expect a break of a month or longer, you can cancel automatic renewal. Your data stays saved.
+Co bude následovat?|What comes next?
+Náročnost absolvovaného závodu|Completed race category
+Krátký – sprint, 5–10 km|Short – sprint, 5–10 km
+Střední – olympijský triatlon, půlmaraton|Medium – Olympic triathlon, half marathon
+Dlouhý – 70.3, maraton|Long – 70.3, marathon
+Ultra – Ironman, etapový závod|Ultra – Ironman, stage race
+Závod absolvován – připravit regeneraci|Race completed – prepare recovery
+Volno / závod neabsolvován|Time off / race not completed
+Návrat zahaj pouze při zdravotní způsobilosti. Při závažných nebo přetrvávajících potížích nejdřív vyhledej odborné posouzení. Plán není lékařské povolení k tréninku.|Only start returning when medically fit. For serious or persistent symptoms, seek professional assessment first. This plan is not medical clearance to train.
+Dosavadní skutečný objem (h / týden)|Previous actual volume (h / week)
+Aktivita během volna|Activity during time off
+Úplné volno|Complete rest
+Lehká aktivita|Easy activity
+Typ cíle|Goal type
+Orientační nový termín:|Suggested new date:
+Cílový průměr|Target average
+Jsem připraven zahájit lehký postupný návrat, nikoli plný trénink.|I am ready for an easy, gradual return, not full training.
+Připravit náhled|Preview plan
+Zahájit postupný návrat|Start gradual return
+Nový navazující plán|New follow-on plan
+Přepočet zbývající přípravy|Recalculate remaining preparation
+Zaznamenaný průměr:|Recorded average:
+Potvrď nebo uprav podle skutečnosti.|Confirm or adjust to match actual training.
+Chybí dostatek zaznamenaných tréninků. Zadej skutečný průměr před přerušením.|Not enough workouts have been recorded. Enter your actual average before the break.
+Původní datum cíle uplynulo. Vyber nové.|The original goal date has passed. Choose a new one.
+Do původního cíle zbývá málo času; doporučujeme posunout datum.|Little time remains before the original goal; we recommend postponing it.
+Vyber původní nebo nové datum cíle.|Choose the original or a new goal date.
+Nejdřív potvrď připravenost na lehkou zátěž.|First confirm readiness for easy activity.
+Vyber platné budoucí datum cíle.|Choose a valid future goal date.
+Zadej skutečný dosavadní objem větší než nula.|Enter your actual previous volume, greater than zero.
+Nový plán potřebuje alespoň 6 týdnů.|A new plan needs at least 6 weeks.
+Pro tento termín není dostupná vhodná tréninková zátěž. Posuň datum cíle.|No suitable training load fits this date. Postpone your goal.
+Pouze návrat a udržení – nedostatek času na plnou závodní přípravu.|Return and maintenance only – insufficient time for full race preparation.
+Výrazné zvýšení cílových hodin; nárůst bude omezen.|A large increase in target hours; progression will be limited.
+Uložit dosavadní plán do historie a zahájit postupný návrat? Budoucí tréninky nahradí nový rozpis.|Archive the previous plan and start a gradual return? Future workouts will be replaced by the new schedule.
+Načítám historii…|Loading history…
+Zatím nemáš žádné archivované plány.|You do not have archived plans yet.
+Žádné zaznamenané splněné tréninky.|No completed workouts were recorded.
+Historii nelze načíst. Zkus to znovu.|History could not be loaded. Try again.
+Regenerace po závodě|Post-race recovery
+Regenerace dokončena – posezonní volno|Recovery period complete – off-season
+Posezonní volno|Off-season
+Plán přerušen|Plan paused
+Doporučená regenerace do|Suggested recovery until
+Dopřej si odpočinek, bez strukturované intenzity.|Rest without structured intensity.
+Až budeš připraven na lehkou zátěž, zahaj postupný návrat. Vynechané tréninky nedoháníš.|When ready for easy activity, start a gradual return. Do not make up missed workouts.
+Další návratová fáze|Next return stage
+Pokračuj pouze pokud jsi předchozí lehkou zátěž dobře toleroval a potíže se nevrátily. Jinak znovu přeruš plán.|Continue only if you tolerated the previous easy load and symptoms have not returned. Otherwise pause again.
+Potvrdit další fázi|Confirm next stage
+Předchozí zátěž jsem dobře toleroval a jsem připraven pokračovat.|I tolerated the previous load and am ready to continue.
+Návratové období nebylo potvrzeno. Přeruš plán a zahaj nový postupný návrat.|The return period was not confirmed. Pause and start a new gradual return.
+Cílové období skončilo|Goal period has ended
+Potvrď výsledek a naplánuj regeneraci nebo další přípravu.|Confirm the outcome and plan recovery or the next preparation.
+Dokončit plán|Finish plan
+Návrat a udržení|Return and maintenance
+Omezený návrat, nikoli plná závodní příprava.|Limited return, not full race preparation.
+Návrat|Return
+NÁVRAT|RETURN
+Lehká vytrvalost Z1. Bez intervalů, volné tempo.|Easy Z1 endurance. No intervals, relaxed pace.
+Návrat: sniž objem, dej přednost regeneraci.|Return: reduce volume and prioritise recovery.
+Návrat: vynech nepovolenou intenzitu a těžkou sílu.|Return: avoid restricted intensity and heavy strength work.
+Nejdřív ukonči přerušení nebo potvrď návratovou fázi.|First end the pause or confirm the return stage.
+Přístup je uzamčen.|Access is locked.
+Neplatný stav návratu.|Invalid return state.
+Neplatné přerušení.|Invalid pause.
+Neplatné nastavení návaznosti.|Invalid continuation settings.
+Neplatná reference zátěže.|Invalid load reference.
+Neplatný strop zátěže.|Invalid load cap.
+Neplatný archiv.|Invalid archive.
+Plán je příliš velký pro archivaci.|The plan is too large to archive.
+`.trim().split("\n").map(line=>line.split("|"))));
+Object.assign(phrases,Object.fromEntries(`
+Správa plánu|Manage plan
+Historie plánů|Plan history
+Přerušit plán|Pause plan
+Přerušit plán na dobu neurčitou|Pause for an indefinite period
+Důvod přerušení|Reason for pause
+Nemoc|Illness
+Zranění|Injury
+Dovolená nebo osobní důvody|Holiday or personal reasons
+Tvůj plán zůstane uložený. Až budeš připraven na lehkou zátěž, zahájíš postupný návrat. Původní tréninky se nebudou dohánět.|Your plan stays saved. When ready for easy activity, begin a gradual return. Missed workouts are not made up.
+Pokud očekáváš přerušení na měsíc nebo déle, můžeš zrušit automatické obnovování předplatného. Data zůstanou uložená a přístup potrvá do konce zaplaceného období.|If you expect a break of a month or longer, you can cancel automatic renewal. Your data stays saved and access lasts until the end of the paid period.
+Pokud očekáváš volno na měsíc nebo déle, můžeš zrušit automatické obnovování předplatného. Data zůstanou uložená.|If you expect a break of a month or longer, you can cancel automatic renewal. Your data stays saved.
+Co bude následovat?|What comes next?
+Náročnost absolvovaného závodu|Completed race category
+Krátký – sprint, 5–10 km|Short – sprint, 5–10 km
+Střední – olympijský triatlon, půlmaraton|Medium – Olympic triathlon, half marathon
+Dlouhý – 70.3, maraton|Long – 70.3, marathon
+Ultra – Ironman, etapový závod|Ultra – Ironman, stage race
+Závod absolvován – připravit regeneraci|Race completed – prepare recovery
+Volno / závod neabsolvován|Time off / race not completed
+Návrat zahaj pouze při zdravotní způsobilosti. Při závažných nebo přetrvávajících potížích nejdřív vyhledej odborné posouzení. Plán není lékařské povolení k tréninku.|Only start returning when medically fit. For serious or persistent symptoms, seek professional assessment first. This plan is not medical clearance to train.
+Dosavadní skutečný objem (h / týden)|Previous actual volume (h / week)
+Aktivita během volna|Activity during time off
+Úplné volno|Complete rest
+Lehká aktivita|Easy activity
+Typ cíle|Goal type
+Orientační nový termín:|Suggested new date:
+Cílový průměr|Target average
+Jsem připraven zahájit lehký postupný návrat, nikoli plný trénink.|I am ready for an easy, gradual return, not full training.
+Připravit náhled|Preview plan
+Zahájit postupný návrat|Start gradual return
+Nový navazující plán|New follow-on plan
+Přepočet zbývající přípravy|Recalculate remaining preparation
+Zaznamenaný průměr:|Recorded average:
+Potvrď nebo uprav podle skutečnosti.|Confirm or adjust to match actual training.
+Chybí dostatek zaznamenaných tréninků. Zadej skutečný průměr před přerušením.|Not enough workouts have been recorded. Enter your actual average before the break.
+Původní datum cíle uplynulo. Vyber nové.|The original goal date has passed. Choose a new one.
+Do původního cíle zbývá málo času; doporučujeme posunout datum.|Little time remains before the original goal; we recommend postponing it.
+Vyber původní nebo nové datum cíle.|Choose the original or a new goal date.
+Nejdřív potvrď připravenost na lehkou zátěž.|First confirm readiness for easy activity.
+Vyber platné budoucí datum cíle.|Choose a valid future goal date.
+Zadej skutečný dosavadní objem větší než nula.|Enter your actual previous volume, greater than zero.
+Nový plán potřebuje alespoň 6 týdnů.|A new plan needs at least 6 weeks.
+Pro tento termín není dostupná vhodná tréninková zátěž. Posuň datum cíle.|No suitable training load fits this date. Postpone your goal.
+Pouze návrat a udržení – nedostatek času na plnou závodní přípravu.|Return and maintenance only – insufficient time for full race preparation.
+Výrazné zvýšení cílových hodin; nárůst bude omezen.|A large increase in target hours; progression will be limited.
+Uložit dosavadní plán do historie a zahájit postupný návrat? Budoucí tréninky nahradí nový rozpis.|Archive the previous plan and start a gradual return? Future workouts will be replaced by the new schedule.
+Načítám historii…|Loading history…
+Zatím nemáš žádné archivované plány.|You do not have archived plans yet.
+Žádné zaznamenané splněné tréninky.|No completed workouts were recorded.
+Historii nelze načíst. Zkus to znovu.|History could not be loaded. Try again.
+Regenerace po závodě|Post-race recovery
+Regenerace dokončena – posezonní volno|Recovery period complete – off-season
+Posezonní volno|Off-season
+Plán přerušen|Plan paused
+Doporučená regenerace do|Suggested recovery until
+Dopřej si odpočinek, bez strukturované intenzity.|Rest without structured intensity.
+Až budeš připraven na lehkou zátěž, zahaj postupný návrat. Vynechané tréninky nedoháníš.|When ready for easy activity, start a gradual return. Do not make up missed workouts.
+Další návratová fáze|Next return stage
+Pokračuj pouze pokud jsi předchozí lehkou zátěž dobře toleroval a potíže se nevrátily. Jinak znovu přeruš plán.|Continue only if you tolerated the previous easy load and symptoms have not returned. Otherwise pause again.
+Potvrdit další fázi|Confirm next stage
+Předchozí zátěž jsem dobře toleroval a jsem připraven pokračovat.|I tolerated the previous load and am ready to continue.
+Návratové období nebylo potvrzeno. Přeruš plán a zahaj nový postupný návrat.|The return period was not confirmed. Pause and start a new gradual return.
+Cílové období skončilo|Goal period has ended
+Potvrď výsledek a naplánuj regeneraci nebo další přípravu.|Confirm the outcome and plan recovery or the next preparation.
+Dokončit plán|Finish plan
+Návrat a udržení|Return and maintenance
+Omezený návrat, nikoli plná závodní příprava.|Limited return, not full race preparation.
+Návrat|Return
+NÁVRAT|RETURN
+Lehká vytrvalost Z1. Bez intervalů, volné tempo.|Easy Z1 endurance. No intervals, relaxed pace.
+Návrat: sniž objem, dej přednost regeneraci.|Return: reduce volume and prioritise recovery.
+Návrat: vynech nepovolenou intenzitu a těžkou sílu.|Return: avoid restricted intensity and heavy strength work.
+Nejdřív ukonči přerušení nebo potvrď návratovou fázi.|First end the pause or confirm the return stage.
+Přístup je uzamčen.|Access is locked.
+Neplatný stav návratu.|Invalid return state.
+Neplatné přerušení.|Invalid pause.
+Neplatné nastavení návaznosti.|Invalid continuation settings.
+Neplatná reference zátěže.|Invalid load reference.
+Neplatný strop zátěže.|Invalid load cap.
+Neplatný archiv.|Invalid archive.
+Plán je příliš velký pro archivaci.|The plan is too large to archive.
+`.trim().split("\n").map(line=>line.split("|"))));
+Object.assign(dictionary,{"Ponechat původní termín": "Keep original date", "Použít doporučený termín": "Use suggested date", "Evidence je neúplná.": "Records are incomplete.", "Vytvořit nový samostatný plán? Dosavadní plán a splnění zůstanou v historii účtu.": "Create a separate new plan? Your previous plan and completed workouts remain in account history."});
+Object.assign(phrases,{"Ponechat původní termín": "Keep original date", "Použít doporučený termín": "Use suggested date", "Evidence je neúplná.": "Records are incomplete.", "Vytvořit nový samostatný plán? Dosavadní plán a splnění zůstanou v historii účtu.": "Create a separate new plan? Your previous plan and completed workouts remain in account history."});
 const replacements=Object.entries(phrases).sort((a,b)=>b[0].length-a[0].length);
 // Non-word boundaries keep email addresses, IDs, units and arbitrary substrings intact.
 const lookup=new Map(replacements);

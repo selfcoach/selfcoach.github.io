@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const html=fs.readFileSync(process.argv[2]||__dirname+'/index.html','utf8');
 class Element{
  click(){this.fire('click');} constructor(){this.value='';this.listeners={};this.hidden=false;this.open=false;this.children=[];this.dataset={};this.style={};this.classList={add(){},remove(){},toggle(){}};this._html='';this.textContent='';this.attributes={};this.map=new Map();}
- set innerHTML(v){this._html=v;this.children=[];} get innerHTML(){return this._html;} getAttribute(k){return this.attributes[k]??null;} scrollIntoView(){this.scrolled=true;} appendChild(e){this.children.push(e);return e;} replaceChildren(...e){this.children=e;} get valueAsNumber(){return this.value===''?NaN:Number(this.value);} set valueAsNumber(x){this.value=String(x);} addEventListener(event,fn){(this.listeners[event]??=[]).push(fn);} fire(event){for(const fn of this.listeners[event]||[])fn({currentTarget:this,target:this,preventDefault(){}});} setAttribute(k,v){this.attributes[k]=v;} removeAttribute(k){delete this.attributes[k];} querySelector(id){if(id==='.week-days'){const days=this.children.find(c=>c.className==='week-days');if(days)return days;}if(!this.map.has(id))this.map.set(id,new Element);return this.map.get(id);} querySelectorAll(){return [];} showModal(){this.open=true;} close(){this.open=false;} reportValidity(){return true;} focus(){}
+ set innerHTML(v){this._html=v;this.children=[];} get innerHTML(){return this._html;} getAttribute(k){return this.attributes[k]??null;} scrollIntoView(){this.scrolled=true;} appendChild(e){this.children.push(e);return e;} append(...els){this.children.push(...els);} replaceChildren(...e){this.children=e;} get valueAsNumber(){return this.value===''?NaN:Number(this.value);} set valueAsNumber(x){this.value=String(x);} addEventListener(event,fn){(this.listeners[event]??=[]).push(fn);} fire(event){for(const fn of this.listeners[event]||[])fn({currentTarget:this,target:this,preventDefault(){}});} setAttribute(k,v){this.attributes[k]=v;} removeAttribute(k){delete this.attributes[k];} querySelector(id){if(id==='.week-days'){const days=this.children.find(c=>c.className==='week-days');if(days)return days;}if(!this.map.has(id))this.map.set(id,new Element);return this.map.get(id);} querySelectorAll(){return [];} showModal(){this.open=true;} close(){this.open=false;} reportValidity(){return true;} focus(){}
 }
 let downloads=0,clock=0,planReads=0;
 const els=new Map(),storage=new Map(),callbacks={};
@@ -26,7 +26,9 @@ const settings={startDate:'2026-12-24',targetDate:'2027-05-16',tier:10,mode:'rid
 const actual=JSON.parse(run("(()=>{const settings="+JSON.stringify(settings)+";const plan=recommendedPlan(settings);plan[0].weeks[0].workouts[0].completed=true;return JSON.stringify(activePlanPayload(plan,'p1',DEFAULT_RULES,settings))})()"));
 const docs=new Map([['old',{payload:JSON.stringify(actual),revision:2}]]);
 sandbox.stubApi={
- doc:(db,col,id)=>id,
+ doc:(db,...parts)=>parts.length===2?parts[1]:parts.join('/'),
+ collection:(db,...parts)=>parts.join('/'),
+ getDocsFromServer:async key=>({docs:[...docs].filter(([k])=>k.startsWith(key+'/')).map(([id,value])=>({id:id.split('/').at(-1),data:()=>value}))}),
  getDocFromServer:async key=>{planReads++;return {exists:()=>docs.has(key),data:()=>docs.get(key)};},
  onSnapshot:()=>()=>{},
  serverTimestamp:()=>0,
@@ -124,4 +126,32 @@ const signed=id=>({uid:id,email:id+'@example.invalid',emailVerified:true});
  assert.equal(run('state.planSettings'),null);
  assert.equal(docs.get('old').payload,paidSource);
  console.log('PASS guest / trial export blocked / expired plan never read / renew enables export / open-page expiry / data preserved');
+ // Lifecycle integration with the existing account transaction, entitlement gate and reload.
+ const lifePayload=run(`(()=>{const t=lcToday(),s={startDate:lcAdd(t,-70),targetDate:lcAdd(t,100),tier:10,mode:'race',timeZone:'Europe/Prague',algorithmVersion:'5-periodization'},p=recommendedPlan(s);for(const w of p.flatMap(x=>x.weeks).filter(w=>w.dateEnd<t).slice(-6))for(const u of w.workouts.filter(u=>!u.isRace)){u.completed=true;u.actualHours=u.duration/60;}return JSON.stringify(activePlanPayload(p,'p1',DEFAULT_RULES,s,null));})()`);
+ docs.set('life-test',{payload:lifePayload,revision:1});
+ await sandbox.window.testLoadAccount(signed('life-test'));
+ assert(!el('lc-manage').hidden);
+ el('lc-manage').onclick();el('lc-menu-pause').onclick();el('lc-reason').value='illness';el('lc-pause-confirm').onclick();
+ assert.equal(run('state.life.pause.kind'),'pause');assert.equal(el('plan-demo-section').style.display,'none');assert.equal(el('lc-banner').hidden,false);assert.equal(el('lc-banner-billing').hidden,false);
+ run(`state.life.pause.start=lcAdd(lcToday(),-10);saveState();renderAll();`);await sandbox.window.testFlush();
+ const savedPause=docs.get('life-test').payload;assert.equal(JSON.parse(savedPause).life.pause.kind,'pause');
+ await sandbox.window.testLoadAccount(null);await sandbox.window.testLoadAccount(signed('life-test'));assert.equal(run('state.life.pause.kind'),'pause');assert.equal(el('plan-demo-section').style.display,'none');
+ // A canceled/expired account must never fetch the paused data. Renewal restores the exact state.
+ sandbox.fetch=async()=>({ok:true,json:async()=>({active:false,kind:'expired',trialEndsAt:Date.now()-1,accessUntil:Date.now()-1,serverNow:Date.now(),testMode:true,hasCustomer:true})});
+ const pauseReads=planReads;await sandbox.window.testLoadAccount(signed('life-test'));assert.equal(planReads,pauseReads);assert.equal(docs.get('life-test').payload,savedPause);assert.equal(run('state.life.pause'),null);
+ sandbox.fetch=async()=>({ok:true,json:async()=>({active:true,kind:'paid',plan:'monthly',paidUntil:Date.now()+2592000000,accessUntil:Date.now()+2592000000,serverNow:Date.now(),testMode:true,hasCustomer:true})});
+ await sandbox.window.testRefreshBilling();assert.equal(run('state.life.pause.kind'),'pause');assert.equal(el('lc-banner').hidden,false);
+ el('lc-banner-action').onclick();el('lc-ready').checked=true;el('lc-baseline').value='10';el('lc-activity').value='zero';el('lc-preview-btn').onclick();assert.equal(el('lc-error').textContent,'');assert.equal(el('lc-commit').hidden,false);
+ el('lc-commit').onclick();assert.equal(run('state.life.pause'),null);assert.equal(run('state.planSettings.transition.days'),10);await sandbox.window.testFlush();
+ const archives=[...docs].filter(([k])=>k.startsWith('plans/life-test/history/'));assert.equal(archives.length,1);assert.equal(JSON.parse(archives[0][1].payload).plan[0].weeks[0].workouts[0].id,JSON.parse(lifePayload).plan[0].weeks[0].workouts[0].id);assert.equal(JSON.parse(docs.get('life-test').payload).planSettings.transition.days,10);
+ await sandbox.window.testLoadAccount(signed('life-test'));assert.equal(run('state.planSettings.transition.days'),10);assert.equal((await sandbox.window.selfcoachLoadHistory()).length,1);
+ console.log('PASS lifecycle pause / paid-period lock / renewed pause / preview / transaction archive / reload');
+ const finishedPayload=run(`(()=>{const t=lcToday(),s={startDate:lcAdd(t,-100),targetDate:lcAdd(t,-1),tier:10,mode:'race',timeZone:'Europe/Prague',algorithmVersion:'5-periodization'},p=recommendedPlan(s);return JSON.stringify(activePlanPayload(p,'p1',DEFAULT_RULES,s,null));})()`);
+ docs.set('race-test',{payload:finishedPayload,revision:1});await sandbox.window.testLoadAccount(signed('race-test'));
+ assert.equal(el('lc-banner-title').textContent,'Cílové období skončilo');el('lc-banner-action').onclick();el('lc-race-category').value='LONG';el('lc-finish-race').onclick();assert.equal(run('lcDiff(state.life.pause.start,state.life.pause.recoveryUntil)'),14);assert.equal(el('lc-banner-action').disabled,true);
+ run(`state.life.pause.start=lcAdd(lcToday(),-16);state.life.pause.recoveryUntil=lcAdd(lcToday(),-2);renderAll();`);assert.equal(el('lc-banner-action').disabled,false);assert.equal(el('lc-banner-title').textContent,'Regenerace dokončena – posezonní volno');assert.equal(run('state.life.pause.kind'),'postrace');
+ el('lc-banner-action').onclick();el('lc-ready').checked=true;el('lc-baseline').value='10';el('lc-activity').value='active';el('lc-preview-btn').onclick();assert.equal(el('lc-error').textContent,'');assert.equal(el('lc-commit').hidden,false);el('lc-commit').onclick();assert.equal(run('state.planSettings.transition.kind'),'chain');assert.equal(run('state.planSettings.transition.days'),16);await sandbox.window.testFlush();assert.equal((await sandbox.window.selfcoachLoadHistory()).length,1);
+ console.log('PASS race confirmation / recommended recovery / no automatic restart / off-season / chained plan');
+
+
 })().catch(err=>{console.error(err);process.exitCode=1;});
