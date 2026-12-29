@@ -338,6 +338,14 @@
     .guest-principle{min-width:0;border-left:2px solid #f54842;padding-left:13px}
     .guest-principle h3{margin:0 0 5px;color:#fff;font-weight:700;font-size:13px;line-height:1.35}
     .guest-principle p{margin:0;color:#b9b9c3;font-size:12px;line-height:1.5}
+    .guest-news{grid-column:1/-1;border-top:1px solid #ffffff1a;padding-top:20px;min-width:0}
+    .guest-news h2{margin:0 0 12px;color:#fff;font-family:'Barlow Condensed',system-ui,sans-serif;font-size:clamp(23px,2.4vw,32px);font-weight:800;line-height:1.15}
+    .guest-news-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .guest-news-card{min-width:0;border:1px solid #ffffff20;background:#18181e;border-radius:12px;padding:clamp(14px,1.5vw,20px)}
+    .guest-news-card:first-child{border-color:#f5484260;background:linear-gradient(145deg,#e1060012,#18181e 72%)}
+    .guest-news-card h3{margin:0 0 7px;font-size:clamp(15px,1.35vw,18px);font-weight:750;color:#fff;line-height:1.25}
+    .guest-news-card p{margin:0;font-size:13px;line-height:1.55;color:#d4d4d8}
+    @media(max-width:720px){.guest-news{padding-top:16px}.guest-news-grid{grid-template-columns:1fr;gap:8px}.guest-news-card p{font-size:13px}}
     .guest-terms-note{color:#a1a1aa;font-size:12px;line-height:1.5;margin:0 0 26px}
     #guest-pricing[hidden]{display:none!important}
     #guest-demo-label{display:inline-flex;align-items:center;border:1px solid #f8717148;background:#c921181b;color:#fca5a5;font-size:11px;line-height:1.2;font-weight:700;letter-spacing:.07em;padding:5px 8px;border-radius:6px}
@@ -617,6 +625,23 @@
           <p>Sleduj plnění týdenních cílů. Selfcoach hlídá rozložení zátěže v týdnu a odchylky od doporučeného objemu.</p>
         </div>
       </div>
+      <section id="guest-news" class="guest-news" aria-labelledby="guest-news-title">
+        <h2 id="guest-news-title">Novinky v Selfcoach</h2>
+        <div class="guest-news-grid">
+          <article class="guest-news-card">
+            <h3>Po nemoci nezačínáš tam, kde jsi skončil.</h3>
+            <p>Až budeš připravený na návrat, Selfcoach zohlední délku výpadku, aktivitu během pauzy a tvůj dosavadní objem. Připraví postupný návrat a přepočítá zbytek přípravy. Termín závodu můžeš zachovat nebo posunout.</p>
+          </article>
+          <article class="guest-news-card">
+            <h3>Zranění? O svůj plán nepřijdeš.</h3>
+            <p>Pokud očekáváš delší výpadek, můžeš zrušit automatické obnovování předplatného. Přístup ti zůstane do konce zaplaceného období. Až se vrátíš a obnovíš předplatné, tvůj plán i tréninková historie budou stále v účtu.</p>
+          </article>
+          <article class="guest-news-card">
+            <h3>Jeden závod není konec.</h3>
+            <p>Po závodě Selfcoach doporučí dobu regenerace podle jeho náročnosti. Až budeš připravený, navážeš novým plánem, který vychází z tvých odtrénovaných hodin.</p>
+          </article>
+        </div>
+      </section>
     </section>
 
     <!-- =========================================================

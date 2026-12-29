@@ -6,6 +6,13 @@ Selfcoach – trénuj podle sebe, týden po týdnu|Selfcoach – train your way,
 Selfcoach – právní informace, platby a cookies|Selfcoach – legal information, payments and cookies
 Specifika & PEAK|Specific work & PEAK
 Jak Selfcoach funguje|How Selfcoach works
+Novinky v Selfcoach|What's new in Selfcoach
+Po nemoci nezačínáš tam, kde jsi skončil.|After illness, you don't pick up where you left off.
+Až budeš připravený na návrat, Selfcoach zohlední délku výpadku, aktivitu během pauzy a tvůj dosavadní objem. Připraví postupný návrat a přepočítá zbytek přípravy. Termín závodu můžeš zachovat nebo posunout.|When you're ready to return, Selfcoach takes into account how long you were away, your activity during the break and your previous training volume. It builds a gradual return and recalculates the rest of your preparation. Keep your race date or move it.
+Zranění? O svůj plán nepřijdeš.|Injured? Your plan stays saved.
+Pokud očekáváš delší výpadek, můžeš zrušit automatické obnovování předplatného. Přístup ti zůstane do konce zaplaceného období. Až se vrátíš a obnovíš předplatné, tvůj plán i tréninková historie budou stále v účtu.|If you expect a longer break, you can turn off subscription auto-renewal. Your access continues until the end of the paid period. When you return and resubscribe, your plan and training history will still be in your account.
+Jeden závod není konec.|One race isn't the end.
+Po závodě Selfcoach doporučí dobu regenerace podle jeho náročnosti. Až budeš připravený, navážeš novým plánem, který vychází z tvých odtrénovaných hodin.|After a race, Selfcoach recommends a recovery period based on its demands. When you're ready, start a follow-on plan based on the training hours you've completed.
 Z1 – horní mez LT1|Z1 – upper LT1 boundary
 Do závodu:|Until race day:
 Do cílového data:|Until your goal:
