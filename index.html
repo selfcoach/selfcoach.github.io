@@ -630,7 +630,7 @@
         <div class="guest-news-grid">
           <article class="guest-news-card">
             <h3>Po nemoci nezačínáš tam, kde jsi skončil.</h3>
-            <p>Až budeš připravený na návrat, Selfcoach zohlední délku výpadku, aktivitu během pauzy a tvůj dosavadní objem. Připraví postupný návrat a přepočítá zbytek přípravy. Termín závodu můžeš zachovat nebo posunout.</p>
+            <p>Až budeš připravený na návrat, Selfcoach zohlední délku výpadku, odtrénované hodiny i absolvované fáze přípravy. Připraví postupný návrat a přepočítá zbytek plánu. Termín závodu můžeš zachovat nebo posunout.</p>
           </article>
           <article class="guest-news-card">
             <h3>Zranění? O svůj plán nepřijdeš.</h3>
@@ -1376,7 +1376,7 @@ const SC_SINGLE=(()=>{
   }
   return errors;
  }
- return {BIKE,RUN,TRI,profile,tiers,name,minBaseline,generatePlan,auditPlan,validateWeek,manualPresets,parseInterval,intervalDetail,strengthDetail,easyDetail,fitInterval,durationOf};
+ return {BIKE,RUN,TRI,profile,tiers,name,minBaseline,generatePlan,makeWeek,auditPlan,validateWeek,manualPresets,parseInterval,intervalDetail,strengthDetail,easyDetail,fitInterval,durationOf};
 })();
 
 const SC_ENGINE=(()=>{
@@ -1842,7 +1842,7 @@ function auditPlan(plan,config){
  return errors;
 }
 
-return {generatePlan,validateWeek,auditPlan,maxZ2Block,longThresholds};
+return {generatePlan,generateWeek,validateWeek,auditPlan,maxZ2Block,longThresholds};
 })();
 const SC_SCALING=(()=>{
 // Časové škálování Selfcoach. Vstupem je datum založení plánu, nikoli datum každého dalšího přihlášení.
@@ -1976,7 +1976,8 @@ function buildScaledCurveV5(baseConfig,options={}){
  const start=parseIsoDate(startDate,timeZone),end=parseIsoDate(targetDate,timeZone);
  const durationWeeks=computeWeeksBetween(format(start),format(end));
  const rows=getRows(start,end,mode);
- const taperWeeks=mode==='rides_peak'?1:durationWeeks<14?1:2;
+ const continuation=options.transition?.version===2?options.transition.progress:null;
+ const taperWeeks=continuation?continuation.taperDays/7:mode==='rides_peak'?1:durationWeeks<14?1:2;
  const taperStart=end-(taperWeeks*7-1)*DAY;
  const taperRows=rows.filter(r=>r.endMs>=taperStart).length;
  const pre=rows.length-taperRows;
@@ -1987,7 +1988,9 @@ function buildScaledCurveV5(baseConfig,options={}){
  const baseEnd=Math.max(1,Math.min(peakAt-1,Math.round(peakAt*5/13)));
  const buildEnd=Math.max(baseEnd,Math.min(peakAt-1,Math.round(peakAt*9/13)));
  const specificEnd=peakAt+1;
- const phases={Base_Strength:baseEnd,Build:buildEnd-baseEnd,Peak_Specific:specificEnd-buildEnd,Race_Prep:pre-specificEnd,Taper_End:taperRows};
+ const returnRows=continuation?Math.min(pre,rows.filter(r=>lcStage(options.transition,(r.startMs-start)/DAY)<4).length):0;
+ const continuity=continuation?lcPhaseAllocate(continuation,pre-returnRows):null;
+ const phases=continuity?{Return:returnRows,Base_Strength:continuity.counts[0],Build:continuity.counts[1],Peak_Specific:continuity.counts[2],Race_Prep:continuity.counts[3],Taper_End:taperRows}:{Base_Strength:baseEnd,Build:buildEnd-baseEnd,Peak_Specific:specificEnd-buildEnd,Race_Prep:pre-specificEnd,Taper_End:taperRows};
  const pct=t=>profile?profile.curve[t-1]:baseConfig.weeklyCurve[t-1].pct;
  let deloadCount=0;
  function set(i,template,phase,strengthMode,factor,isDeload=false,isTaper=false,maxRate=null){
@@ -2034,6 +2037,25 @@ function buildScaledCurveV5(baseConfig,options={}){
    set(i,t,t===17?'Simulation':label+' '+(ordinal+1),t===17?'MAINTENANCE_LIGHT':strengthMode,t===17?Math.max(factor,pct(17)):factor,false,false,1.44);
   }
  }
+ if(continuity){
+  for(let i=0;i<returnRows;i++){
+   const stage=lcStage(options.transition,(rows[i].startMs-start)/DAY),template=stage===1?1:stage===2?2:10;
+   set(i,template,i===0?'Intro':'Recovery','DELOAD_LIGHT',pct(template),false,false,1.10);
+  }
+  let at=returnRows;
+  const [baseN,buildN,specN,postN]=continuity.counts;
+  loadBlock(at,at+baseN,[2,3,4],'Base','BUILD_SPLIT',5);at+=baseN;
+  loadBlock(at,at+buildN,[6,7,8],'Build','BUILD_SPLIT',9);at+=buildN;
+  // A peak is optional, never forced into a compressed schedule or repeated after an earned peak.
+  const peak=specN>=3&&!continuity.limited&&!continuity.peakDone&&specN-1-Math.floor((specN-2)/4)>=continuity.loads[2];
+  if(peak){loadBlock(at,at+specN-2,[10,11,12],'Specific','MAINTENANCE_FULL',14,{endRecovery:false});set(at+specN-2,13,'PEAK','MAINTENANCE_LIGHT',pct(13),false,false,1.50);deload(at+specN-1,14);}
+  else loadBlock(at,at+specN,[10,11,12],'Specific','MAINTENANCE_FULL',14);
+  at+=specN;
+  if(postN){
+   loadBlock(at,at+postN,mode==='race'&&!continuity.limited&&postN>=3?[15,16,17]:[15,16],'Race Prep','MAINTENANCE_FULL',18,{endRecovery:true,simulation:mode==='race'&&!continuity.limited&&postN>=3});
+   if(mode==='rides_peak')for(let i=at;i<at+postN;i++)if(!rows[i].isDeload)rows[i].phase='Forma '+(i-at+1);
+  }
+ }else{
  set(0,1,'Intro','INTRO_FULL',profile?Math.max(pct(1),options.sportProfile===SC_SINGLE.BIKE?.72:.68):.80,false,false,1.10);
  loadBlock(1,baseEnd,[2,3,4],'Base','BUILD_SPLIT',5);
  loadBlock(baseEnd,buildEnd,[6,7,8],'Build','BUILD_SPLIT',9);
@@ -2047,13 +2069,14 @@ function buildScaledCurveV5(baseConfig,options={}){
   // Zatížení při jízdách ve skupině zůstává udržovací i bez závodu.
   if(mode==='rides_peak')for(let i=specificEnd;i<pre;i++)if(!rows[i].isDeload)rows[i].phase='Forma '+(i-specificEnd+1);
  }
+ }
  for(let i=pre;i<rows.length;i++){
   const last=i===rows.length-1;
   set(i,last&&mode==='race'?20:19,last?(mode==='race'?'Race Week':'Goal Week'):'Taper '+(i-pre+1),'TAPER_NONE',last?(mode==='race'?pct(20)*6/5:profile?.sport==='run'?.85:.82):pct(19),false,true);
  }
  // Průměr vůči skutečnému počtu kalendářních dnů. Stropy alokátoru se přizpůsobí dostupným dnům.
  const calendarDays=(end-start)/DAY+1,requestedTotalMin=Math.round(hours*60*calendarDays/7/5)*5;
- const targets=allocateMinutes(rows,hours,requestedTotalMin,!!profile);
+ const targets=allocateMinutes(rows,hours,requestedTotalMin,!!profile||!!continuity);
  if(profile){
    // Compare load weeks, not a recovery week or incomplete intro. Reallocate in five-minute units.
    // First full load is limited by the athlete's declared baseline. Unallocatable minutes are
@@ -2081,7 +2104,7 @@ function buildScaledCurveV5(baseConfig,options={}){
  const weeklyCurve=rows.map((r,i)=>({week:r.week,phase:r.phase,pct:targets[i]/(hours*60),targetMin:targets[i],templateWeek:r.templateWeek,isDeload:r.isDeload,isTaper:r.isTaper}));
  const normal=rows.filter(r=>r.activeDays.length===7&&r.raceDay==null&&r.week!==1&&r.week!==rows.length).map(r=>targets[r.week-1]);
  const rangeMinutes=normal.length?{min:Math.min(...normal),max:Math.max(...normal)}:{min:Math.min(...targets),max:Math.max(...targets)};
- return {startDate:format(start),targetDate:format(end),mode,timeZone,weeklyAvgHours:hours,calendarDays,durationWeeks,totalWeeks:rows.length,totalMin,...(profile?{requestedTotalMin,achievedAvgHours:totalMin/60/(calendarDays/7)}:{}),phases,taperStartDate:format(taperStart),rangeMinutes,
+ return {startDate:format(start),targetDate:format(end),mode,timeZone,weeklyAvgHours:hours,calendarDays,durationWeeks,totalWeeks:rows.length,totalMin,...(profile?{requestedTotalMin,achievedAvgHours:totalMin/60/(calendarDays/7)}:{}),phases,taperStartDate:format(taperStart),rangeMinutes,...(continuity?{continuity:{...continuity,returnRows}}:{}),
  weeklyCurve,weeklyMeta:rows.map(({startMs,endMs,rawWeight,maxRate,...r})=>r)};
 }
 function buildScaledCurve(baseConfig,options={}){
@@ -2597,12 +2620,66 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       if(raw.pause!=null){const p=raw.pause;if(!LC_REASON.includes(p.kind)||!lcDate(p.start)||p.recoveryUntil!=null&&(!lcDate(p.recoveryUntil)||p.recoveryUntil<p.start)||p.category!=null&&!Object.hasOwn(LC_RECOVERY,p.category))throw Error('Neplatné přerušení.');pause={kind:p.kind,start:p.start,...(p.recoveryUntil?{recoveryUntil:p.recoveryUntil}:{}),...(p.category?{category:p.category}:{})};}
       return {pause,confirmedStage:raw.confirmedStage??1};
     }
+    function checkedPhaseProgress(p){
+      if(!p||typeof p!=='object'||![7,14].includes(p.taperDays)||typeof p.peakDone!=='boolean')throw Error('Neplatná evidence tréninkových fází.');
+      const valid=(a,max)=>Array.isArray(a)&&a.length===4&&a.every(n=>Number.isInteger(n)&&n>=0&&n<=max);
+      if(!valid(p.rows,5400)||!valid(p.plannedMin,129600)||!valid(p.doneMin,129600)||p.doneMin.some((n,i)=>n>p.plannedMin[i])||p.rows.some((n,i)=>!!n!==!!p.plannedMin[i]))throw Error('Neplatná evidence tréninkových fází.');
+      return {rows:[...p.rows],plannedMin:[...p.plannedMin],doneMin:[...p.doneMin],taperDays:p.taperDays,peakDone:p.peakDone};
+    }
     function checkedTransition(raw,settings){
       if(raw==null)return null;
-      if(raw.version!==1||!['return','chain'].includes(raw.kind)||!Number.isInteger(raw.days)||raw.days<0||raw.days>36500||!Number.isFinite(raw.baselineMin)||raw.baselineMin<0||raw.baselineMin>2400||!['zero','active'].includes(raw.activity)||typeof raw.health!=='boolean'||!lcDate(settings.startDate)||!lcDate(settings.targetDate)||lcDiff(settings.startDate,settings.targetDate)<1||lcDiff(settings.startDate,settings.targetDate)>364)throw Error('Neplatné nastavení návaznosti.');
+      if(![1,2].includes(raw.version)||raw.version===2&&raw.kind!=='return'||!['return','chain'].includes(raw.kind)||!Number.isInteger(raw.days)||raw.days<0||raw.days>36500||!Number.isFinite(raw.baselineMin)||raw.baselineMin<0||raw.baselineMin>2400||!['zero','active'].includes(raw.activity)||typeof raw.health!=='boolean'||!lcDate(settings.startDate)||!lcDate(settings.targetDate)||lcDiff(settings.startDate,settings.targetDate)<1||lcDiff(settings.startDate,settings.targetDate)>364)throw Error('Neplatné nastavení návaznosti.');
       if(raw.kind==='chain'&&lcDiff(settings.startDate,settings.targetDate)<42)throw Error('Nový plán potřebuje alespoň 6 týdnů.');
       const limits={};if(raw.limits!=null){if(typeof raw.limits!=='object'||Array.isArray(raw.limits)||Object.keys(raw.limits).length>54)throw Error('Neplatná reference zátěže.');for(const [d,n] of Object.entries(raw.limits)){if(!lcDate(d)||lcMonday(d)!==d||!Number.isInteger(n)||n<0||n>2400)throw Error('Neplatný strop zátěže.');limits[d]=n;}}
-      return {version:1,kind:raw.kind,days:raw.days,baselineMin:Math.round(raw.baselineMin),activity:raw.activity,health:raw.health,limits};
+      return {version:raw.version,kind:raw.kind,days:raw.days,baselineMin:Math.round(raw.baselineMin),activity:raw.activity,health:raw.health,limits,...(raw.version===2?{progress:checkedPhaseProgress(raw.progress)}:{})};
+    }
+    // A phase is earned through completed, matching work, not the passing of calendar weeks.
+    const lcPhaseIndex=t=>t<=5?0:t<=9?1:t<=14?2:t<=18?3:-1;
+    function lcPhaseProgress(plan,settings,cutoff){
+      const reference=recommendedBundle(settings),canonical=reference.plan.flatMap(p=>p.weeks);
+      const old=settings?.transition?.version===2?settings.transition.progress:null;
+      const progress=old?checkedPhaseProgress(old):{rows:[0,0,0,0],plannedMin:[0,0,0,0],doneMin:[0,0,0,0],taperDays:settings?.mode==='rides_peak'?7:reference.config?.scaling?.taperStartDate?Math.max(7,Math.min(14,lcDiff(reference.config.scaling.taperStartDate,settings.targetDate)+1)):14,peakDone:false};
+      const current=new Map(plan.flatMap(p=>p.weeks).map(w=>[w.num,lcWeekDates(w)]));
+      const bucket=u=>[u.discipline,u.zone,u.discipline==='strength'?(u.isLightStrength?'light':u.isLegStrength?'legs':'upper'):'',u.isBrick||u.brickId?'brick':''].join(':');
+      const valid=u=>!u.isRace&&u.discipline!=='race'&&u.duration>0;
+      const grouped=(units,actual=false)=>{const bins=new Map();for(const u of units){if(!valid(u))continue;const key=bucket(u),min=actual?(u.actualHours==null?u.duration:Math.max(0,u.actualHours*60)):u.duration;bins.set(key,(bins.get(key)||0)+min);}return bins;};
+      for(const row of canonical.map(lcWeekDates)){
+        const curve=reference.config?.weeklyCurve?.[row.num-1];
+        const template=curve?.templateWeek??row.num,index=/^(Intro|Base)/i.test(row.phase||'')?0:/^Build/i.test(row.phase||'')?1:lcPhaseIndex(template);
+        if(index<0||curve?.isDeload||curve?.isTaper||row.recoveryStage!=null&&row.recoveryStage<4||/deload|taper|race week|goal week|návrat|return|recovery/i.test((row.phase||'')+' '+(row.tag||'')))continue;
+        const planned=grouped(row.workouts),total=[...planned.values()].reduce((a,b)=>a+b,0);if(!total)continue;
+        const w=current.get(row.num);if(!old){progress.rows[index]+=Math.round(100*(row.activeDays?.length??lcDiff(row.dateStart,row.dateEnd)+1)/7);progress.plannedMin[index]+=total;}
+        if(!w||w.dateStart>=cutoff)continue;
+        const monday=lcMonday(w.dateStart),completed=grouped(w.workouts.filter(u=>u.completed&&u.day>=0&&u.day<=6&&lcAdd(monday,u.day)<cutoff),true);
+        let minutes=0;for(const [key,n] of planned)minutes+=Math.min(n,completed.get(key)||0);
+        progress.doneMin[index]=Math.min(progress.plannedMin[index],progress.doneMin[index]+Math.round(minutes));
+        if((row.phase==='PEAK'||template===13)&&minutes>=total*.8)progress.peakDone=true;
+      }
+      return checkedPhaseProgress(progress);
+    }
+    function lcPhaseAllocate(progress,capacity){
+      // Required loading-week equivalents remaining. Less than a quarter of a week is rounding noise.
+      const demand=progress.rows.map((n,i)=>progress.plannedMin[i]?n/100*(1-progress.doneMin[i]/progress.plannedMin[i]):0);
+      const loads=demand.map(n=>n<.25?0:Math.ceil(n-1e-8));
+      const slots=loads.map(n=>{let count=n;while(count-Math.floor(count/4)<n)count++;return count;});
+      const counts=[0,0,0,0],required=slots.reduce((a,b)=>a+b,0),limited=capacity<required;
+      let left=capacity;
+      // Preserve unfinished foundations before allocating the later, more specific blocks.
+      for(let i=0;i<4&&left>0;i++){const minimum=Math.min(left,slots[i],i===0?2:1);counts[i]+=minimum;left-=minimum;}
+      while(left>0&&counts.some((n,i)=>n<slots[i])){
+        let best=-1,score=-Infinity;
+        for(let i=0;i<4;i++)if(counts[i]<slots[i]){
+          const value=(slots[i]-counts[i])/(counts[i]+1);
+          if(value>score){best=i;score=value;}
+        }
+        counts[best]++;left--;
+      }
+      // A modest extension is maintenance. An unusually long extension gets a fresh sequence,
+      // not months of peak maintenance; it never creates another mandatory PEAK.
+      const extra=Math.max(0,left-6);
+      if(extra){const weights=[.35,.30,.20,.15],more=weights.map(w=>Math.floor(extra*w));let rem=extra-more.reduce((a,b)=>a+b,0);for(let i=0;rem>0;rem--,i++)more[i%4]++;for(let i=0;i<4;i++)counts[i]+=more[i];left-=extra;}
+      counts[3]+=left;
+      return {counts,loads,required,capacity,limited,peakDone:progress.peakDone};
     }
     function lcRetention(days,activity){const f=activity==='active'?.60:.45,t=activity==='active'?45:28;return f+(1-f)*Math.exp(-days/t);}
     function lcStage(tr,elapsed){
@@ -2634,8 +2711,33 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       return {plan:[{id:'p1',code:'FÁZE 1',title:'Návrat a udržení',shortName:'Návrat',desc:'Omezený návrat, nikoli plná závodní příprava.',dates:dateRange(start,end),shortDates:dateRange(start,end),weeks:w}],config:SC_CONFIG,ready:true,red:0,days:lcDiff(start,end)+1,short:true};
     }
     function lcEasyWorkout(s,id,day,min){return toUIWorkout({sport:s,zone:'Z1',durationMin:min,detail:'Lehká vytrvalost Z1. Bez intervalů, volné tempo.'},id,day);}
+    function lcNormalWeekValid(w,units,settings,config,previous){
+      const min=units.reduce((a,u)=>a+u.duration,0),week=engineWeek({...w,workouts:units,targetMin:min,targetHours:min/60});
+      const p=SC_SINGLE.profile(settings.sportProfile),prior=previous?engineWeek(previous):null;
+      return !(p?SC_SINGLE.validateWeek(week,settings.sportProfile,settings.tier,{},prior):SC_ENGINE.validateWeek(week,settings.tier,config,{},prior)).some(i=>i.severity==='RED');
+    }
+    function lcRepairNormalWeek(w,units,settings,config,previous,cap){
+      if(lcNormalWeekValid(w,units,settings,config,previous))return units;
+      // Reduced budgets can change relative long-session thresholds. Re-run the same phase
+      // prescription through its generator instead of accepting a now-invalid truncated week.
+      const current={...config,weeklyCurve:[...config.weeklyCurve]},p=SC_SINGLE.profile(settings.sportProfile);
+      const row={...current.weeklyCurve[w.num-1],targetMin:cap,pct:cap/(settings.tier*60)};
+      current.weeklyCurve[w.num-1]=row;
+      try{
+        const prior=previous?engineWeek(previous):null;
+        const rebuilt=p?SC_SINGLE.makeWeek(current,settings.tier,row,prior):SC_ENGINE.generateWeek(current,settings.tier,w.num,{previousWeek:prior});
+        const next=rebuilt.workouts.flatMap(u=>u.sport==='brick'?u.components.map(c=>toUIWorkout(c,u.id+'-'+c.sport,u.day,'generated_'+u.id)): [toUIWorkout(u,u.id,u.day)]);
+        if(next.reduce((a,u)=>a+u.duration,0)<=cap&&lcNormalWeekValid(w,next,settings,current,previous))return next;
+      }catch(e){/* Low budgets can make a complete prescription impossible. Use easy work instead. */}
+      // Last resort: fewer distributed easy minutes, never a compressed interval/strength session.
+      const days=w.activeDays.filter(d=>!w.lockedDays.includes(d)&&d!==w.raceDay&&d!==w.restBeforeRace),safe=days.filter((d,i)=>days.length<5||i!==0),sports=p?[p.sport]:['bike','swim','run'],easy=[];
+      let left=cap;
+      for(let i=0;i<safe.length&&left>=15;i++){const m=lcFloor(Math.min(left,p?.sport==='run'?60:90,Math.max(15,left/(safe.length-i))));if(m>=15){easy.push(lcEasyWorkout(sports[i%sports.length],'lc-'+w.num+'-safe-'+safe[i],safe[i],m));left-=m;}}
+      if(!lcNormalWeekValid(w,easy,settings,current,previous))return [];
+      return easy;
+    }
     function lcAdaptBundle(base,settings){
-      const tr=settings.transition,b=tr.kind==='chain'?tr.baselineMin*lcRetention(Math.min(tr.days,42),tr.activity):tr.baselineMin;let lastLoad=null;
+      const tr=settings.transition,b=tr.kind==='chain'?tr.baselineMin*lcRetention(Math.min(tr.days,42),tr.activity):tr.baselineMin;let lastLoad=null,previous=null;
       const plan=clone(base.plan),rows=plan.flatMap(p=>p.weeks);
       for(const w of rows){
         const elapsed=Math.max(0,lcDiff(settings.startDate,w.dateStart)),stage=lcStage(tr,elapsed),row=base.config?.weeklyCurve?.[w.num-1],partial=w.activeDays.length/7,capOriginal=tr.limits[lcMonday(w.dateStart)]??Infinity,weekBase=Math.min(b,settings.tier*60,tr.kind==='return'?capOriginal:Infinity);
@@ -2663,9 +2765,11 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
           const originalUnits=w.workouts.filter(u=>!u.isRace),groups=[];const seen=new Set();for(const u of originalUnits){const key=u.brickId||u.id;if(seen.has(key))continue;seen.add(key);groups.push(u.brickId?originalUnits.filter(x=>x.brickId===u.brickId):[u]);}
           for(const group of groups){const minutes=group.reduce((a,x)=>a+x.duration,0);if(minutes<=left){units.push(...group.map(clone));left-=minutes;}else if(group.length===1&&group[0].zone==='Z1'&&!group[0].isBrick&&left>=25){const u=clone(group[0]);u.duration=lcFloor(left);u.detail='Lehká vytrvalost Z1. Bez intervalů, volné tempo.';units.push(u);left-=u.duration;}}
         }
-        w.workouts=[...units,...race];const actual=units.reduce((n,u)=>n+u.duration,0);w.targetMin=actual;w.targetHours=actual/60;w.recoveryStage=allowedStage;w.continuityCap=cap;
+        const finalUnits=tr.version===2&&allowedStage===4?lcRepairNormalWeek(w,units,settings,base.config,previous,cap):units;
+        w.workouts=[...finalUnits,...race];const actual=finalUnits.reduce((n,u)=>n+u.duration,0);w.targetMin=actual;w.targetHours=actual/60;w.recoveryStage=allowedStage;w.continuityCap=cap;
         if(allowedStage<4){w.phase='Návrat '+allowedStage;w.label=w.phase;w.tag='NÁVRAT';}
         if(!row?.isDeload&&!row?.isTaper&&partial===1&&stage>=2&&actual>0)lastLoad=actual;
+        previous=w;
       }
       const config={...base.config,weeklyCurve:rows.map((w,i)=>({...base.config.weeklyCurve?.[i],week:w.num,targetMin:w.targetMin,pct:w.targetHours/settings.tier})),meta:{...base.config.meta,temporalScaling:true,temporalTotalMin:rows.reduce((s,w)=>s+w.targetMin,0)}};
       return {...base,plan,config,ready:true,red:0,short:!!base.short};
@@ -2710,11 +2814,12 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
         return {num:w.num,label:w.phase,dates:dateRange(w.dateStart,w.dateEnd),dateStart:w.dateStart,dateEnd:w.dateEnd,tag:w.phase==='PEAK'?'PEAK':w.phase.startsWith('Deload')?'DELOAD':w.phase==='Race Week'?'ZÁVOD':w.phase.startsWith('Taper')?'TAPER':w.phase==='Goal Week'?'CÍL':'',phase:w.phase,targetHours:w.targetMin/60,targetMin:w.targetMin,activeDays:w.activeDays,lockedDays:[...new Set([...w.lockedDays,...(w.restBeforeRace!=null?[w.restBeforeRace]:[])])],raceDay:w.raceDay,restBeforeRace:w.restBeforeRace,workouts};
       });
       const plan=[];let offset=0;
-      Object.values(cfg.scaling.phases).forEach((count,i)=>{
+      Object.entries(cfg.scaling.phases).forEach(([key,count],i)=>{
         if(count===0)return;
         const weeks=rows.slice(offset,offset+count);offset+=count;
-        let [title,shortName,desc]=(settings.algorithmVersion==='4-dates'?phaseLabels:periodizedPhaseLabels)[i];
-        if(settings.algorithmVersion!== '4-dates'&&settings.mode==='rides_peak'&&i===3){title='Udržení formy';desc='Specifické jednotky a udržení formy po objemovém vrcholu.';}
+        const j=cfg.scaling.continuity?i-1:i;
+        let [title,shortName,desc]=key==='Return'?['Postupný návrat','Návrat','Návratová zátěž před pokračováním v přípravě.']:(settings.algorithmVersion==='4-dates'?phaseLabels:periodizedPhaseLabels)[j];
+        if(settings.algorithmVersion!== '4-dates'&&settings.mode==='rides_peak'&&j===3){title='Udržení formy';desc='Specifické jednotky a udržení formy po objemovém vrcholu.';}
         const dates=dateRange(weeks[0].dateStart,weeks.at(-1).dateEnd);
         plan.push({id:'p'+(i+1),code:'FÁZE '+(i+1),title,shortName,desc,dates,shortDates:dates,weeks});
       });
@@ -4090,13 +4195,13 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
         if(chain&&lcDiff(today,goal)<42)throw Error('Nový plán potřebuje alespoň 6 týdnů.');
         const profile=SC_SINGLE.profile(activeSport()),limits={};
         if(!chain&&goal===old.targetDate)for(const w of recommendedPlan(state.planSettings).flatMap(p=>p.weeks).map(lcWeekDates))if(w.dateEnd>=today){const mon=lcMonday(w.dateStart);limits[mon]=Math.round(w.targetMin??w.targetHours*60);if(w.dateStart<=today){const before=state.plan.flatMap(p=>p.weeks).find(x=>x.num===w.num)?.workouts.filter(u=>u.completed&&!u.isRace&&lcAdd(mon,u.day)<today).reduce((a,u)=>a+(u.actualHours==null?u.duration:u.actualHours*60),0)||0;limits[mon]=Math.max(0,Math.floor(limits[mon]-before));}}
-        const transition={version:1,kind:chain?'chain':'return',days,baselineMin:Math.round(hours*60),activity:lcEl('lc-activity').value,health,limits};
+        const transition={version:chain?1:2,kind:chain?'chain':'return',days,baselineMin:Math.round(hours*60),activity:lcEl('lc-activity').value,health,limits,...(chain?{}:{progress:lcPhaseProgress(state.plan,state.planSettings,pause.start)})};
         const settings=checkedSettings({startDate:today,targetDate:goal,mode:chain?lcEl('lc-mode').value:old.mode,tier,timeZone:old.timeZone,algorithmVersion:profile?MULTISPORT_PLAN_ALGORITHM:CURRENT_PLAN_ALGORITHM,...(profile?{sportProfile:activeSport(),currentBaselineHours:Math.max(SC_SINGLE.minBaseline(activeSport(),tier),Math.min(40,hours))}:{}),transition});
         const bundle=recommendedBundle(settings),weeks=bundle.plan.flatMap(p=>p.weeks),total=weeks.reduce((a,w)=>a+w.workouts.filter(u=>!u.isRace).reduce((n,u)=>n+u.duration,0),0),avg=total/60/(bundle.days/7);
         if(!bundle.ready)throw Error('Plán neprošel kontrolou.');
         if(!weeks.some(w=>w.workouts.some(u=>!u.isRace)))throw Error('Pro tento termín není dostupná vhodná tréninková zátěž. Posuň datum cíle.');
         lcPreview={settings,plan:clone(bundle.plan),epoch:lcDialogEpoch,pause:JSON.stringify(pause)};
-        const warning=bundle.short?'Pouze návrat a udržení – nedostatek času na plnou závodní přípravu. ':tier>hours*1.25?'Výrazné zvýšení cílových hodin; nárůst bude omezen. ':'';
+        const warning=bundle.short?'Pouze návrat a udržení – nedostatek času na plnou závodní přípravu. ':bundle.config?.scaling?.continuity?.limited?'Zbývající čas nestačí na všechny nedokončené fáze. Zvaž posunutí cíle; zátěž se nebude dohánět. ':tier>hours*1.25?'Výrazné zvýšení cílových hodin; nárůst bude omezen. ':'';
         lcEl('lc-preview').textContent=warning+'Plán: '+weeks.length+' týdnů · '+avg.toFixed(2)+' h / týden. '+weeks.slice(0,3).map((w,i)=>'T'+(i+1)+': '+(w.workouts.filter(u=>!u.isRace).reduce((n,u)=>n+u.duration,0)/60).toFixed(2)+' h').join(' · ');
         lcEl('lc-commit').hidden=false;
       }catch(e){lcEl('lc-error').textContent=e.message;}

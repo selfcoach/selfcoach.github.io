@@ -8,7 +8,7 @@ Specifika & PEAK|Specific work & PEAK
 Jak Selfcoach funguje|How Selfcoach works
 Novinky v Selfcoach|What's new in Selfcoach
 Po nemoci nezačínáš tam, kde jsi skončil.|After illness, you don't pick up where you left off.
-Až budeš připravený na návrat, Selfcoach zohlední délku výpadku, aktivitu během pauzy a tvůj dosavadní objem. Připraví postupný návrat a přepočítá zbytek přípravy. Termín závodu můžeš zachovat nebo posunout.|When you're ready to return, Selfcoach takes into account how long you were away, your activity during the break and your previous training volume. It builds a gradual return and recalculates the rest of your preparation. Keep your race date or move it.
+Až budeš připravený na návrat, Selfcoach zohlední délku výpadku, odtrénované hodiny i absolvované fáze přípravy. Připraví postupný návrat a přepočítá zbytek plánu. Termín závodu můžeš zachovat nebo posunout.|When you're ready to return, Selfcoach takes into account how long you were away, your recorded training hours and the preparation phases you've completed. It builds a gradual return and recalculates the rest of your plan. Keep your race date or move it.
 Zranění? O svůj plán nepřijdeš.|Injured? Your plan stays saved.
 Pokud očekáváš delší výpadek, můžeš zrušit automatické obnovování předplatného. Přístup ti zůstane do konce zaplaceného období. Až se vrátíš a obnovíš předplatné, tvůj plán i tréninková historie budou stále v účtu.|If you expect a longer break, you can turn off subscription auto-renewal. Your access continues until the end of the paid period. When you return and resubscribe, your plan and training history will still be in your account.
 Jeden závod není konec.|One race isn't the end.
@@ -1246,6 +1246,10 @@ Zadej skutečný dosavadní objem větší než nula.|Enter your actual previous
 Nový plán potřebuje alespoň 6 týdnů.|A new plan needs at least 6 weeks.
 Pro tento termín není dostupná vhodná tréninková zátěž. Posuň datum cíle.|No suitable training load fits this date. Postpone your goal.
 Pouze návrat a udržení – nedostatek času na plnou závodní přípravu.|Return and maintenance only – insufficient time for full race preparation.
+Zbývající čas nestačí na všechny nedokončené fáze. Zvaž posunutí cíle; zátěž se nebude dohánět.|There is not enough time for every unfinished phase. Consider postponing your goal; missed training load will not be made up.
+Postupný návrat|Gradual return
+Návratová zátěž před pokračováním v přípravě.|Return-to-training workload before continuing your preparation.
+Neplatná evidence tréninkových fází.|Invalid training phase history.
 Výrazné zvýšení cílových hodin; nárůst bude omezen.|A large increase in target hours; progression will be limited.
 Uložit dosavadní plán do historie a zahájit postupný návrat? Budoucí tréninky nahradí nový rozpis.|Archive the previous plan and start a gradual return? Future workouts will be replaced by the new schedule.
 Načítám historii…|Loading history…
@@ -1329,6 +1333,10 @@ Zadej skutečný dosavadní objem větší než nula.|Enter your actual previous
 Nový plán potřebuje alespoň 6 týdnů.|A new plan needs at least 6 weeks.
 Pro tento termín není dostupná vhodná tréninková zátěž. Posuň datum cíle.|No suitable training load fits this date. Postpone your goal.
 Pouze návrat a udržení – nedostatek času na plnou závodní přípravu.|Return and maintenance only – insufficient time for full race preparation.
+Zbývající čas nestačí na všechny nedokončené fáze. Zvaž posunutí cíle; zátěž se nebude dohánět.|There is not enough time for every unfinished phase. Consider postponing your goal; missed training load will not be made up.
+Postupný návrat|Gradual return
+Návratová zátěž před pokračováním v přípravě.|Return-to-training workload before continuing your preparation.
+Neplatná evidence tréninkových fází.|Invalid training phase history.
 Výrazné zvýšení cílových hodin; nárůst bude omezen.|A large increase in target hours; progression will be limited.
 Uložit dosavadní plán do historie a zahájit postupný návrat? Budoucí tréninky nahradí nový rozpis.|Archive the previous plan and start a gradual return? Future workouts will be replaced by the new schedule.
 Načítám historii…|Loading history…

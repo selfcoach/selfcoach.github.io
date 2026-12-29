@@ -18,6 +18,6 @@ test('Guest landing release notes are nested inside the guest-only hero, before 
  }
  assert.match(news,/zrušit automatické obnovování předplatného/);
  assert.match(news,/do konce zaplaceného období/);
- assert.match(news,/přepočítá zbytek přípravy/);
+ assert.match(news,/přepočítá zbytek plánu/);
  assert.match(html,/@media\(max-width:720px\)\{\.guest-news[^}]+\}\.guest-news-grid\{grid-template-columns:1fr;/);
 });
