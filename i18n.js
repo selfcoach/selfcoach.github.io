@@ -1223,6 +1223,10 @@ Závod absolvován – připravit regeneraci|Race completed – prepare recovery
 Volno / závod neabsolvován|Time off / race not completed
 Návrat zahaj pouze při zdravotní způsobilosti. Při závažných nebo přetrvávajících potížích nejdřív vyhledej odborné posouzení. Plán není lékařské povolení k tréninku.|Only start returning when medically fit. For serious or persistent symptoms, seek professional assessment first. This plan is not medical clearance to train.
 Dosavadní skutečný objem (h / týden)|Previous actual volume (h / week)
+Aktuálně zvládnutelný lehký objem (h / týden)|Currently sustainable easy volume (h / week)
+Po dlouhé pauze zadej realistický týdenní objem lehké zátěže, který nyní zvládneš. Nepoužívej automaticky objem před pauzou.|After a long break, enter the realistic weekly easy volume you can manage now. Do not automatically use your pre-break volume.
+Doporučená regenerace ještě neskončila.|The recommended recovery period has not ended yet.
+Údaje nebo datum se změnily. Připrav nový náhled.|The inputs or date have changed. Generate a new preview.
 Aktivita během volna|Activity during time off
 Úplné volno|Complete rest
 Lehká aktivita|Easy activity
@@ -1310,6 +1314,10 @@ Závod absolvován – připravit regeneraci|Race completed – prepare recovery
 Volno / závod neabsolvován|Time off / race not completed
 Návrat zahaj pouze při zdravotní způsobilosti. Při závažných nebo přetrvávajících potížích nejdřív vyhledej odborné posouzení. Plán není lékařské povolení k tréninku.|Only start returning when medically fit. For serious or persistent symptoms, seek professional assessment first. This plan is not medical clearance to train.
 Dosavadní skutečný objem (h / týden)|Previous actual volume (h / week)
+Aktuálně zvládnutelný lehký objem (h / týden)|Currently sustainable easy volume (h / week)
+Po dlouhé pauze zadej realistický týdenní objem lehké zátěže, který nyní zvládneš. Nepoužívej automaticky objem před pauzou.|After a long break, enter the realistic weekly easy volume you can manage now. Do not automatically use your pre-break volume.
+Doporučená regenerace ještě neskončila.|The recommended recovery period has not ended yet.
+Údaje nebo datum se změnily. Připrav nový náhled.|The inputs or date have changed. Generate a new preview.
 Aktivita během volna|Activity during time off
 Úplné volno|Complete rest
 Lehká aktivita|Easy activity

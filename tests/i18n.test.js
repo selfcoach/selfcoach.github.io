@@ -153,3 +153,9 @@ test('Cross-week controls, validator and workout move confirmations are complete
  }
  assert.match(source('index.html'),/>Přesunout na jiný den<\/div>/);
 });
+
+test('Long-break baseline guidance and invalidated return preview are translated',()=>{
+ const i=require('../i18n.js');
+ const pairs=[['Aktuálně zvládnutelný lehký objem (h / týden)','Currently sustainable easy volume (h / week)'],['Po dlouhé pauze zadej realistický týdenní objem lehké zátěže, který nyní zvládneš. Nepoužívej automaticky objem před pauzou.','After a long break, enter the realistic weekly easy volume you can manage now. Do not automatically use your pre-break volume.'],['Doporučená regenerace ještě neskončila.','The recommended recovery period has not ended yet.'],['Údaje nebo datum se změnily. Připrav nový náhled.','The inputs or date have changed. Generate a new preview.']];
+ for(const [cs,en] of pairs)assert.equal(i.english(cs),en);
+});

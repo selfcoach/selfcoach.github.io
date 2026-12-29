@@ -2628,7 +2628,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     }
     function checkedTransition(raw,settings){
       if(raw==null)return null;
-      if(![1,2].includes(raw.version)||raw.version===2&&raw.kind!=='return'||!['return','chain'].includes(raw.kind)||!Number.isInteger(raw.days)||raw.days<0||raw.days>36500||!Number.isFinite(raw.baselineMin)||raw.baselineMin<0||raw.baselineMin>2400||!['zero','active'].includes(raw.activity)||typeof raw.health!=='boolean'||!lcDate(settings.startDate)||!lcDate(settings.targetDate)||lcDiff(settings.startDate,settings.targetDate)<1||lcDiff(settings.startDate,settings.targetDate)>364)throw Error('Neplatné nastavení návaznosti.');
+      if(![1,2,3].includes(raw.version)||raw.version===2&&raw.kind!=='return'||raw.version===3&&raw.kind!=='chain'||!['return','chain'].includes(raw.kind)||!Number.isInteger(raw.days)||raw.days<0||raw.days>36500||!Number.isFinite(raw.baselineMin)||raw.baselineMin<0||raw.baselineMin>2400||!['zero','active'].includes(raw.activity)||typeof raw.health!=='boolean'||!lcDate(settings.startDate)||!lcDate(settings.targetDate)||lcDiff(settings.startDate,settings.targetDate)<1||lcDiff(settings.startDate,settings.targetDate)>364)throw Error('Neplatné nastavení návaznosti.');
       if(raw.kind==='chain'&&lcDiff(settings.startDate,settings.targetDate)<42)throw Error('Nový plán potřebuje alespoň 6 týdnů.');
       const limits={};if(raw.limits!=null){if(typeof raw.limits!=='object'||Array.isArray(raw.limits)||Object.keys(raw.limits).length>54)throw Error('Neplatná reference zátěže.');for(const [d,n] of Object.entries(raw.limits)){if(!lcDate(d)||lcMonday(d)!==d||!Number.isInteger(n)||n<0||n>2400)throw Error('Neplatný strop zátěže.');limits[d]=n;}}
       return {version:raw.version,kind:raw.kind,days:raw.days,baselineMin:Math.round(raw.baselineMin),activity:raw.activity,health:raw.health,limits,...(raw.version===2?{progress:checkedPhaseProgress(raw.progress)}:{})};
@@ -2696,7 +2696,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       return [0,.40,.60,.80,1][stage];
     }
     function lcBaseline(plan,cutoff){
-      const weeks=plan.flatMap(p=>p.weeks).map(lcWeekDates).filter(w=>w.dateStart&&w.dateEnd&&w.dateEnd<cutoff&&lcDiff(w.dateStart,w.dateEnd)===6&&!/deload|taper|race|závod|návrat|return|recovery/i.test((w.phase||'')+' '+(w.tag||''))).slice(-6);
+      const weeks=plan.flatMap(p=>p.weeks).map(lcWeekDates).filter(w=>w.dateStart&&w.dateEnd&&w.dateEnd<cutoff&&lcDiff(w.dateStart,w.dateEnd)===6&&!/deload|taper|race|závod|goal week|cíl|návrat|return|recovery/i.test((w.phase||'')+' '+(w.tag||''))).slice(-6);
       let total=0,logged=0,planned=0,explicit=0,recorded=0;
       for(const w of weeks){const s=workoutStats([w]);total+=s.doneMin;planned+=s.plannedMin;logged+=s.doneCount;recorded+=s.totalCount;explicit+=w.workouts.filter(u=>u.completed&&u.actualHours!=null&&!u.isRace).length;}
       return {minutes:weeks.length?Math.round(total/weeks.length):0,weeks:weeks.length,logged,recorded,explicit,planned:weeks.length?Math.round(planned/weeks.length):0,reliable:weeks.length>=4&&logged>0&&planned>0};
@@ -2737,7 +2737,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       return easy;
     }
     function lcAdaptBundle(base,settings){
-      const tr=settings.transition,b=tr.kind==='chain'?tr.baselineMin*lcRetention(Math.min(tr.days,42),tr.activity):tr.baselineMin;let lastLoad=null,previous=null;
+      const tr=settings.transition,b=tr.kind==='chain'&&!(tr.version===3&&tr.days>42)?tr.baselineMin*lcRetention(Math.min(tr.days,42),tr.activity):tr.baselineMin;let lastLoad=null,previous=null;
       const plan=clone(base.plan),rows=plan.flatMap(p=>p.weeks);
       for(const w of rows){
         const elapsed=Math.max(0,lcDiff(settings.startDate,w.dateStart)),stage=lcStage(tr,elapsed),row=base.config?.weeklyCurve?.[w.num-1],partial=w.activeDays.length/7,capOriginal=tr.limits[lcMonday(w.dateStart)]??Infinity,weekBase=Math.min(b,settings.tier*60,tr.kind==='return'?capOriginal:Infinity);
@@ -2765,7 +2765,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
           const originalUnits=w.workouts.filter(u=>!u.isRace),groups=[];const seen=new Set();for(const u of originalUnits){const key=u.brickId||u.id;if(seen.has(key))continue;seen.add(key);groups.push(u.brickId?originalUnits.filter(x=>x.brickId===u.brickId):[u]);}
           for(const group of groups){const minutes=group.reduce((a,x)=>a+x.duration,0);if(minutes<=left){units.push(...group.map(clone));left-=minutes;}else if(group.length===1&&group[0].zone==='Z1'&&!group[0].isBrick&&left>=25){const u=clone(group[0]);u.duration=lcFloor(left);u.detail='Lehká vytrvalost Z1. Bez intervalů, volné tempo.';units.push(u);left-=u.duration;}}
         }
-        const finalUnits=tr.version===2&&allowedStage===4?lcRepairNormalWeek(w,units,settings,base.config,previous,cap):units;
+        const finalUnits=tr.version>=2&&allowedStage===4?lcRepairNormalWeek(w,units,settings,base.config,previous,cap):units;
         w.workouts=[...finalUnits,...race];const actual=finalUnits.reduce((n,u)=>n+u.duration,0);w.targetMin=actual;w.targetHours=actual/60;w.recoveryStage=allowedStage;w.continuityCap=cap;
         if(allowedStage<4){w.phase='Návrat '+allowedStage;w.label=w.phase;w.tag='NÁVRAT';}
         if(!row?.isDeload&&!row?.isTaper&&partial===1&&stage>=2&&actual>0)lastLoad=actual;
@@ -4145,22 +4145,24 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     }
 
     // One lifecycle dialog. Everything sensitive stays in the account plan, never in the marketing layer.
-    let lcPreview=null,lcDialogEpoch=null;
+    let lcPreview=null,lcDialogEpoch=null,lcPreparedDay=null;
     const lcEl=id=>document.getElementById(id);
     function lcOpen(view){
       if(!lcCanManage())return;
-      lcDialogEpoch=window.selfcoachAccountIdentity?.();lcPreview=null;
+      lcDialogEpoch=window.selfcoachAccountIdentity?.();lcPreview=null;lcPreparedDay=null;
       for(const x of ['menu','pause','finish','resume','history'])lcEl('lc-'+x).hidden=x!==view;
       lcEl('lc-error').textContent='';lcEl('lc-preview').textContent='';lcEl('lc-commit').hidden=true;
       if(!lcEl('lc-dialog').open)lcEl('lc-dialog').showModal();
       if(view==='pause')lcEl('lc-pause-billing-note').hidden=window.selfcoachCanExportPlan?.()!==true;
-      if(view==='resume')lcPrepareResume();
+      if(view==='resume'&&state.life.pause)lcPrepareResume();
       if(view==='history')void lcShowHistory();
     }
     function lcGuard(){return lcCanManage()&&lcDialogEpoch===window.selfcoachAccountIdentity?.();}
     function lcFinishPause(kind,category=null){
-      if(!lcGuard())return;
-      const today=lcToday(),old=lcBaseSettings(),start=['postrace','offseason'].includes(kind)&&old.targetDate<=today?old.targetDate:today;
+      if(!lcGuard()||state.life.pause)return;
+      const today=lcToday(),old=lcBaseSettings(),finished=['postrace','offseason'].includes(kind);
+      if(!['illness','injury','personal','postrace','offseason'].includes(kind)||finished&&old.targetDate>today||kind==='postrace'&&(old.mode!=='race'||!Object.hasOwn(LC_RECOVERY,category))||kind!=='postrace'&&category!==null)return;
+      const start=finished?old.targetDate:today;
       state.life={pause:{kind:['illness','injury','personal'].includes(kind)?'pause':kind,start,...(category?{category,recoveryUntil:lcAdd(start,LC_RECOVERY[category])}:{})},confirmedStage:1};
       saveState();lcEl('lc-dialog').close();renderAll();renderPageRoute();
     }
@@ -4168,17 +4170,22 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const remaining=Math.max(0,lcDiff(today,old.targetDate)),returnDays=days<=3?3:days<=7?7:days<=14?14:21;
       return lcAdd(today,Math.min(364,Math.max(42,chain&&old.targetDate<=today?lcDiff(old.startDate,old.targetDate):remaining+days+returnDays)));
     }
+    function lcNeedsChain(pause,today,old){return lcDiff(pause.start,today)>30||['postrace','offseason'].includes(pause.kind)||old.targetDate<=today;}
+    function lcResumeAllowed(pause,today){return !!pause&&pause.start<=today&&(!pause.recoveryUntil||pause.recoveryUntil<=today);}
+    function lcResumeInputs(){return JSON.stringify(['lc-goal','lc-tier','lc-baseline','lc-activity','lc-mode'].map(id=>lcEl(id).value).concat(!!lcEl('lc-ready').checked));}
     function lcPrepareResume(){
-      const pause=state.life.pause,today=lcToday(),days=Math.max(0,lcDiff(pause.start,today)),old=lcBaseSettings(),b=lcBaseline(state.plan,pause.start);
-      const chain=days>30||['postrace','offseason'].includes(pause.kind)||old.targetDate<=today;
+      const pause=state.life.pause,today=lcToday(),days=Math.max(0,lcDiff(pause.start,today)),old=lcBaseSettings(),b=lcBaseline(state.plan,pause.start);lcPreparedDay=today;
+      const chain=lcNeedsChain(pause,today,old);
       const goal=lcEl('lc-goal'),tier=lcEl('lc-tier');goal.min=lcAdd(today,chain?42:1);goal.max=lcAdd(today,364);lcEl('lc-mode').value=old.mode;lcEl('lc-mode-wrap').hidden=!chain;
       const suggested=lcSuggestedGoal(today,old,days,chain);goal.value=old.targetDate>=goal.min&&old.targetDate<=goal.max?old.targetDate:suggested;lcEl('lc-keep-goal').hidden=old.targetDate<goal.min||old.targetDate>goal.max;lcEl('lc-keep-goal').onclick=()=>{goal.value=old.targetDate;lcPreview=null;lcEl('lc-commit').hidden=true;lcEl('lc-preview').textContent='';};lcEl('lc-use-goal').onclick=()=>{goal.value=suggested;lcPreview=null;lcEl('lc-commit').hidden=true;lcEl('lc-preview').textContent='';};
       tier.replaceChildren();for(const t of SC_SINGLE.tiers(activeSport())){const o=document.createElement('option');o.value=t;o.textContent=t+' h / týden';tier.appendChild(o);}tier.value=old.tier;
       lcEl('lc-duration').textContent=days+' dní';lcEl('lc-resume-type').textContent=chain?'Nový navazující plán':'Přepočet zbývající přípravy';
-      lcEl('lc-baseline').value=b.logged>0?(b.minutes/60).toFixed(2):old.transition?.baselineMin>0?(old.transition.baselineMin/60).toFixed(2):'';
-      lcEl('lc-baseline-note').textContent=b.logged>0?'Zaznamenaný průměr: '+(b.minutes/60).toFixed(2)+' h / týden ('+b.weeks+' týdnů). '+(!b.reliable||b.logged<b.recorded*.5?'Evidence je neúplná. ':'')+'Potvrď nebo uprav podle skutečnosti.':'Chybí dostatek zaznamenaných tréninků. Zadej skutečný průměr před přerušením.';
-      lcEl('lc-baseline-note').dataset.estimated=String(!b.reliable||b.explicit<b.logged);
-      lcEl('lc-activity').value='zero';lcEl('lc-ready').checked=false;lcEl('lc-health').hidden=!['pause','illness','injury'].includes(pause.kind);
+      const currentBaseline=chain&&days>42;
+      lcEl('lc-baseline-label').textContent=currentBaseline?'Aktuálně zvládnutelný lehký objem (h / týden)':'Dosavadní skutečný objem (h / týden)';
+      lcEl('lc-baseline').value=currentBaseline?'':b.logged>0?(b.minutes/60).toFixed(2):old.transition?.baselineMin>0?(old.transition.baselineMin/60).toFixed(2):'';
+      lcEl('lc-baseline-note').textContent=currentBaseline?'Po dlouhé pauze zadej realistický týdenní objem lehké zátěže, který nyní zvládneš. Nepoužívej automaticky objem před pauzou.':b.logged>0?'Zaznamenaný průměr: '+(b.minutes/60).toFixed(2)+' h / týden ('+b.weeks+' týdnů). '+(!b.reliable||b.logged<b.recorded*.5?'Evidence je neúplná. ':'')+'Potvrď nebo uprav podle skutečnosti.':'Chybí dostatek zaznamenaných tréninků. Zadej skutečný průměr před přerušením.';
+      lcEl('lc-baseline-note').dataset.estimated=String(currentBaseline||!b.reliable||b.explicit<b.logged);
+      lcEl('lc-activity').value='zero';lcEl('lc-activity-wrap').hidden=currentBaseline;lcEl('lc-ready').checked=false;lcEl('lc-health').hidden=!['pause','illness','injury'].includes(pause.kind);
       lcEl('lc-suggest').textContent=dateCZ(suggested);
       lcEl('lc-goal-warning').textContent=old.targetDate<=today?'Původní datum cíle uplynulo. Vyber nové.':!chain&&lcDiff(today,old.targetDate)<42?'Do původního cíle zbývá málo času; doporučujeme posunout datum.':'Vyber původní nebo nové datum cíle.';
     }
@@ -4188,19 +4195,21 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const pause=state.life.pause,today=lcToday(),old=lcBaseSettings(),days=Math.max(0,lcDiff(pause.start,today));
       try{
         const goal=lcEl('lc-goal').value,hours=Number(lcEl('lc-baseline').value),tier=Number(lcEl('lc-tier').value),health=true;
+        if(!lcResumeAllowed(pause,today))throw Error('Doporučená regenerace ještě neskončila.');
+        if(lcPreparedDay!==today){lcPrepareResume();throw Error('Údaje nebo datum se změnily. Připrav nový náhled.');}
         if(!lcEl('lc-ready').checked)throw Error('Nejdřív potvrď připravenost na lehkou zátěž.');
         if(!lcDate(goal)||goal<=today||goal>lcAdd(today,364))throw Error('Vyber platné budoucí datum cíle.');
         if(!lcEl('lc-baseline').value||!Number.isFinite(hours)||hours<=0||hours>40)throw Error('Zadej skutečný dosavadní objem větší než nula.');
-        const chain=days>30||['postrace','offseason'].includes(pause.kind)||old.targetDate<=today;
+        const chain=lcNeedsChain(pause,today,old);
         if(chain&&lcDiff(today,goal)<42)throw Error('Nový plán potřebuje alespoň 6 týdnů.');
         const profile=SC_SINGLE.profile(activeSport()),limits={};
-        if(!chain&&goal===old.targetDate)for(const w of recommendedPlan(state.planSettings).flatMap(p=>p.weeks).map(lcWeekDates))if(w.dateEnd>=today){const mon=lcMonday(w.dateStart);limits[mon]=Math.round(w.targetMin??w.targetHours*60);if(w.dateStart<=today){const before=state.plan.flatMap(p=>p.weeks).find(x=>x.num===w.num)?.workouts.filter(u=>u.completed&&!u.isRace&&lcAdd(mon,u.day)<today).reduce((a,u)=>a+(u.actualHours==null?u.duration:u.actualHours*60),0)||0;limits[mon]=Math.max(0,Math.floor(limits[mon]-before));}}
-        const transition={version:chain?1:2,kind:chain?'chain':'return',days,baselineMin:Math.round(hours*60),activity:lcEl('lc-activity').value,health,limits,...(chain?{}:{progress:lcPhaseProgress(state.plan,state.planSettings,pause.start)})};
+        if(!chain&&goal===old.targetDate)for(const w of recommendedPlan(state.planSettings).flatMap(p=>p.weeks).map(lcWeekDates))if(w.dateEnd>=today){const mon=lcMonday(w.dateStart);limits[mon]=Math.round(w.targetMin??w.targetHours*60);if(w.dateStart<=today){const before=state.plan.flatMap(p=>p.weeks).find(x=>x.num===w.num)?.workouts.filter(u=>u.completed&&!u.isRace&&lcAdd(mon,u.day)<=today).reduce((a,u)=>a+(u.actualHours==null?u.duration:u.actualHours*60),0)||0;limits[mon]=Math.max(0,Math.floor(limits[mon]-before));}}
+        const transition={version:chain?3:2,kind:chain?'chain':'return',days,baselineMin:Math.round(hours*60),activity:lcEl('lc-activity').value,health,limits,...(chain?{}:{progress:lcPhaseProgress(state.plan,state.planSettings,lcAdd(pause.start,1))})};
         const settings=checkedSettings({startDate:today,targetDate:goal,mode:chain?lcEl('lc-mode').value:old.mode,tier,timeZone:old.timeZone,algorithmVersion:profile?MULTISPORT_PLAN_ALGORITHM:CURRENT_PLAN_ALGORITHM,...(profile?{sportProfile:activeSport(),currentBaselineHours:Math.max(SC_SINGLE.minBaseline(activeSport(),tier),Math.min(40,hours))}:{}),transition});
         const bundle=recommendedBundle(settings),weeks=bundle.plan.flatMap(p=>p.weeks),total=weeks.reduce((a,w)=>a+w.workouts.filter(u=>!u.isRace).reduce((n,u)=>n+u.duration,0),0),avg=total/60/(bundle.days/7);
         if(!bundle.ready)throw Error('Plán neprošel kontrolou.');
         if(!weeks.some(w=>w.workouts.some(u=>!u.isRace)))throw Error('Pro tento termín není dostupná vhodná tréninková zátěž. Posuň datum cíle.');
-        lcPreview={settings,plan:clone(bundle.plan),epoch:lcDialogEpoch,pause:JSON.stringify(pause)};
+        lcPreview={settings,plan:clone(bundle.plan),epoch:lcDialogEpoch,pause:JSON.stringify(pause),inputs:lcResumeInputs()};
         const warning=bundle.short?'Pouze návrat a udržení – nedostatek času na plnou závodní přípravu. ':bundle.config?.scaling?.continuity?.limited?'Zbývající čas nestačí na všechny nedokončené fáze. Zvaž posunutí cíle; zátěž se nebude dohánět. ':tier>hours*1.25?'Výrazné zvýšení cílových hodin; nárůst bude omezen. ':'';
         lcEl('lc-preview').textContent=warning+'Plán: '+weeks.length+' týdnů · '+avg.toFixed(2)+' h / týden. '+weeks.slice(0,3).map((w,i)=>'T'+(i+1)+': '+(w.workouts.filter(u=>!u.isRace).reduce((n,u)=>n+u.duration,0)/60).toFixed(2)+' h').join(' · ');
         lcEl('lc-commit').hidden=false;
@@ -4208,6 +4217,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     }
     function lcCommitResume(){
       if(!lcGuard()||!lcPreview||lcPreview.epoch!==lcDialogEpoch||lcPreview.pause!==JSON.stringify(state.life.pause))return;
+      if(!lcResumeAllowed(state.life.pause,lcToday())||lcPreview.settings.startDate!==lcToday()||lcPreview.inputs!==lcResumeInputs()||!lcEl('lc-ready').checked){lcPreview=null;lcEl('lc-commit').hidden=true;lcEl('lc-preview').textContent='';lcEl('lc-error').textContent='Údaje nebo datum se změnily. Připrav nový náhled.';return;}
       if(!scConfirm('Uložit dosavadní plán do historie a zahájit postupný návrat? Budoucí tréninky nahradí nový rozpis.'))return;
       const next=lcPreview;try{
         if(planBytes(next.plan,next.plan[0].id,state.validatorRules,next.settings)>MAX_PLAN_BYTES)throw Error('Plán je příliš velký.');
@@ -4250,7 +4260,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       el('lc-finish-other').onclick=()=>{if(!lcGuard()||state.life.pause)return;lcFinishPause('offseason');};
       el('lc-preview-btn').onclick=lcPreviewResume;el('lc-commit').onclick=lcCommitResume;
       el('lc-banner-billing').onclick=()=>{el('lc-dialog').close();el('billing-portal').click();};
-      for(const id of ['lc-goal','lc-tier','lc-baseline','lc-activity','lc-ready','lc-mode'])el(id).addEventListener('change',()=>{lcPreview=null;el('lc-commit').hidden=true;el('lc-preview').textContent='';});
+      for(const id of ['lc-goal','lc-tier','lc-baseline','lc-activity','lc-ready','lc-mode'])for(const event of ['change','input'])el(id).addEventListener(event,()=>{lcPreview=null;el('lc-commit').hidden=true;el('lc-preview').textContent='';});
       el('lc-menu-finish').onclick=()=>{if(state.life.pause)return;lcOpen('finish');el('lc-finish-race').hidden=lcBaseSettings().mode!=='race'||lcBaseSettings().targetDate>lcToday();el('lc-race-wrap').hidden=el('lc-finish-race').hidden;};
       el('lc-banner-action').addEventListener('click',()=>{if(el('lc-finish').hidden===false){el('lc-finish-race').hidden=lcBaseSettings()?.mode!=='race';el('lc-race-wrap').hidden=el('lc-finish-race').hidden;}});
       el('lc-manage').addEventListener('click',()=>{el('lc-menu-pause').hidden=!!state.life.pause;el('lc-menu-finish').hidden=!!state.life.pause||lcBaseSettings().targetDate>lcToday();});
@@ -4523,7 +4533,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
  <div id="lc-menu" class="space-y-3"><button id="lc-menu-pause" class="block w-full rounded-lg border border-white/20 p-3 text-left">Přerušit plán</button><button id="lc-menu-finish" class="block w-full rounded-lg border border-white/20 p-3 text-left">Dokončit plán</button><button id="lc-menu-history" class="block w-full rounded-lg border border-white/20 p-3 text-left">Historie plánů</button></div>
  <div id="lc-pause" hidden class="space-y-3"><h3 class="font-bold">Přerušit plán na dobu neurčitou</h3><label for="lc-reason">Důvod přerušení</label><select id="lc-reason" class="w-full bg-black border border-white/20 p-3 rounded-lg"><option value="illness">Nemoc</option><option value="injury">Zranění</option><option value="personal">Dovolená nebo osobní důvody</option></select><p>Tvůj plán zůstane uložený. Až budeš připraven na lehkou zátěž, zahájíš postupný návrat. Původní tréninky se nebudou dohánět.</p><p id="lc-pause-billing-note" class="text-sm text-doksy-secondary">Pokud očekáváš přerušení na měsíc nebo déle, můžeš zrušit automatické obnovování předplatného. Data zůstanou uložená a přístup potrvá do konce zaplaceného období.</p><button id="lc-pause-confirm" class="w-full rounded-lg bg-doksy-red p-3 font-bold">Přerušit plán</button></div>
  <div id="lc-finish" hidden class="space-y-3"><h3 class="font-bold">Co bude následovat?</h3><div id="lc-race-wrap"><label for="lc-race-category">Náročnost absolvovaného závodu</label><select id="lc-race-category" class="w-full rounded-lg p-3 bg-black border border-white/20"><option value="SHORT">Krátký – sprint, 5–10 km</option><option value="MEDIUM">Střední – olympijský triatlon, půlmaraton</option><option value="LONG">Dlouhý – 70.3, maraton</option><option value="ULTRA_OR_STAGE">Ultra – Ironman, etapový závod</option></select></div><button id="lc-finish-race" class="block w-full rounded-lg bg-white text-black p-3 font-bold">Závod absolvován – připravit regeneraci</button><button id="lc-finish-other" class="block w-full rounded-lg border border-white/20 p-3">Volno / závod neabsolvován</button></div>
- <div id="lc-resume" hidden class="space-y-3"><h3 id="lc-resume-type" class="font-bold"></h3><p id="lc-duration" class="text-doksy-secondary"></p><p id="lc-health" class="text-sm text-amber-200">Návrat zahaj pouze při zdravotní způsobilosti. Při závažných nebo přetrvávajících potížích nejdřív vyhledej odborné posouzení. Plán není lékařské povolení k tréninku.</p><label class="block">Dosavadní skutečný objem (h / týden)<input id="lc-baseline" type="number" min="0.01" max="40" step="0.01" class="w-full bg-black border border-white/20 p-3 rounded-lg"></label><p id="lc-baseline-note" class="text-sm text-doksy-secondary"></p><label class="block">Aktivita během volna<select id="lc-activity" class="w-full bg-black border border-white/20 p-3 rounded-lg"><option value="zero">Úplné volno</option><option value="active">Lehká aktivita</option></select></label><p id="lc-goal-warning" class="text-sm text-amber-200"></p><label id="lc-mode-wrap" class="block">Typ cíle<select id="lc-mode" class="w-full bg-black border border-white/20 p-3 rounded-lg"><option value="race">Konkrétní závod</option><option value="rides_peak">Forma na sezónu</option></select></label><label class="block">Datum cíle<input type="date" id="lc-goal" class="w-full bg-black border border-white/20 p-3 rounded-lg"></label><p class="text-sm text-doksy-secondary">Orientační nový termín: <span id="lc-suggest"></span></p><div class="flex flex-wrap gap-2"><button id="lc-keep-goal" type="button" class="rounded-lg border border-white/20 p-2 text-sm">Ponechat původní termín</button><button id="lc-use-goal" type="button" class="rounded-lg border border-white/20 p-2 text-sm">Použít doporučený termín</button></div><label class="block">Cílový průměr<select id="lc-tier" class="w-full bg-black border border-white/20 p-3 rounded-lg"></select></label><label class="flex items-start gap-2"><input id="lc-ready" type="checkbox" class="mt-1"> <span>Jsem připraven zahájit lehký postupný návrat, nikoli plný trénink.</span></label><button id="lc-preview-btn" class="w-full rounded-lg border border-white/20 p-3 font-bold">Připravit náhled</button><p id="lc-preview" class="text-sm"></p><button id="lc-commit" hidden class="w-full rounded-lg bg-white text-black p-3 font-bold">Zahájit postupný návrat</button></div>
+ <div id="lc-resume" hidden class="space-y-3"><h3 id="lc-resume-type" class="font-bold"></h3><p id="lc-duration" class="text-doksy-secondary"></p><p id="lc-health" class="text-sm text-amber-200">Návrat zahaj pouze při zdravotní způsobilosti. Při závažných nebo přetrvávajících potížích nejdřív vyhledej odborné posouzení. Plán není lékařské povolení k tréninku.</p><label class="block"><span id="lc-baseline-label">Dosavadní skutečný objem (h / týden)</span><input id="lc-baseline" type="number" min="0.01" max="40" step="0.01" class="w-full bg-black border border-white/20 p-3 rounded-lg"></label><p id="lc-baseline-note" class="text-sm text-doksy-secondary"></p><label id="lc-activity-wrap" class="block">Aktivita během volna<select id="lc-activity" class="w-full bg-black border border-white/20 p-3 rounded-lg"><option value="zero">Úplné volno</option><option value="active">Lehká aktivita</option></select></label><p id="lc-goal-warning" class="text-sm text-amber-200"></p><label id="lc-mode-wrap" class="block">Typ cíle<select id="lc-mode" class="w-full bg-black border border-white/20 p-3 rounded-lg"><option value="race">Konkrétní závod</option><option value="rides_peak">Forma na sezónu</option></select></label><label class="block">Datum cíle<input type="date" id="lc-goal" class="w-full bg-black border border-white/20 p-3 rounded-lg"></label><p class="text-sm text-doksy-secondary">Orientační nový termín: <span id="lc-suggest"></span></p><div class="flex flex-wrap gap-2"><button id="lc-keep-goal" type="button" class="rounded-lg border border-white/20 p-2 text-sm">Ponechat původní termín</button><button id="lc-use-goal" type="button" class="rounded-lg border border-white/20 p-2 text-sm">Použít doporučený termín</button></div><label class="block">Cílový průměr<select id="lc-tier" class="w-full bg-black border border-white/20 p-3 rounded-lg"></select></label><label class="flex items-start gap-2"><input id="lc-ready" type="checkbox" class="mt-1"> <span>Jsem připraven zahájit lehký postupný návrat, nikoli plný trénink.</span></label><button id="lc-preview-btn" class="w-full rounded-lg border border-white/20 p-3 font-bold">Připravit náhled</button><p id="lc-preview" class="text-sm"></p><button id="lc-commit" hidden class="w-full rounded-lg bg-white text-black p-3 font-bold">Zahájit postupný návrat</button></div>
  <div id="lc-history" hidden class="space-y-3"><h3 class="font-bold">Historie plánů</h3><div id="lc-history-list" class="space-y-2"></div></div><p id="lc-error" role="alert" class="text-sm text-red-300 mt-3"></p>
 </dialog>
 

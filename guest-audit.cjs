@@ -152,6 +152,59 @@ const signed=id=>({uid:id,email:id+'@example.invalid',emailVerified:true});
  run(`state.life.pause.start=lcAdd(lcToday(),-16);state.life.pause.recoveryUntil=lcAdd(lcToday(),-2);renderAll();`);assert.equal(el('lc-banner-action').disabled,false);assert.equal(el('lc-banner-title').textContent,'Regenerace dokončena – posezonní volno');assert.equal(run('state.life.pause.kind'),'postrace');
  el('lc-banner-action').onclick();el('lc-ready').checked=true;el('lc-baseline').value='10';el('lc-activity').value='active';el('lc-preview-btn').onclick();assert.equal(el('lc-error').textContent,'');assert.equal(el('lc-commit').hidden,false);el('lc-commit').onclick();assert.equal(run('state.planSettings.transition.kind'),'chain');assert.equal(run('state.planSettings.transition.days'),16);await sandbox.window.testFlush();assert.equal((await sandbox.window.selfcoachLoadHistory()).length,1);
  console.log('PASS race confirmation / recommended recovery / no automatic restart / off-season / chained plan');
+ // Every race category: explicit completion, lock until exact day, no auto-start,
+ // no commit with stale inputs, fresh chain and history (mock persisted account).
+ for(const [category,duration] of Object.entries({SHORT:5,MEDIUM:7,LONG:14,ULTRA_OR_STAGE:21})){
+   const uid='race-'+category;docs.set(uid,{payload:finishedPayload,revision:1});await sandbox.window.testLoadAccount(signed(uid));
+   el('lc-banner-action').onclick();el('lc-race-category').value=category;el('lc-finish-race').onclick();
+   assert.equal(run('lcDiff(state.life.pause.start,state.life.pause.recoveryUntil)'),duration,category);
+   assert(el('lc-banner-action').disabled,category);
+   run("lcOpen('resume')");el('lc-ready').checked=true;el('lc-baseline').value='5';el('lc-preview-btn').onclick();
+   assert.match(el('lc-error').textContent,/regenerace ještě neskončila/);assert(el('lc-commit').hidden);el('lc-dialog').close();
+   run(`state.life.pause.start=lcAdd(lcToday(),-${duration});state.life.pause.recoveryUntil=lcToday();renderAll();`);
+   assert(!el('lc-banner-action').disabled);assert.equal(run('state.life.pause.kind'),'postrace');
+   el('lc-banner-action').onclick();assert.equal(el('lc-resume-type').textContent,'Nový navazující plán');assert(!el('lc-ready').checked);
+   el('lc-baseline').value='5';el('lc-preview-btn').onclick();assert.match(el('lc-error').textContent,/potvrď připravenost/);
+   el('lc-ready').checked=true;el('lc-goal').value=run('lcAdd(lcToday(),41)');el('lc-preview-btn').onclick();assert.match(el('lc-error').textContent,/6 týdnů/);
+   el('lc-goal').value=run('lcAdd(lcToday(),98)');el('lc-preview-btn').onclick();assert.equal(el('lc-error').textContent,'');assert(!el('lc-commit').hidden);
+   // No relying exclusively on DOM change events: stale preview is also checked on commit.
+   el('lc-baseline').value='4';el('lc-commit').onclick();assert(el('lc-commit').hidden);assert.match(el('lc-error').textContent,/změnily/);assert.equal(run('state.life.pause.kind'),'postrace');
+   el('lc-preview-btn').onclick();assert(!el('lc-commit').hidden);
+   run('var auditToday=lcToday;lcToday=()=>lcAdd(auditToday(),1)');el('lc-commit').onclick();assert(el('lc-commit').hidden);assert.equal(run('state.life.pause.kind'),'postrace');run('lcToday=auditToday');
+   el('lc-preview-btn').onclick();el('lc-commit').onclick();assert.equal(run('state.planSettings.transition.version'),3);assert.equal(run('state.planSettings.transition.days'),duration);assert.equal(run('state.planSettings.transition.baselineMin'),240);
+   await sandbox.window.testFlush();await sandbox.window.testLoadAccount(signed(uid));assert.equal(run('state.planSettings.transition.kind'),'chain');assert.equal((await sandbox.window.selfcoachLoadHistory()).length,1);
+ }
+ console.log('PASS all four race load categories / exact recovery boundary / readiness / invalid goal / stale input and date / persisted v3');
+ // Season recovery without a completed race, after failed/abandoned race or expired form goal.
+ docs.set('offseason-test',{payload:finishedPayload,revision:1});await sandbox.window.testLoadAccount(signed('offseason-test'));
+ el('lc-banner-action').onclick();el('lc-finish-other').onclick();assert.equal(run('state.life.pause.kind'),'offseason');assert(!el('lc-banner-action').disabled);
+ run('state.life.pause.start=lcAdd(lcToday(),-90);renderAll()');el('lc-banner-action').onclick();assert.equal(el('lc-baseline').value,'');assert.match(el('lc-baseline-label').textContent,/Aktuálně zvládnutelný/);assert.match(el('lc-baseline-note').textContent,/Nepoužívej automaticky/);
+ el('lc-ready').checked=true;el('lc-preview-btn').onclick();assert(el('lc-commit').hidden);
+ el('lc-baseline').value='3';el('lc-mode').value='rides_peak';el('lc-goal').value=run('lcAdd(lcToday(),100)');el('lc-preview-btn').onclick();assert.equal(el('lc-error').textContent,'');el('lc-commit').onclick();
+ assert.equal(run('state.planSettings.transition.days'),90);assert.equal(run('state.planSettings.mode'),'rides_peak');assert.equal(run('state.planSettings.transition.baselineMin'),180);
+ await sandbox.window.testFlush();assert.equal((await sandbox.window.selfcoachLoadHistory()).length,1);
+ // Repeat interruption of an already chained plan. Incomplete recovery is not auto-unlocked.
+ el('lc-manage').onclick();el('lc-menu-pause').onclick();el('lc-reason').value='injury';el('lc-pause-confirm').onclick();assert.equal(run('state.life.pause.kind'),'pause');
+ run('state.life.pause.start=lcAdd(lcToday(),-30);renderAll()');el('lc-banner-action').onclick();assert.equal(el('lc-resume-type').textContent,'Přepočet zbývající přípravy');el('lc-dialog').close();
+ run('state.life.pause.start=lcAdd(lcToday(),-31);renderAll()');el('lc-banner-action').onclick();assert.equal(el('lc-resume-type').textContent,'Nový navazující plán');el('lc-ready').checked=true;el('lc-baseline').value='3';el('lc-preview-btn').onclick();assert(!el('lc-commit').hidden);el('lc-commit').onclick();
+ await sandbox.window.testFlush();assert.equal((await sandbox.window.selfcoachLoadHistory()).length,2);assert.equal(run('state.planSettings.transition.days'),31);
+ console.log('PASS offseason / long-break baseline / season goal / recurrent pause / 30-to-31 day boundary / two archives');
+ // User can complete a workout and pause later that same calendar day. Its actual load
+ // belongs to the archive and the same-week cap, despite a zero-day interruption.
+ docs.set('same-day-test',{payload:lifePayload,revision:1});await sandbox.window.testLoadAccount(signed('same-day-test'));
+ const sameDay=run(`(()=>{const w=planWeeks().find(w=>w.phase.startsWith('Base')&&w.workouts.some(u=>!u.isRace)),u=w.workouts.find(u=>!u.isRace);u.completed=true;u.actualHours=u.duration/60;return {day:lcAdd(lcMonday(w.dateStart),u.day),id:u.id,min:u.duration,week:w.num};})()`);
+ run(`var realAuditToday=lcToday;lcToday=()=>${JSON.stringify(sameDay.day)};renderAll()`);
+ el('lc-manage').onclick();el('lc-menu-pause').onclick();el('lc-reason').value='personal';el('lc-pause-confirm').onclick();el('lc-banner-action').onclick();assert.equal(el('lc-duration').textContent,'0 dní');
+ el('lc-baseline').value='10';el('lc-ready').checked=true;
+ el('lc-goal').value=run('lcAdd(lcToday(),1)');el('lc-preview-btn').onclick();assert(el('lc-commit').hidden);assert.match(el('lc-error').textContent,/není dostupná/);
+ el('lc-goal').value=run('state.planSettings.targetDate');el('lc-preview-btn').onclick();assert.equal(el('lc-error').textContent,'');assert(!el('lc-commit').hidden);
+ assert(run('lcPreview.settings.transition.progress.doneMin[0]')>=sameDay.min);
+ const remaining=run(`(()=>{const day=lcToday(),mon=lcMonday(day),w=planWeeks().find(w=>w.num===${sameDay.week}),completed=w.workouts.filter(u=>u.completed&&!u.isRace&&lcAdd(mon,u.day)<=day).reduce((a,u)=>a+(u.actualHours==null?u.duration:u.actualHours*60),0);return Math.max(0,Math.floor(w.targetMin-completed));})()`);
+ assert.equal(run('lcPreview.settings.transition.limits[lcMonday(lcToday())]'),remaining);
+ el('lc-commit').onclick();await sandbox.window.testFlush();assert.equal((await sandbox.window.selfcoachLoadHistory()).length,1);run('lcToday=realAuditToday');
+ console.log('PASS same-day completed load / zero-day interruption / impossible near-race goal / history');
+
+
 
 
 })().catch(err=>{console.error(err);process.exitCode=1;});
