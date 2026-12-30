@@ -139,22 +139,23 @@ test('Slovakia direct route scans invoices and reserves projected future payment
  assert.equal(f.lastCheckout().adaptive_pricing.enabled,false);
  assert.equal(f.db.get('billingTaxMonitoringSandbox/current').scanComplete,true);
 });
-test('US needs state, direct route tracks state, unknown data blocks direct',async()=>{
+test('US needs state, direct route tracks state without running the EU guard',async()=>{
  const f=fixture();await f.request('access');f.expire();
  const body={tier:'monthly',billingCountry:'US'};
  assert.equal((await f.request('checkout',{body})).status,400);
  assert.equal((await f.request('checkout',{body:{...body,billingState:'NY'}})).status,200);
  assert.equal(f.lastCheckout().metadata.billingState,'NY');
  assert.equal(f.lastCheckout().metadata.billingRoute,'direct-us');
- f.failScan();assert.equal((await f.request('checkout',{body:{...body,billingState:'CA'}})).status,503);
+ f.failScan();assert.equal((await f.request('checkout',{body:{...body,billingState:'CA'}})).status,200);
+ assert.equal(f.lastCheckout().managed_payments.enabled,false);
 });
-test('EU group cap blocks new direct session or falls back to approved managed route',async()=>{
+test('EU group cap blocks new direct sessions even when managed payments are enabled',async()=>{
  for(const managed of [false,true]){
   const f=fixture(false,managed);await f.request('access');f.expire();
   f.setInvoices([{status:'paid',customer_address:{country:'DE'},currency:'czk',total:17900000}]);
   const r=await f.request('checkout',{body:{tier:'monthly',billingCountry:'SK'}});
-  assert.equal(r.status,managed?200:503);
-  if(managed)assert.equal(f.lastCheckout().metadata.billingRoute,'managed-international');
+  assert.equal(r.status,503);
+  assert.equal(f.counts().checkoutCalls,0);
  }
 });
 
@@ -243,4 +244,28 @@ test('unverified sign-in, declined consent, pre-existing accounts and test-mode 
  const sandbox=fixture();
  await sandbox.request('access',{body:{marketing:marketingConsent()},headers:{'User-Agent':'mock-browser'}});
  assert.equal(sandbox.sentEvents.length,0);
+});
+
+test('every configured paid market is routed explicitly; unreviewed and unsupported markets stay unavailable',async()=>{
+ const p=require('../functions/country-policy').policy;
+ for(const country of p.countryCodes){
+  const f=fixture(false,true);const access=await f.request('access');f.expire();
+  const expected=p.countries[country]||'blocked';
+  assert.equal(access.body.availableBillingCountries.includes(country),expected!=='blocked',country);
+  const r=await f.request('checkout',{body:{tier:'monthly',billingCountry:country,billingState:country==='US'?'CA':undefined}});
+  assert.equal(r.status,expected==='blocked'?400:200,country+': '+JSON.stringify(r.body));
+  if(expected!=='blocked'){
+   assert.equal(f.lastCheckout().managed_payments.enabled,expected==='managed',country);
+   assert.equal(f.lastCheckout().metadata.billingCountry,country);
+   assert.equal(f.lastCheckout().line_items[0].price,'price_month');
+   if(expected==='direct'&&country!=='CZ')assert.equal(f.lastCheckout().adaptive_pricing.enabled,false,country);
+  }else assert.equal(f.counts().checkoutCalls,0,country);
+ }
+});
+test('failed EU guard never unexpectedly adds managed fees; verified low-volume markets still work',async()=>{
+ const f=fixture(false,true);await f.request('access');f.expire();f.failScan();
+ assert.equal((await f.request('checkout',{body:{tier:'monthly',billingCountry:'DE'}})).status,503);
+ assert.equal((await f.request('checkout',{body:{tier:'yearly',billingCountry:'AU'}})).status,200);
+ assert.equal(f.lastCheckout().metadata.billingRoute,'direct-international');
+ assert.equal(f.lastCheckout().managed_payments.enabled,false);
 });

@@ -4962,7 +4962,12 @@ function renderBilling(){
  const offer=verified&&!!access&&!active&&access.checkoutEnabled!==false;
  for(const id of ['billing-monthly','billing-yearly']){el(id).hidden=!offer;el(id).disabled=billingBusy;}
  el('billing-payment-note').hidden=!offer;
- el('billing-country-wrap').hidden=!offer;el('billing-us-state-wrap').hidden=!offer||el('billing-country').value!=='US';el('billing-country-note').textContent='Vyber zemi skutečné fakturační adresy. Dostupnost a způsob platby se ověří automaticky podle země.';
+ el('billing-country-wrap').hidden=!offer;
+ const countrySelect=el('billing-country');
+ const available=Array.isArray(access?.availableBillingCountries)?new Set(access.availableBillingCountries):null;
+ for(const option of Array.from(countrySelect.options||[])){const unavailable=!!(option.value&&available&&!available.has(option.value));option.disabled=unavailable;option.hidden=unavailable;}
+ if(countrySelect.selectedOptions?.[0]?.disabled)countrySelect.value='';
+ el('billing-us-state-wrap').hidden=!offer||countrySelect.value!=='US';el('billing-country-note').textContent='Vyber zemi skutečné fakturační adresy. Dostupnost a způsob platby se ověří automaticky podle země.';
  el('billing-portal').hidden=!(verified&&access?.hasCustomer);el('billing-portal').disabled=billingBusy;
  el('billing-retry').hidden=!verified;el('billing-retry').disabled=billingBusy;
  const locked=signed&&!allowed;

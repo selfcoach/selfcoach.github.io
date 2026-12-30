@@ -87,8 +87,14 @@ const signed=id=>({uid:id,email:id+'@example.invalid',emailVerified:true});
  // Expiration locks all views and export, without reading or writing user plan.
  const paidSource=docs.get('old').payload;
  sandbox.fetch=async()=>({ok:true,json:async()=>({active:false,kind:'expired',trialEndsAt:Date.now()-1000,accessUntil:Date.now()-1000,serverNow:Date.now(),testMode:true,hasCustomer:false})});
+ const select=el('billing-country');
+ select.options=['','CZ','DE','US','GB','CL','XX'].map(value=>({value,disabled:false,hidden:false}));
+ Object.defineProperty(select,'selectedOptions',{get:()=>select.options.filter(o=>o.value===select.value)});
+ sandbox.fetch=async()=>({ok:true,json:async()=>({active:false,kind:'expired',trialEndsAt:Date.now()-1000,accessUntil:Date.now()-1000,serverNow:Date.now(),testMode:true,hasCustomer:false,availableBillingCountries:['CZ','DE','US','GB']})});
  const readsBeforeLock=planReads;
  await sandbox.window.testLoadAccount(signed('old'));
+ assert.deepEqual(select.options.filter(o=>!o.disabled).map(o=>o.value),['','CZ','DE','US','GB']);
+ select.value='CL';sandbox.window.testRenderBilling();assert.equal(select.value,'');
  assert.equal(planReads,readsBeforeLock);
  assert.equal(sandbox.window.selfcoachCanViewPlan(),false);
  assert.equal(sandbox.window.selfcoachCanExportPlan(),false);

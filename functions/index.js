@@ -334,7 +334,7 @@ async function webhook(req,res){
   }
  }
  // Every foreign/unknown paid invoice is a signal to re-evaluate the safety margin, including renewals.
- if(event.type==='invoice.paid'&&event.data.object.customer_address?.country!=='CZ'&&event.data.object.id&&activePolicy().foreignDirectReviewed){
+ if(event.type==='invoice.paid'&&event.data.object.id&&activePolicy().foreignDirectReviewed&&(!validCountry(event.data.object.customer_address?.country)||groupFor(event.data.object.customer_address.country))){
   await inspectTaxGuard(stripe,'monthly');
  }
  // Billing was already reconciled; a retry cannot re-charge the card. Only the
@@ -373,7 +373,7 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
     try{await reconcile(stripeClient(),uid,data.customerId);data=(await billingRef(uid).get()).data();}
     catch{console.warn('Stripe refresh failed; using last verified expiry');}
    }
-   return res.json({ ...entitlement(data),testMode:!LIVE.value(),checkoutEnabled:checkoutEnabled(),managedPaymentsEnabled:managedReady(),foreignDirectReviewed:activePolicy().foreignDirectReviewed,serverNow:Date.now()});
+   return res.json({ ...entitlement(data),testMode:!LIVE.value(),checkoutEnabled:checkoutEnabled(),managedPaymentsEnabled:managedReady(),foreignDirectReviewed:activePolicy().foreignDirectReviewed,availableBillingCountries:activePolicy().countryCodes.filter(c=>routeFor(c,activePolicy(),managedReady(),true).mode!=='blocked'),serverNow:Date.now()});
   }
   if(route==='checkout'&&!checkoutEnabled())throw new HttpError(503,'Prodej předplatného ještě není aktivní.');
   const stripe=stripeClient();
@@ -395,7 +395,8 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
   if(country==='US'&&!billingState)throw new HttpError(400,'Vyber skutečný stát fakturační adresy v USA.');
   const requestedMode=modeFor(country,p,billingState);
   if(requestedMode==='blocked')throw new HttpError(400,'Pro tuto zemi není předplatné dostupné.');
-  const guarded=requestedMode==='direct'&&country!=='CZ'&&p.foreignDirectReviewed&&!!groupFor(country);
+  // Only the common EU threshold gates direct checkout. US figures remain informational.
+  const guarded=requestedMode==='direct'&&p.foreignDirectReviewed&&groupFor(country)==='eu';
   const preliminary=routeFor(country,p,managedReady(),guarded,billingState);
   if(preliminary.mode==='blocked')throw new HttpError(503,'Platbu pro tuto zemi zatím nelze bezpečně zpracovat. Kontaktuj podporu.');
   const release=await lock(uid);let releaseGuard;

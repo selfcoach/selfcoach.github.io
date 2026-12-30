@@ -10,6 +10,9 @@ function normalizeUSState(s){
  return Object.keys(defaults.usStates).find(x=>defaults.usStates[x].toUpperCase()===normalized)||null;
 }
 const groupFor=c=>EU.has(c)?'eu':c==='US'?'us':null;
+// Reviewed low-volume markets outside the EU. No implicit direct fallback.
+const DIRECT_NON_EU=new Set(['US','AU','NZ','NO','IS','CH']);
+const MANAGED_TAX_COVERED=new Set(['GB','KR','TR','MX','CA']);
 const groupForInvoice=c=>groupFor(c);
 function modeFor(country,policy=defaults,state=null){
  if(!validCountry(country)||RESTRICTED.has(country))return 'blocked';
@@ -19,11 +22,11 @@ function modeFor(country,policy=defaults,state=null){
 // Settings are version-controlled, edited in GitHub and deployed by CI.
 // A missing, unsupported or unreviewed direct jurisdiction is never silently billed directly.
 function validatePolicy(policy=defaults){
- if(policy.version!==1||typeof policy.managedPaymentsApproved!=='boolean'||typeof policy.foreignDirectReviewed!=='boolean'||!['managed','blocked'].includes(policy.defaultMode))throw Error('Invalid billing policy');
+ if(policy.version!==1||typeof policy.managedPaymentsApproved!=='boolean'||typeof policy.foreignDirectReviewed!=='boolean'||policy.defaultMode!=='blocked')throw Error('Invalid billing policy');
  for(const [country,mode] of Object.entries(policy.countries)){
-  if(!validCountry(country)||!MODES.has(mode)||mode==='direct'&&(RESTRICTED.has(country)||country!=='CZ'&&!groupFor(country)))throw Error('Unsupported or invalid direct billing country '+country);
+  if(!validCountry(country)||!MODES.has(mode)||mode==='direct'&&(RESTRICTED.has(country)||country!=='CZ'&&!EU.has(country)&&!DIRECT_NON_EU.has(country))||mode==='managed'&&!MANAGED_TAX_COVERED.has(country))throw Error('Unsupported or invalid direct billing country '+country);
  }
- for(const [state,mode] of Object.entries(policy.usStateModes)){if(!normalizeUSState(state)||!MODES.has(mode))throw Error('Invalid US state rule');}
+ for(const [state,mode] of Object.entries(policy.usStateModes)){if(!normalizeUSState(state)||!['direct','blocked'].includes(mode))throw Error('Invalid US state rule');}
  for(const g of ['eu','us']){
   const val=policy.guard[g];
   if(!Number.isSafeInteger(val.amountCzkMinor)||val.amountCzkMinor<=0||val.transactionCount!==null&&(!Number.isSafeInteger(val.transactionCount)||val.transactionCount<=0))throw Error('Invalid tax check safety cap');
@@ -36,16 +39,21 @@ function routeFor(country,policy=defaults,managedReady=false,guardAllowed=false,
  const mode=modeFor(country,policy,state);
  if(mode==='blocked')return {mode:'blocked',reason:'country-unavailable'};
  if(mode==='direct'&&country==='CZ')return {mode:'direct',route:'direct-cz'};
- if(mode==='direct'&&groupFor(country)&&policy.foreignDirectReviewed&&guardAllowed)return {mode:'direct',route:groupFor(country)==='eu'?'direct-eu':'direct-us'};
- return managedReady?{mode:'managed',route:'managed-international'}:{mode:'blocked',reason:mode==='direct'?'direct-review-or-cap':'managed-not-ready'};
+ if(mode==='direct'){
+  if(!policy.foreignDirectReviewed)return {mode:'blocked',reason:'direct-review-required'};
+  if(EU.has(country))return guardAllowed?{mode:'direct',route:'direct-eu'}:{mode:'blocked',reason:'direct-review-or-cap'};
+  if(DIRECT_NON_EU.has(country))return {mode:'direct',route:country==='US'?'direct-us':'direct-international'};
+  return {mode:'blocked',reason:'country-unavailable'};
+ }
+ return managedReady&&MANAGED_TAX_COVERED.has(country)?{mode:'managed',route:'managed-international'}:{mode:'blocked',reason:'managed-not-ready'};
 }
 function freshTotals(){
- return {eu:{amount:0,count:0,perCountry:{}},us:{amount:0,count:0,perState:{}},uncertain:[]};
+ return {eu:{amount:0,count:0,perCountry:{}},us:{amount:0,count:0,perState:{}},uncertain:[],usUncertain:[]};
 }
-function uncertain(t,why){if(!t.uncertain.includes(why))t.uncertain.push(why);}
+function uncertain(t,why,group=null){const target=group==='us'?t.usUncertain:t.uncertain;if(!target.includes(why))target.push(why);}
 function add(t,country,amount,count=1,state=null){
  const group=groupForInvoice(country);if(!group)return;
- if(!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(count)||count<0){uncertain(t,'invalid-amount');return;}
+ if(!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(count)||count<0){uncertain(t,'invalid-amount',group);return;}
  const g=t[group];g.amount+=amount;g.count+=count;
  const bucket=group==='us'?g.perState:g.perCountry,key=group==='us'?(normalizeUSState(state)||'UNKNOWN'):country;
  // Only short state codes are retained; no PII, free text or addresses.
@@ -58,13 +66,13 @@ function recordInvoice(t,invoice){
  if(invoice.status==='void'||invoice.status==='draft'&&invoice.total===0)return;
  const total=invoice.total??invoice.amount_due??invoice.amount_paid;
  if(total===0)return;
- if(!Number.isSafeInteger(total)||total<0){uncertain(t,'invoice-total-unknown');return;}
  const country=invoice.customer_address?.country;
  if(!validCountry(country)){uncertain(t,'invoice-country-unknown');return;}
  if(!groupFor(country))return;
+ if(!Number.isSafeInteger(total)||total<0){uncertain(t,'invoice-total-unknown',groupFor(country));return;}
  const meta=invoiceMetadata(invoice);
  if(isManaged(meta)&&meta.billingCountry===country)return; // explicitly routed MoR sale; unknowns conservatively included
- if(invoice.currency!=='czk'){uncertain(t,'foreign-currency-invoice');return;}
+ if(invoice.currency!=='czk'){uncertain(t,'foreign-currency-invoice',groupFor(country));return;}
  add(t,country,total,1,invoice.customer_address?.state);
 }
 function annualCost(tier){
@@ -77,7 +85,7 @@ function recordForecast(t,meta,country,state=null,actualCost=undefined){
  if(!groupFor(country))return;
  if(isManaged(meta)&&meta.billingCountry===country)return;
  const cost=actualCost===undefined?annualCost(meta.tier):actualCost;
- if(!cost){uncertain(t,'active-tier-unknown');return;}
+ if(!cost){uncertain(t,'active-tier-unknown',groupFor(country));return;}
  add(t,country,cost.amount,cost.count,state);
 }
 function subscriptionCost(sub){
@@ -97,7 +105,7 @@ function recordSubscription(t,sub){
  const country=address?.country||meta.billingCountry;
  // Count the intended group AND actual group if they differ. Unclear destination blocks direct issuance.
  if(meta.billingCountry&&address?.country&&meta.billingCountry!==address.country)uncertain(t,'subscription-country-mismatch');
- if(country==='US'&&meta.billingState&&address?.state&&normalizeUSState(address.state)!==meta.billingState)uncertain(t,'subscription-state-mismatch');
+ if(country==='US'&&meta.billingState&&address?.state&&normalizeUSState(address.state)!==meta.billingState)uncertain(t,'subscription-state-mismatch','us');
  recordForecast(t,meta,country,address?.state||meta.billingState,subscriptionCost(sub));
 }
 function recordSession(t,s){
@@ -114,7 +122,7 @@ function decision(t,group,tier,policy=defaults,state=null){
  const limit=policy.guard[group],candidate=annualCost(tier);
  if(group==='us'&&(!normalizeUSState(state)||t.us.perState.UNKNOWN?.count))return {allow:false,reason:'unknown-us-state'};
  const sum=group==='us'?t.us.perState[normalizeUSState(state)]||{amount:0,count:0}:t[group];
- if(!limit||!candidate||t.uncertain.length)return {allow:false,reason:'incomplete-data'};
+ if(!limit||!candidate||t.uncertain.length||group==='us'&&t.usUncertain.length)return {allow:false,reason:'incomplete-data'};
  const amount=sum.amount+candidate.amount,count=sum.count+candidate.count;
  const status=amount>=limit.amountCzkMinor||limit.transactionCount!==null&&count>=limit.transactionCount?'blocked':amount>=limit.amountCzkMinor*policy.guard.warningFraction||limit.transactionCount!==null&&count>=limit.transactionCount*policy.guard.warningFraction?'warning':'ok';
  return {allow:status!=='blocked',status,amount,count};
