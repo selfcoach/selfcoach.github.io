@@ -308,7 +308,9 @@
     .workout-card:focus-visible,#volume-chart button:focus-visible{outline:2px solid white;outline-offset:2px}
     /* Paywall is independent of page navigation and responsive layout. */
     #plan-page[hidden],#validator-page[hidden],#billing-locked-note[hidden],#lc-dialog [hidden],#plan-setup [hidden]{display:none!important}
-    #header-actions[data-locked="true"] #header-countdown,#header-actions[data-locked="true"] #validator-nav,#header-actions[data-locked="true"] #plan-setup-open,#header-actions[data-locked="true"] #btn-export,#header-actions[data-locked="true"] #header-import,#header-actions[data-locked="true"] #btn-reset-all{display:none!important}
+    #site-header [hidden],#lc-banner[hidden],#billing-banner[hidden]{display:none!important}
+    #header-actions[data-locked="true"] #plan-nav,#header-actions[data-locked="true"] #plan-setup-open,#header-actions[data-locked="true"] #lc-manage{display:none!important}
+    #header-actions[data-guest="true"] #plan-nav:not([aria-current="false"]),#header-actions[data-has-plan="true"] #plan-setup-open{display:none!important}
     #btn-export:disabled,#setup-backup:disabled{opacity:.45;cursor:not-allowed}
     #legacy-race-link[hidden],#header-countdown[hidden],#guest-welcome[hidden],#guest-demo-note[hidden],#guest-demo-label[hidden]{display:none!important}
     #guest-welcome{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(270px,.65fr);gap:clamp(20px,3vw,40px);align-items:center;margin-bottom:14px;padding:clamp(22px,3vw,44px);border:1px solid rgba(255,66,60,.32);border-radius:20px;background:radial-gradient(ellipse at 85% 0%,rgba(225,6,0,.13),transparent 65%),#101015}
@@ -371,18 +373,31 @@
       .mobile-only{display:block!important}
       .desktop-only,#planner-day-headers{display:none!important}
       #site-header{position:relative;backdrop-filter:none}
-      #header-inner{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;padding:10px 12px}
+      #header-inner{padding:10px 12px;gap:8px;grid-template-columns:minmax(0,1fr) auto}
       #header-brand{min-width:0;gap:8px}
       #header-brand>div:first-child{width:34px;height:34px;flex-shrink:0}
       #header-brand>div:last-child{min-width:0}
       #header-brand a{font-size:10px;overflow-wrap:anywhere}
-      #plan-header-dates{line-height:1.35;overflow-wrap:anywhere}
-      #mobile-menu-toggle{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 11px}
-      #header-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-      #header-actions>*{display:none;min-width:0;overflow-wrap:anywhere}
-      #header-actions #plan-setup-open,#header-actions #account-open{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;font-size:13px;padding:8px 6px}
-      #header-actions[data-expanded="true"]>*{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:8px}
-      #header-actions[data-expanded="true"] #header-countdown,#header-actions[data-expanded="true"] #validator-nav{grid-column:1/-1}
+      #plan-header-dates{line-height:1.35;overflow-wrap:normal}
+      #header-actions{grid-column:1/-1;grid-row:2;display:flex;gap:6px;min-width:0}
+      #header-actions>.nav-action{flex:1 1 0;min-width:0;min-height:44px;font-size:13px;padding:8px 6px}
+      #header-utilities{grid-column:2;grid-row:1}
+      #header-more{position:static;grid-column:1/-1;grid-row:3;width:100%;max-width:none;box-shadow:none}
+      #plan-setup-open{flex:1.1 1 0!important}
+      #lc-dialog,#plan-setup,#account-dialog{width:min(calc(100vw - 20px),560px)!important;max-height:calc(100dvh - 24px)!important;margin:auto!important;padding:16px!important}
+      #lc-dialog button{min-height:44px}
+      #lc-dialog input,#lc-dialog select{font-size:16px;min-width:0;max-width:100%}
+      #lc-banner{padding:14px}
+      #lc-banner-action{width:100%;min-height:48px}
+      #lc-banner-billing{min-height:44px;text-align:left}
+      #current-week-jump{width:100%;min-height:46px}
+      #plan-overview-copy{display:none}
+      #guest-welcome:not([hidden])~#plan-demo-section #plan-overview-copy{display:block}
+      #billing-banner{padding-inline:12px}
+      #billing-banner>div{display:block;padding:12px}
+      #billing-banner>div>div:nth-child(2){margin-top:10px}
+      #billing-banner button{flex:1 1 140px;min-width:0;min-height:44px}
+      #billing-country-wrap select{width:100%;max-width:100%;min-height:44px;font-size:16px}
       #plan-page,#validator-page{padding-inline:12px;padding-top:16px;min-width:0}
       #plan-hero-title{font-size:clamp(28px,7vw,40px);line-height:1.05;overflow-wrap:anywhere}
       #plan-kpis{gap:8px}
@@ -413,7 +428,7 @@
       .week-row{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;padding:0!important;border:0!important;background:transparent!important;min-width:0}
       .week-row[data-mobile-selected="false"]{display:none!important}
       .week-row>*{min-width:0}
-      .week-days{display:grid;grid-column:1/-1;grid-row:1;grid-auto-flow:column;grid-auto-columns:clamp(94px,27vw,122px);gap:5px;align-items:stretch;min-width:0;width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;padding:1px 1px 8px;scroll-padding-inline:1px;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#55555e #141419}
+      .week-days{display:grid;grid-column:1/-1;grid-row:1;grid-auto-flow:column;grid-auto-columns:clamp(110px,31vw,144px);gap:5px;align-items:stretch;min-width:0;width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;padding:1px 1px 8px;scroll-padding-inline:1px;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#55555e #141419}
       .week-row .sticky-week-col{position:static!important;grid-column:1;grid-row:2;padding:9px;min-width:0;justify-content:flex-start;gap:8px}
       .week-row .sticky-week-col .font-display,.week-queue .font-display{overflow-wrap:anywhere}
       .week-validator{margin-top:0!important}
@@ -429,18 +444,20 @@
       .week-queue .queue-hint{font-size:11px}
       .day-cell{display:flex!important;flex-direction:column;align-items:stretch;gap:4px;min-height:100px;padding:4px;min-width:0;scroll-snap-align:start;border-radius:9px}
       .mobile-day-heading{display:flex!important;flex-direction:column;gap:1px;min-width:0;line-height:1.2;color:white;padding:5px 2px 6px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
-      .mobile-day-heading strong{font-size:12px;font-weight:700}
+      .mobile-day-heading strong{font-size:13px;font-weight:700}
+      .day-cell[data-today="true"]{border:1px solid #f5484277;background:#1f1518}
+      .day-cell[data-today="true"] .mobile-day-heading strong{color:#ff9797}
       .mobile-day-heading small,.mobile-day-heading .mobile-day-volume{font-size:10px;color:var(--text-sec)}
       .day-cell>.workout-card,.day-cell>.rest-placeholder,.day-cell>.locked-label{min-width:0}
       .day-cell>.rest-placeholder{min-height:44px;font-size:10px;line-height:1.25}
       .day-cell.locked-cell{align-items:stretch;justify-content:flex-start}
       .day-cell .locked-label{line-height:1.3;padding:6px 2px;text-align:center;overflow-wrap:anywhere}
       .workout-card{min-height:44px;padding:5px 4px;cursor:pointer!important;user-select:none;touch-action:manipulation;border-radius:7px}
-      .workout-card .card-title{font-size:11px;line-height:1.2;overflow-wrap:anywhere;gap:3px}
+      .workout-card .card-title{font-size:12px;line-height:1.25;overflow-wrap:anywhere;gap:3px}
       .workout-card .card-title>span:first-child{flex-shrink:0;margin-top:1px}
       .workout-card .card-title svg{width:12px;height:12px}
       .workout-card .card-title>span:last-child{min-width:0}
-      .workout-card .workout-time{font-size:10px;gap:2px}
+      .workout-card .workout-time{font-size:11px;gap:3px}
       .workout-card .card-meta{flex-wrap:wrap;gap:2px 3px;margin-bottom:3px}
       .workout-card .card-meta>span:first-child{font-size:8px;padding:2px 3px;letter-spacing:0;line-height:1.15;max-width:100%;overflow-wrap:anywhere}
       .workout-card .workout-done-mark svg{width:11px;height:11px}
@@ -493,8 +510,69 @@
 #language-dialog::backdrop{background:#000b;backdrop-filter:blur(4px)}
 #language-dialog button{width:100%;display:block;padding:14px;border:1px solid #ffffff35;background:#24242b;color:white;border-radius:10px;font-weight:700;text-align:left;margin-top:10px;min-height:48px}
 #language-dialog button:hover{border-color:#ff625d;background:#312020}
-#header-utilities{display:flex;align-items:center;gap:6px;flex-shrink:0}
-@media(max-width:1023px){#header-utilities .sc-languages button{min-height:36px;padding:6px 8px}#header-utilities{gap:4px}#header-inner{column-gap:5px}}
+#header-inner{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;position:relative;padding-inline:clamp(12px,2vw,24px)}
+#header-brand{min-width:0}
+#header-brand>div:first-child{flex-shrink:0}
+#header-brand>div:last-child{min-width:0}
+#plan-header-dates{font-size:11px;line-height:1.35;color:#a1a1aa;margin-top:3px}
+#header-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:8px}
+#header-utilities{display:flex;align-items:center;gap:6px;flex-shrink:0;grid-column:3;grid-row:1}
+#header-actions .nav-action,#mobile-menu-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #ffffff24;background:#17171d;border-radius:10px;color:#f5f5f5;text-align:center;padding:9px 13px;font:700 13px/1.2 Inter,system-ui,sans-serif;min-height:44px;white-space:normal}
+#header-actions .nav-action:hover,#mobile-menu-toggle:hover{border-color:#ffffff55;background:#24242b}
+#header-actions .nav-action[aria-current="page"]{background:#24242b;border-color:#ffffff40}
+#header-actions #lc-manage{border-color:#f5484260;background:#e1060019}
+#header-actions #account-open[data-sync]:not([data-sync=""])::after{content:"";width:7px;height:7px;border-radius:50%;background:#a1a1aa;flex:none}
+#header-actions #account-open[data-sync="saved"]::after{background:#86efac}
+#header-actions #account-open[data-sync="error"]::after{background:#f87171}
+#header-actions #account-open[data-sync="pending"]::after{background:#fbbf24}
+#mobile-menu-toggle[aria-expanded="true"]{border-color:#f54842;background:#24242b}
+#header-more{position:absolute;top:calc(100% + 6px);right:12px;z-index:45;width:min(320px,calc(100vw - 24px));padding:10px;display:grid;gap:5px;border:1px solid #ffffff2b;border-radius:14px;background:#17171d;box-shadow:0 12px 40px #000b}
+#header-more .menu-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 12px;border-radius:9px;border:1px solid transparent;text-align:left;color:#f4f4f5;font-weight:650;font-size:14px;line-height:1.35;min-height:44px}
+#header-more .menu-item:hover{background:#292930;border-color:#ffffff18}
+#header-more .menu-danger{color:#fca5a5}
+#header-more .menu-language{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px 2px;border-top:1px solid #ffffff1a;font-size:13px;color:#d4d4d8}
+#header-more .sc-languages button{min-height:40px;padding:7px 12px}
+#site-header button:focus-visible,#site-header a:focus-visible,#lc-dialog button:focus-visible,#current-week-jump:focus-visible{outline:2px solid white;outline-offset:2px}
+#billing-more{position:relative;min-width:0}
+#billing-more>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:13px;font-weight:650;color:#d4d4d8;padding:8px 10px;border:1px solid #ffffff24;border-radius:9px}
+#billing-more>summary::after{content:"▾";margin-left:7px}
+#billing-more>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#billing-banner[data-locked="true"] #billing-more>summary{border-color:#ffffff30}
+@media(min-width:1024px){#billing-banner[data-locked="false"] #billing-more>div{position:absolute;right:0;top:100%;width:260px;padding:10px;display:grid;background:#17171d;border:1px solid #ffffff30;border-radius:10px;z-index:35;box-shadow:0 12px 30px #000b}}
+@media(max-width:1023px){#billing-more{flex:1 1 190px}#billing-more>summary{justify-content:center;text-align:center}#billing-more>div>*{width:100%}}
+#lc-dialog::backdrop{background:#000b;backdrop-filter:blur(3px)}
+#lc-dialog .lc-action{display:block;width:100%;border:1px solid #ffffff24;border-radius:10px;background:#1c1c22;text-align:left;padding:13px;color:white;font-size:15px;line-height:1.35}
+#lc-dialog .lc-action:hover:not(:disabled){background:#292930;border-color:#ffffff50}
+#lc-dialog .lc-action:disabled{opacity:.55}
+#lc-dialog .lc-action strong{display:block;font-weight:700}
+#lc-dialog .lc-action small{display:block;font-size:12px;color:#b9b9c3;margin-top:4px;line-height:1.45}
+#lc-dialog .lc-action-danger strong{color:#fca5a5}
+#lc-dialog .lc-back{border:1px solid #ffffff24;border-radius:9px;padding:10px 13px;min-height:44px;font-size:13px;font-weight:650}
+#lc-dialog select,#lc-dialog input{color-scheme:dark;max-width:100%}
+#lc-dialog #lc-history-list summary{cursor:pointer;min-height:32px;overflow-wrap:anywhere}
+#lc-dialog #lc-history-list li{overflow-wrap:anywhere}
+#lc-dialog #lc-history-list details{min-width:0}
+#current-week-jump{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;border:1px solid #f5484260;background:#e1060024;border-radius:10px;font-size:14px;font-weight:700;min-height:44px}
+#current-week-jump:hover{background:#b91c1c}
+#current-week-jump[hidden],#plan-overview-copy[hidden],#header-countdown[hidden]{display:none!important}
+#header-countdown{display:inline-flex;align-items:center;gap:7px;margin:0 0 10px}
+#account-dialog .account-advanced{border-top:1px solid #ffffff24;padding-top:12px;margin-top:16px}
+#account-dialog .account-advanced>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
+#account-dialog .account-advanced>summary::before{content:"›";font-size:22px;color:#a1a1aa;line-height:1}
+#account-dialog .account-advanced[open]>summary::before{transform:rotate(90deg)}
+@media(max-width:1023px){
+ #header-inner{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 12px}
+ #header-utilities{grid-column:2;grid-row:1}
+ #header-actions{grid-column:1/-1;grid-row:2;gap:6px}
+ #header-actions .nav-action{flex:1 1 0;min-width:0;padding:8px 6px}
+ #header-more{position:static;grid-column:1/-1;grid-row:3;width:100%;box-shadow:none}
+ #header-brand .font-display{font-size:21px}
+ #header-brand #legacy-race-link{font-size:10px}
+ #header-brand .leading-none{overflow-wrap:anywhere}
+ #mobile-menu-toggle{padding:8px 11px}
+ #plan-header-dates{max-width:100%;font-size:10px}
+ #lc-banner #lc-banner-action{min-height:48px}
+}
 </style>
 <dialog id="language-dialog" aria-labelledby="language-dialog-title" data-no-i18n>
   <h2 id="language-dialog-title" class="font-display text-3xl font-bold mb-1">Choose your language</h2>
@@ -523,47 +601,26 @@
         </div>
       </div>
 
-      <div id="header-utilities"><div class="sc-languages" role="group" aria-label="Language / Jazyk" data-no-i18n>
-        <button type="button" data-language="cs" lang="cs" aria-label="Čeština" aria-pressed="false">CZ</button><button type="button" data-language="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
-      </div><button id="mobile-menu-toggle" class="mobile-only rounded-lg border border-white/15 bg-doksy-panel text-sm font-bold text-white" type="button" aria-expanded="false" aria-controls="header-actions">
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg> Menu
-      </button></div>
-      <!-- Pravá část: Odpočet + Akce -->
-      <div id="header-actions" data-guest="true" class="flex flex-wrap items-center gap-2 sm:gap-3">
-        <div id="header-countdown" hidden class="flex items-center gap-2 rounded-lg border border-doksy-red/40 bg-doksy-red/10 px-3 py-1.5">
-          <span class="h-2 w-2 rounded-full bg-doksy-redBright animate-pulse"></span>
-          <span id="countdown-label" class="text-xs font-medium text-doksy-secondary">Do závodu:</span>
-          <span id="countdown-text" class="font-display text-lg font-bold leading-none text-white">-- dní</span>
-        </div>
-
-        <a id="validator-nav" href="#validator" class="rounded-lg border border-white/15 bg-doksy-panel px-3 py-1.5 text-xs font-semibold text-doksy-secondary transition hover:border-doksy-red/60 hover:text-white">Rozšířené nastavení validátoru</a>
-        <button id="lc-manage" hidden type="button" class="rounded-lg border border-white/20 px-3 py-2 text-xs font-bold">Správa plánu</button>
-        <button id="plan-setup-open" type="button" class="rounded-lg border border-doksy-red/50 bg-doksy-red/15 px-3 py-1.5 text-xs font-bold text-white">Vytvořit účet</button>
-        <button id="account-open" type="button" class="rounded-lg border border-doksy-red/50 bg-doksy-red/15 px-3 py-1.5 text-xs font-bold text-white">Přihlásit se</button>
-        <button
-          id="btn-export" disabled
-          type="button"
-          class="rounded-lg border border-white/12 bg-doksy-panel px-2.5 py-1.5 text-xs font-medium text-doksy-secondary transition hover:border-white/30 hover:text-white"
-          title="Exportovat celý plán a splnění do JSON souboru"
-        >
-          Export JSON
-        </button>
-        <label id="header-import"
-          class="cursor-pointer rounded-lg border border-white/12 bg-doksy-panel px-2.5 py-1.5 text-xs font-medium text-doksy-secondary transition hover:border-white/30 hover:text-white"
-          title="Importovat dříve uložený JSON"
-        >
-          Import JSON
-          <input id="input-import" type="file" accept=".json,application/json" class="hidden" />
-        </label>
-        <button
-          id="btn-reset-all"
-          type="button"
-          class="rounded-lg border border-white/12 bg-doksy-panel px-2.5 py-1.5 text-xs font-medium text-red-400 transition hover:border-doksy-red/60 hover:bg-doksy-red/15 hover:text-white"
-          title="Obnovit doporučené rozložení plánu"
-        >
-          Reset
+      <nav id="header-actions" data-guest="true" data-has-plan="false" aria-label="Hlavní navigace">
+        <a id="plan-nav" href="#plan" class="nav-action" aria-current="page">Můj plán</a>
+        <button id="lc-manage" hidden type="button" class="nav-action">Správa plánu</button>
+        <button id="plan-setup-open" type="button" class="nav-action">Vytvořit účet</button>
+        <button id="account-open" type="button" class="nav-action">Přihlásit se</button>
+      </nav>
+      <div id="header-utilities">
+        <button id="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="header-more">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg> Menu
         </button>
       </div>
+      <nav id="header-more" hidden aria-label="Další nastavení">
+        <a id="validator-nav" href="#validator" class="menu-item">Rozšířené nastavení validátoru</a>
+        <button id="btn-reset-all" type="button" class="menu-item menu-danger">Obnovit výchozí rozpis</button>
+        <div class="menu-language"><span>Jazyk</span><div class="sc-languages" role="group" aria-label="Language / Jazyk" data-no-i18n>
+          <button type="button" data-language="cs" lang="cs" aria-label="Čeština" aria-pressed="false">CZ</button><button type="button" data-language="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
+        </div></div>
+      </nav>
+      <!-- Existing backup handlers are accessed through the account dialog. -->
+      <div hidden><button id="btn-export" disabled type="button">Export JSON</button><input id="input-import" type="file" accept=".json,application/json" /></div>
     </div>
   </header>
 
@@ -578,8 +635,10 @@
         <button id="billing-monthly" hidden type="button" class="rounded-lg bg-white px-4 py-3 text-sm font-bold text-black">299 Kč / měsíc</button>
         <button id="billing-yearly" hidden type="button" class="rounded-lg border border-white/25 px-4 py-3 text-sm font-bold text-white">2 990 Kč / rok</button>
         <button id="billing-portal" hidden type="button" class="rounded-lg border border-white/25 px-4 py-3 text-sm font-bold text-white">Správa předplatného</button>
+        <details id="billing-more" class="billing-more"><summary>Další možnosti předplatného</summary><div>
         <button id="billing-withdrawal" type="button" class="rounded-lg border border-white/20 px-4 py-3 text-sm font-semibold">Odstoupit od smlouvy</button>
         <button id="billing-retry" type="button" class="rounded-lg border border-white/20 px-4 py-3 text-sm font-semibold">Ověřit stav</button>
+        </div></details>
       </div>
       <div id="billing-country-wrap" hidden class="w-full"><label for="billing-country" class="block mb-1 text-sm font-semibold">Fakturační země</label><select id="billing-country" class="rounded-lg border border-white/25 bg-[#16161d] px-3 py-2 text-sm text-white"><option value="">Vyber zemi fakturace</option><option value="CZ">Česká republika</option><option value="SK">Slovensko</option><option value="US">Spojené státy</option><option value="GB">Spojené království</option><option value="AF">Afghánistán</option><option value="AX">Ålandy</option><option value="AL">Albánie</option><option value="DZ">Alžírsko</option><option value="AS">Americká Samoa</option><option value="VI">Americké Panenské ostrovy</option><option value="AD">Andorra</option><option value="AO">Angola</option><option value="AI">Anguilla</option><option value="AQ">Antarktida</option><option value="AG">Antigua a Barbuda</option><option value="AR">Argentina</option><option value="AM">Arménie</option><option value="AW">Aruba</option><option value="AU">Austrálie</option><option value="AZ">Ázerbájdžán</option><option value="BS">Bahamy</option><option value="BH">Bahrajn</option><option value="BD">Bangladéš</option><option value="BB">Barbados</option><option value="BE">Belgie</option><option value="BZ">Belize</option><option value="BY">Bělorusko</option><option value="BJ">Benin</option><option value="BM">Bermudy</option><option value="BT">Bhútán</option><option value="BO">Bolívie</option><option value="BA">Bosna a Hercegovina</option><option value="BW">Botswana</option><option value="BV">Bouvetův ostrov</option><option value="BR">Brazílie</option><option value="IO">Britské indickooceánské území</option><option value="VG">Britské Panenské ostrovy</option><option value="BN">Brunej</option><option value="BG">Bulharsko</option><option value="BF">Burkina Faso</option><option value="BI">Burundi</option><option value="CK">Cookovy ostrovy</option><option value="CW">Curaçao</option><option value="TD">Čad</option><option value="ME">Černá Hora</option><option value="DK">Dánsko</option><option value="DM">Dominika</option><option value="DO">Dominikánská republika</option><option value="DJ">Džibutsko</option><option value="EG">Egypt</option><option value="EC">Ekvádor</option><option value="ER">Eritrea</option><option value="EE">Estonsko</option><option value="SZ">Eswatini</option><option value="ET">Etiopie</option><option value="FO">Faerské ostrovy</option><option value="FK">Falklandské ostrovy</option><option value="FJ">Fidži</option><option value="PH">Filipíny</option><option value="FI">Finsko</option><option value="FR">Francie</option><option value="GF">Francouzská Guyana</option><option value="TF">Francouzská jižní území</option><option value="PF">Francouzská Polynésie</option><option value="GA">Gabon</option><option value="GM">Gambie</option><option value="GH">Ghana</option><option value="GI">Gibraltar</option><option value="GD">Grenada</option><option value="GL">Grónsko</option><option value="GE">Gruzie</option><option value="GP">Guadeloupe</option><option value="GU">Guam</option><option value="GT">Guatemala</option><option value="GG">Guernsey</option><option value="GN">Guinea</option><option value="GW">Guinea-Bissau</option><option value="GY">Guyana</option><option value="HT">Haiti</option><option value="HM">Heardův ostrov a McDonaldovy ostrovy</option><option value="HN">Honduras</option><option value="HK">Hongkong – ZAO Číny</option><option value="CL">Chile</option><option value="HR">Chorvatsko</option><option value="IN">Indie</option><option value="ID">Indonésie</option><option value="IQ">Irák</option><option value="IE">Irsko</option><option value="IS">Island</option><option value="IT">Itálie</option><option value="IL">Izrael</option><option value="JM">Jamajka</option><option value="JP">Japonsko</option><option value="YE">Jemen</option><option value="JE">Jersey</option><option value="ZA">Jihoafrická republika</option><option value="GS">Jižní Georgie a Jižní Sandwichovy ostrovy</option><option value="KR">Jižní Korea</option><option value="SS">Jižní Súdán</option><option value="JO">Jordánsko</option><option value="KY">Kajmanské ostrovy</option><option value="KH">Kambodža</option><option value="CM">Kamerun</option><option value="CA">Kanada</option><option value="CV">Kapverdy</option><option value="BQ">Karibské Nizozemsko</option><option value="QA">Katar</option><option value="KZ">Kazachstán</option><option value="KE">Keňa</option><option value="KI">Kiribati</option><option value="CC">Kokosové ostrovy</option><option value="CO">Kolumbie</option><option value="KM">Komory</option><option value="CG">Kongo – Brazzaville</option><option value="CD">Kongo – Kinshasa</option><option value="CR">Kostarika</option><option value="KW">Kuvajt</option><option value="CY">Kypr</option><option value="KG">Kyrgyzstán</option><option value="LA">Laos</option><option value="LS">Lesotho</option><option value="LB">Libanon</option><option value="LR">Libérie</option><option value="LY">Libye</option><option value="LI">Lichtenštejnsko</option><option value="LT">Litva</option><option value="LV">Lotyšsko</option><option value="LU">Lucembursko</option><option value="MO">Macao – ZAO Číny</option><option value="MG">Madagaskar</option><option value="HU">Maďarsko</option><option value="MY">Malajsie</option><option value="MW">Malawi</option><option value="MV">Maledivy</option><option value="ML">Mali</option><option value="MT">Malta</option><option value="MA">Maroko</option><option value="MH">Marshallovy ostrovy</option><option value="MQ">Martinik</option><option value="MU">Mauricius</option><option value="MR">Mauritánie</option><option value="YT">Mayotte</option><option value="UM">Menší odlehlé ostrovy USA</option><option value="MX">Mexiko</option><option value="FM">Mikronésie</option><option value="MD">Moldavsko</option><option value="MC">Monako</option><option value="MN">Mongolsko</option><option value="MS">Montserrat</option><option value="MZ">Mosambik</option><option value="MM">Myanmar (Barma)</option><option value="NA">Namibie</option><option value="NR">Nauru</option><option value="DE">Německo</option><option value="NP">Nepál</option><option value="NE">Niger</option><option value="NG">Nigérie</option><option value="NI">Nikaragua</option><option value="NU">Niue</option><option value="NL">Nizozemsko</option><option value="NF">Norfolk</option><option value="NO">Norsko</option><option value="NC">Nová Kaledonie</option><option value="NZ">Nový Zéland</option><option value="OM">Omán</option><option value="IM">Ostrov Man</option><option value="PK">Pákistán</option><option value="PW">Palau</option><option value="PS">Palestinská území</option><option value="PA">Panama</option><option value="PG">Papua-Nová Guinea</option><option value="PY">Paraguay</option><option value="PE">Peru</option><option value="PN">Pitcairnovy ostrovy</option><option value="CI">Pobřeží slonoviny</option><option value="PL">Polsko</option><option value="PR">Portoriko</option><option value="PT">Portugalsko</option><option value="AT">Rakousko</option><option value="RE">Réunion</option><option value="GQ">Rovníková Guinea</option><option value="RO">Rumunsko</option><option value="RW">Rwanda</option><option value="GR">Řecko</option><option value="PM">Saint-Pierre a Miquelon</option><option value="SV">Salvador</option><option value="WS">Samoa</option><option value="SM">San Marino</option><option value="SA">Saúdská Arábie</option><option value="SN">Senegal</option><option value="MK">Severní Makedonie</option><option value="MP">Severní Mariany</option><option value="SC">Seychely</option><option value="SL">Sierra Leone</option><option value="SG">Singapur</option><option value="SI">Slovinsko</option><option value="SO">Somálsko</option><option value="AE">Spojené arabské emiráty</option><option value="RS">Srbsko</option><option value="LK">Srí Lanka</option><option value="CF">Středoafrická republika</option><option value="SD">Súdán</option><option value="SR">Surinam</option><option value="SH">Svatá Helena</option><option value="LC">Svatá Lucie</option><option value="BL">Svatý Bartoloměj</option><option value="KN">Svatý Kryštof a Nevis</option><option value="MF">Svatý Martin (Francie)</option><option value="SX">Svatý Martin (Nizozemsko)</option><option value="ST">Svatý Tomáš a Princův ostrov</option><option value="VC">Svatý Vincenc a Grenadiny</option><option value="SB">Šalamounovy ostrovy</option><option value="ES">Španělsko</option><option value="SJ">Špicberky a Jan Mayen</option><option value="SE">Švédsko</option><option value="CH">Švýcarsko</option><option value="TJ">Tádžikistán</option><option value="TZ">Tanzanie</option><option value="TH">Thajsko</option><option value="TW">Tchaj-wan</option><option value="TG">Togo</option><option value="TK">Tokelau</option><option value="TO">Tonga</option><option value="TT">Trinidad a Tobago</option><option value="TN">Tunisko</option><option value="TR">Turecko</option><option value="TM">Turkmenistán</option><option value="TC">Turks a Caicos</option><option value="TV">Tuvalu</option><option value="UG">Uganda</option><option value="UA">Ukrajina</option><option value="UY">Uruguay</option><option value="UZ">Uzbekistán</option><option value="CX">Vánoční ostrov</option><option value="VU">Vanuatu</option><option value="VA">Vatikán</option><option value="VE">Venezuela</option><option value="VN">Vietnam</option><option value="TL">Východní Timor</option><option value="WF">Wallis a Futuna</option><option value="ZM">Zambie</option><option value="EH">Západní Sahara</option><option value="ZW">Zimbabwe</option></select><div id="billing-us-state-wrap" hidden class="mt-2"><label for="billing-us-state" class="block mb-1 text-sm font-semibold">Stát (USA)</label><select id="billing-us-state" class="rounded-lg border border-white/25 bg-[#16161d] px-3 py-2 text-sm text-white"><option value="">Stát fakturační adresy</option><option value="AL">Alabama</option><option value="AK">Alaska</option><option value="AZ">Arizona</option><option value="AR">Arkansas</option><option value="CA">California</option><option value="CO">Colorado</option><option value="CT">Connecticut</option><option value="DE">Delaware</option><option value="DC">District of Columbia</option><option value="FL">Florida</option><option value="GA">Georgia</option><option value="HI">Hawaii</option><option value="ID">Idaho</option><option value="IL">Illinois</option><option value="IN">Indiana</option><option value="IA">Iowa</option><option value="KS">Kansas</option><option value="KY">Kentucky</option><option value="LA">Louisiana</option><option value="ME">Maine</option><option value="MD">Maryland</option><option value="MA">Massachusetts</option><option value="MI">Michigan</option><option value="MN">Minnesota</option><option value="MS">Mississippi</option><option value="MO">Missouri</option><option value="MT">Montana</option><option value="NE">Nebraska</option><option value="NV">Nevada</option><option value="NH">New Hampshire</option><option value="NJ">New Jersey</option><option value="NM">New Mexico</option><option value="NY">New York</option><option value="NC">North Carolina</option><option value="ND">North Dakota</option><option value="OH">Ohio</option><option value="OK">Oklahoma</option><option value="OR">Oregon</option><option value="PA">Pennsylvania</option><option value="RI">Rhode Island</option><option value="SC">South Carolina</option><option value="SD">South Dakota</option><option value="TN">Tennessee</option><option value="TX">Texas</option><option value="UT">Utah</option><option value="VT">Vermont</option><option value="VA">Virginia</option><option value="WA">Washington</option><option value="WV">West Virginia</option><option value="WI">Wisconsin</option><option value="WY">Wyoming</option></select></div><p id="billing-country-note" class="mt-1 text-xs text-doksy-secondary"></p></div>
       <p id="billing-payment-note" hidden class="w-full text-xs text-doksy-secondary">Platba se provádí bezpečně přes Stripe. Zvolený tarif se automaticky obnovuje, dokud jej nezrušíš. Při zrušení máš přístup do konce zaplaceného období.</p>
@@ -663,12 +722,15 @@
             Ukázkový tréninkový plán
           </h1>
           <p id="guest-demo-note">Toto je pouze interaktivní ukázka, ne tvůj osobní tréninkový plán. Přesuň nebo uprav trénink a sleduj plánovaný a splněný týdenní objem i doporučení validátoru. Změny v ukázce zůstávají jen v tomto prohlížeči. Vlastní plán si vytvoříš po registraci.</p>
-          <p class="mt-2 max-w-3xl text-sm leading-relaxed text-doksy-secondary">
+          <p id="plan-overview-copy" class="mt-2 max-w-3xl text-sm leading-relaxed text-doksy-secondary">
             Postaveno na <strong class="text-white">3-zónovém Seilerově modelu</strong> (polarizovaný základ → pyramidální specifika, rytmus 3:1).
             Výchozí rozpis je doporučený. <strong class="text-white">Uprav délku, složení i rozložení tréninků podle sebe</strong> — validátor průběžně kontroluje zařazené jednotky.
           </p>
         </div>
       </div>
+
+      <div id="header-countdown" hidden class="rounded-lg border border-doksy-red/40 bg-doksy-red/10 px-3 py-1.5"><span class="h-2 w-2 rounded-full bg-doksy-redBright"></span><span id="countdown-label" class="text-xs font-medium text-doksy-secondary">Do závodu:</span><span id="countdown-text" class="font-display text-lg font-bold leading-none text-white">-- dní</span></div>
+      <div class="mb-4"><button id="current-week-jump" type="button" hidden>Aktuální týden <span aria-hidden="true">↓</span></button></div>
 
       <!-- 4 KPI karty -->
       <div id="plan-kpis" class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -3148,7 +3210,10 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       document.getElementById('guest-demo-note').hidden=!guest;
       document.getElementById('guest-demo-note').textContent=settings?'Toto je zkušební režim bez účtu. Změny v tomto plánu zůstávají pouze v tomto prohlížeči. Vytvoř si účet nebo se přihlas a pokračuj s vlastním uloženým plánem.':'Toto je pouze interaktivní ukázka, ne tvůj osobní tréninkový plán. Přesuň nebo uprav trénink a sleduj plánovaný a splněný týdenní objem i doporučení validátoru. Změny v ukázce zůstávají jen v tomto prohlížeči. Vlastní plán si vytvoříš po registraci.';
       document.getElementById('header-actions').dataset.guest=String(guest);
-      if(guest)document.getElementById('account-open').textContent='Přihlásit se';
+      document.getElementById('header-actions').dataset.hasPlan=String(!guest&&!!lcBaseSettings());
+      document.getElementById('plan-nav').textContent=guest?'Ukázkový plán':'Můj plán';
+      document.getElementById('current-week-jump').hidden=guest||!lcBaseSettings();
+      if(guest){document.getElementById('account-open').textContent='Přihlásit se';document.getElementById('account-open').dataset.sync='';}
       const demo=!settings&&!legacy,goal=settings?.targetDate||(legacy?'2027-05-16':null),race=settings?settings.mode==='race':legacy;
       const link=document.getElementById('legacy-race-link');
       link.hidden=!legacy;
@@ -3324,7 +3389,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     function setMobileMenu(open){
       const toggle=document.getElementById('mobile-menu-toggle');
       toggle.setAttribute('aria-expanded',String(open));
-      document.getElementById('header-actions').dataset.expanded=String(open);
+      document.getElementById('header-more').hidden=!open;
     }
     function renderVolumeChart() {
       const container = document.getElementById('volume-chart');
@@ -3557,6 +3622,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
           cell.dataset.day = d;
           const dayWorkouts = week.workouts.filter((x) => x.day === d);
           const heading=mobileDayLabel(week,d,dayWorkouts);
+          if(state.accountSignedIn&&lcBaseSettings()&&lcAdd(lcMonday(lcWeekDates(week).dateStart),d)===lcToday()){cell.dataset.today='true';heading.setAttribute('aria-current','date');}
 
           if (locked.includes(d)) {
             cell.className = 'day-cell locked-cell';
@@ -3629,7 +3695,11 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
         row.appendChild(days);
         row.appendChild(queue);
         container.appendChild(row);
-        if(mobileView()&&week.num===selectedMobile)days.scrollLeft=mobileDayScroll.get(week.num)||0;
+        if(mobileView()&&week.num===selectedMobile){
+          const saved=mobileDayScroll.get(week.num),todayCell=cells.find(c=>c.dataset.today==='true');
+          if(saved!=null)days.scrollLeft=saved;
+          else if(todayCell?.getBoundingClientRect){days.scrollLeft=Math.max(0,todayCell.getBoundingClientRect().left-days.getBoundingClientRect().left);mobileDayScroll.set(week.num,days.scrollLeft);}
+        }
       }
       refreshMobileWeekNav();
     }
@@ -4135,10 +4205,10 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const visible=window.selfcoachCanViewPlan?.()!==false;
       document.getElementById('plan-page').hidden=!visible||advanced;
       document.getElementById('validator-page').hidden=!visible||!advanced;
+      document.getElementById('plan-nav').setAttribute('aria-current',advanced?'false':'page');
       if(!visible)return;
       const nav=document.getElementById('validator-nav');
-      nav.href=advanced?'#plan':'#validator';
-      nav.textContent=advanced?'Tréninkový plán':'Rozšířené nastavení validátoru';
+      nav.setAttribute('aria-current',advanced?'page':'false');
       document.title=advanced?'Rozšířené nastavení validátoru | selfcoach':'Selfcoach – osobní tréninkový plán';
       if(volume)requestAnimationFrame(()=>document.getElementById('validator-volume').scrollIntoView({block:'start'}));
       else window.scrollTo(0,0);
@@ -4149,6 +4219,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     const lcEl=id=>document.getElementById(id);
     function lcOpen(view){
       if(!lcCanManage())return;
+      setMobileMenu(false);lcEl('lc-back').hidden=view==='menu';
       lcDialogEpoch=window.selfcoachAccountIdentity?.();lcPreview=null;lcPreparedDay=null;
       for(const x of ['menu','pause','finish','resume','history'])lcEl('lc-'+x).hidden=x!==view;
       lcEl('lc-error').textContent='';lcEl('lc-preview').textContent='';lcEl('lc-commit').hidden=true;
@@ -4157,6 +4228,8 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
         const blocked=lcRestartBlocked();
         lcEl('lc-menu-pause').hidden=!!state.life.pause;lcEl('lc-menu-finish').hidden=!!state.life.pause||lcBaseSettings().targetDate>lcToday();
         lcEl('lc-menu-restart').disabled=blocked;lcEl('lc-restart-note').hidden=!blocked;
+        lcEl('lc-menu-resume').hidden=!state.life.pause;lcEl('lc-menu-resume').disabled=!!state.life.pause?.recoveryUntil&&lcToday()<state.life.pause.recoveryUntil;
+        lcEl('lc-menu-reset').disabled=blocked;lcEl('lc-advanced').open=false;
       }
       if(view==='pause')lcEl('lc-pause-billing-note').hidden=window.selfcoachCanExportPlan?.()!==true;
       if(view==='resume'&&state.life.pause)lcPrepareResume();
@@ -4251,7 +4324,9 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const old=lcBaseSettings(),available=state.accountSignedIn&&!!old&&window.selfcoachCanViewPlan?.()!==false,pause=state.life?.pause,gate=lcGateDue(),ended=available&&old.targetDate<lcToday()&&!pause;
       manage.hidden=!available;el.hidden=!available||!pause&&!gate&&!ended;
       const hide=available&&(!!pause||gate);lcEl('plan-demo-section').style.display=hide?'none':'';
-      lcEl('validator-nav').style.display=hide?'none':'';lcEl('plan-setup-open').style.display=available&&lcRestartBlocked()?'none':'';
+      const locked=state.accountSignedIn&&window.selfcoachCanViewPlan?.()===false;
+      lcEl('validator-nav').hidden=hide||locked;lcEl('btn-reset-all').hidden=state.accountSignedIn||locked;
+      lcEl('plan-setup-open').style.display=available&&lcRestartBlocked()?'none':'';
       if(!available)return;
       const title=lcEl('lc-banner-title'),desc=lcEl('lc-banner-detail'),button=lcEl('lc-banner-action'),cancel=lcEl('lc-banner-billing');cancel.hidden=!pause||window.selfcoachCanExportPlan?.()!==true;lcEl('lc-subscription-note').hidden=cancel.hidden;
       if(pause){const days=Math.max(0,lcDiff(pause.start,lcToday()));title.textContent=pause.kind==='postrace'?(lcToday()<pause.recoveryUntil?'Regenerace po závodě':'Regenerace dokončena – posezonní volno'):pause.kind==='offseason'?'Posezonní volno':'Plán přerušen';desc.textContent=days+' dní · '+(pause.recoveryUntil?'Doporučená regenerace do '+dateCZ(pause.recoveryUntil)+'. Dopřej si odpočinek, bez strukturované intenzity. ':'')+'Až budeš připraven na lehkou zátěž, zahaj postupný návrat. Vynechané tréninky nedoháníš.';button.textContent='Zahájit postupný návrat';button.disabled=!!pause.recoveryUntil&&lcToday()<pause.recoveryUntil;button.onclick=()=>lcOpen('resume');}
@@ -4259,7 +4334,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       else if(ended){title.textContent='Cílové období skončilo';desc.textContent='Potvrď výsledek a naplánuj regeneraci nebo další přípravu.';button.textContent='Dokončit plán';button.disabled=false;button.onclick=()=>lcOpen('finish');}
     }
     function lcBind(){
-      const el=lcEl;el('lc-manage').onclick=()=>lcOpen('menu');el('lc-close').onclick=()=>el('lc-dialog').close();el('lc-menu-pause').onclick=()=>lcOpen('pause');el('lc-menu-restart').onclick=()=>{if(!lcGuard()||lcRestartBlocked())return;el('lc-dialog').close();openPlanSetup(false);};el('lc-menu-finish').onclick=()=>lcOpen('finish');el('lc-menu-history').onclick=()=>lcOpen('history');
+      const el=lcEl;el('lc-manage').onclick=()=>lcOpen('menu');el('lc-close').onclick=()=>el('lc-dialog').close();el('lc-back').onclick=()=>lcOpen('menu');el('lc-menu-resume').onclick=()=>{if(state.life.pause&&(!state.life.pause.recoveryUntil||lcToday()>=state.life.pause.recoveryUntil))lcOpen('resume');};el('lc-menu-reset').onclick=()=>{if(lcRestartBlocked()||!lcGuard())return;el('lc-dialog').close();el('btn-reset-all').click();};el('lc-menu-pause').onclick=()=>lcOpen('pause');el('lc-menu-restart').onclick=()=>{if(!lcGuard()||lcRestartBlocked())return;el('lc-dialog').close();openPlanSetup(false);};el('lc-menu-finish').onclick=()=>lcOpen('finish');el('lc-menu-history').onclick=()=>lcOpen('history');
       el('lc-pause-confirm').onclick=()=>{if(state.life.pause)return;lcFinishPause(el('lc-reason').value);};
       el('lc-finish-race').onclick=()=>{if(!lcGuard()||state.life.pause||lcBaseSettings().mode!=='race'||lcBaseSettings().targetDate>lcToday())return;lcFinishPause('postrace',el('lc-race-category').value);};
       el('lc-finish-other').onclick=()=>{if(!lcGuard()||state.life.pause)return;lcFinishPause('offseason');};
@@ -4295,7 +4370,9 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       document.getElementById('setup-start-label').textContent=dateCZ(setupStart);
       const after=n=>new Date(Date.parse(setupStart)+n*86400000).toISOString().slice(0,10);
       g.min=after(42);g.max=after(364);
-      g.value=old?.targetDate>=g.min&&old?.targetDate<=g.max?old.targetDate:after(140);
+      const keepGoal=old?.targetDate>=g.min&&old?.targetDate<=g.max;
+      g.value=old?(keepGoal?old.targetDate:''):after(140);
+      document.getElementById('setup-date-note').hidden=!old||keepGoal;
       document.getElementById('setup-mode').value=old?.mode||'rides_peak';
       document.getElementById('setup-sport').value=activeSport();
       document.getElementById('setup-baseline').value=state.planSettings?.currentBaselineHours??'';
@@ -4337,6 +4414,11 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       el('guest-demo-link').onclick=()=>el('plan-demo-section').scrollIntoView({block:'start'});
       el('plan-setup-open').onclick=()=>{setMobileMenu(false);if(!state.accountSignedIn)openAuth('register');else openPlanSetup(false);};
       el('mobile-menu-toggle').onclick=()=>setMobileMenu(el('mobile-menu-toggle').getAttribute('aria-expanded')!=='true');
+      el('current-week-jump').onclick=()=>{if(lcReadOnly()||window.selfcoachCanViewPlan?.()===false)return;openCalendarWeek();renderAll();if(mobileView())el('week-planner').scrollIntoView({block:'start'});else scrollToCalendarWeek();};
+      el('plan-nav').onclick=()=>{setMobileMenu(false);if(location.hash==='#plan')window.scrollTo(0,0);};
+      el('validator-nav').onclick=()=>setMobileMenu(false);
+      document.addEventListener('keydown',e=>{if(e.key==='Escape'&&el('mobile-menu-toggle').getAttribute('aria-expanded')==='true'){setMobileMenu(false);el('mobile-menu-toggle').focus();}});
+      document.addEventListener('click',e=>{if(el('mobile-menu-toggle').getAttribute('aria-expanded')==='true'&&!e.target.closest?.('#site-header'))setMobileMenu(false);});
       el('mobile-week-select').onchange=()=>selectMobileWeek(el('mobile-week-select').value,true);
       el('mobile-week-prev').onclick=()=>moveMobileWeek(-1);
       el('mobile-week-next').onclick=()=>moveMobileWeek(1);
@@ -4488,7 +4570,8 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
 
       // Reset celého plánu
       document.getElementById('btn-reset-all').addEventListener('click', () => {
-        if(!requirePlanEdit())return;
+        setMobileMenu(false);
+        if(!requirePlanEdit()||lcRestartBlocked())return;
         if(!scConfirm('Obnovit celý doporučený plán? Vlastní tréninky, úpravy a splnění budou odstraněny.'))return;
         state.plan = recommendedPlan();
         state.validatorRules = {...DEFAULT_RULES};
@@ -4549,8 +4632,17 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
   </script>
 
 <dialog id="lc-dialog" style="color:#f4f4f5;background:#141417;border:1px solid #444;border-radius:16px;padding:24px;width:min(94vw,560px);max-height:90vh;overflow:auto">
- <div class="flex items-center justify-between mb-4"><h2 class="font-display font-bold text-2xl">Správa plánu</h2><button id="lc-close" type="button" class="rounded-lg border border-white/20 px-3 py-1" aria-label="Zavřít">×</button></div>
- <div id="lc-menu" class="space-y-3"><button id="lc-menu-pause" class="block w-full rounded-lg border border-white/20 p-3 text-left">Přerušit plán</button><button id="lc-menu-restart" type="button" class="block w-full rounded-lg border border-white/20 p-3 text-left disabled:opacity-40">Začít znovu</button><p id="lc-restart-note" hidden class="text-sm text-doksy-secondary">Nejdřív dokonči postupný návrat nebo ukonči přerušení.</p><button id="lc-menu-finish" class="block w-full rounded-lg border border-white/20 p-3 text-left">Dokončit plán</button><button id="lc-menu-history" class="block w-full rounded-lg border border-white/20 p-3 text-left">Historie plánů</button></div>
+ <div class="flex items-center justify-between gap-3 mb-4"><h2 class="font-display font-bold text-2xl">Správa plánu</h2><button id="lc-close" type="button" class="rounded-lg border border-white/20 px-3 py-1 min-h-11 min-w-11" aria-label="Zavřít">×</button></div>
+ <button id="lc-back" type="button" hidden class="lc-back mb-4">← Zpět do správy plánu</button>
+ <div id="lc-menu" class="space-y-2">
+   <button id="lc-menu-pause" type="button" class="lc-action"><strong>Přerušit plán</strong><small>Nemoc, zranění nebo volno. Návrat bude postupný.</small></button>
+   <button id="lc-menu-resume" type="button" hidden class="lc-action"><strong>Zahájit postupný návrat</strong><small>Přepočítat přípravu po přerušení.</small></button>
+   <button id="lc-menu-restart" type="button" class="lc-action"><strong>Začít znovu</strong><small>Změnit disciplínu, cílové datum nebo hodiny. Stávající plán uložíme do historie.</small></button>
+   <p id="lc-restart-note" hidden class="text-sm text-doksy-secondary">Nejdřív dokonči postupný návrat nebo ukonči přerušení.</p>
+   <button id="lc-menu-finish" type="button" class="lc-action"><strong>Dokončit plán</strong><small>Závod, regenerace a další příprava.</small></button>
+   <button id="lc-menu-history" type="button" class="lc-action"><strong>Historie plánů</strong><small>Prohlédnout předchozí přípravu a splněné tréninky.</small></button>
+   <details id="lc-advanced" class="pt-3 border-t border-white/10"><summary class="cursor-pointer text-sm font-semibold text-doksy-secondary py-2">Pokročilé možnosti</summary><button id="lc-menu-reset" type="button" class="lc-action lc-action-danger"><strong>Obnovit výchozí rozpis</strong><small>Odstraní vlastní úpravy a zaznamenané splnění. Disciplína, cíl a objem zůstanou stejné.</small></button></details>
+ </div>
  <div id="lc-pause" hidden class="space-y-3"><h3 class="font-bold">Přerušit plán na dobu neurčitou</h3><label for="lc-reason">Důvod přerušení</label><select id="lc-reason" class="w-full bg-black border border-white/20 p-3 rounded-lg"><option value="illness">Nemoc</option><option value="injury">Zranění</option><option value="personal">Dovolená nebo osobní důvody</option></select><p>Tvůj plán zůstane uložený. Až budeš připraven na lehkou zátěž, zahájíš postupný návrat. Původní tréninky se nebudou dohánět.</p><p id="lc-pause-billing-note" class="text-sm text-doksy-secondary">Pokud očekáváš přerušení na měsíc nebo déle, můžeš zrušit automatické obnovování předplatného. Data zůstanou uložená a přístup potrvá do konce zaplaceného období.</p><button id="lc-pause-confirm" class="w-full rounded-lg bg-doksy-red p-3 font-bold">Přerušit plán</button></div>
  <div id="lc-finish" hidden class="space-y-3"><h3 class="font-bold">Co bude následovat?</h3><div id="lc-race-wrap"><label for="lc-race-category">Náročnost absolvovaného závodu</label><select id="lc-race-category" class="w-full rounded-lg p-3 bg-black border border-white/20"><option value="SHORT">Krátký – sprint, 5–10 km</option><option value="MEDIUM">Střední – olympijský triatlon, půlmaraton</option><option value="LONG">Dlouhý – 70.3, maraton</option><option value="ULTRA_OR_STAGE">Ultra – Ironman, etapový závod</option></select></div><button id="lc-finish-race" class="block w-full rounded-lg bg-white text-black p-3 font-bold">Závod absolvován – připravit regeneraci</button><button id="lc-finish-other" class="block w-full rounded-lg border border-white/20 p-3">Volno / závod neabsolvován</button></div>
  <div id="lc-resume" hidden class="space-y-3"><h3 id="lc-resume-type" class="font-bold"></h3><p id="lc-duration" class="text-doksy-secondary"></p><p id="lc-health" class="text-sm text-amber-200">Návrat zahaj pouze při zdravotní způsobilosti. Při závažných nebo přetrvávajících potížích nejdřív vyhledej odborné posouzení. Plán není lékařské povolení k tréninku.</p><label class="block"><span id="lc-baseline-label">Dosavadní skutečný objem (h / týden)</span><input id="lc-baseline" type="number" min="0.01" max="40" step="0.01" class="w-full bg-black border border-white/20 p-3 rounded-lg"></label><p id="lc-baseline-note" class="text-sm text-doksy-secondary"></p><label id="lc-activity-wrap" class="block">Aktivita během volna<select id="lc-activity" class="w-full bg-black border border-white/20 p-3 rounded-lg"><option value="zero">Úplné volno</option><option value="active">Lehká aktivita</option></select></label><p id="lc-goal-warning" class="text-sm text-amber-200"></p><label id="lc-mode-wrap" class="block">Typ cíle<select id="lc-mode" class="w-full bg-black border border-white/20 p-3 rounded-lg"><option value="race">Konkrétní závod</option><option value="rides_peak">Forma na sezónu</option></select></label><label class="block">Datum cíle<input type="date" id="lc-goal" class="w-full bg-black border border-white/20 p-3 rounded-lg"></label><p class="text-sm text-doksy-secondary">Orientační nový termín: <span id="lc-suggest"></span></p><div class="flex flex-wrap gap-2"><button id="lc-keep-goal" type="button" class="rounded-lg border border-white/20 p-2 text-sm">Ponechat původní termín</button><button id="lc-use-goal" type="button" class="rounded-lg border border-white/20 p-2 text-sm">Použít doporučený termín</button></div><label class="block">Cílový průměr<select id="lc-tier" class="w-full bg-black border border-white/20 p-3 rounded-lg"></select></label><label class="flex items-start gap-2"><input id="lc-ready" type="checkbox" class="mt-1"> <span>Jsem připraven zahájit lehký postupný návrat, nikoli plný trénink.</span></label><button id="lc-preview-btn" class="w-full rounded-lg border border-white/20 p-3 font-bold">Připravit náhled</button><p id="lc-preview" class="text-sm"></p><button id="lc-commit" hidden class="w-full rounded-lg bg-white text-black p-3 font-bold">Zahájit postupný návrat</button></div>
@@ -4566,6 +4658,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
   <select id="setup-sport" class="block w-full rounded-lg border border-white/20 bg-doksy-bg p-3"><option value="triathlon">Triatlon</option><option value="cycling_road">Cyklistika</option><option value="running_endurance">Běh</option></select>
   <label class="block text-sm font-bold" for="setup-goal">Kdy chceš být ve formě?</label>
   <p class="text-sm text-doksy-secondary">Nemusíš mít naplánovaný závod. Cílem může být třeba dobrá kondice na letní vyjížďky s přáteli. Forma se buduje postupně už před zvoleným datem.</p>
+  <p id="setup-date-note" hidden class="text-sm text-amber-200">Původní cílové datum není v rozmezí 6–52 týdnů od dneška. Pro nový plán zvol nové datum.</p>
   <input id="setup-goal" type="date" required class="block w-full rounded-lg border border-white/20 bg-doksy-bg p-3 text-white" style="color-scheme:dark">
   <label class="block text-sm font-bold" for="setup-mode">Typ cíle</label>
   <select id="setup-mode" class="block w-full rounded-lg border border-white/20 bg-doksy-bg p-3"><option value="rides_peak">Forma na sezónu / vyjížďky</option><option value="race">Konkrétní závod</option></select>
@@ -4653,13 +4746,14 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     <button id="account-cloud" hidden>Načíst verzi z cloudu</button>
     <button id="account-local" hidden>Uložit moji verzi do cloudu</button>
   </div>
-  <hr style="border-color:#444;margin:16px 0">
+  <details id="account-advanced" class="account-advanced" hidden><summary>Zálohy a přenos plánu</summary>
   <strong>Jak pokračovat na mobilu nebo jiném účtu</strong>
   <p>Na mobilu otevři <a href="https://selfcoach.github.io/" style="color:#ff6969">selfcoach.github.io</a> a přihlas se stejným účtem (e-mailem a heslem nebo přes Google). Po úspěšné synchronizaci se načtou tvoje splněné, přesunuté i vlastní tréninky a jejich délky.</p>
   <p>Přecházíš z původního webu? Otevři <a href="https://selfcoach.ai.studio/" target="_blank" rel="noopener" style="color:#ff6969">původní Selfcoach</a>, exportuj JSON a importuj jej sem po přihlášení.</p>
   <p>Jiný účet má samostatný plán. Export celého plánu do JSON je dostupný pouze s aktivním placeným předplatným. Pro přenos na jiné zařízení stačí přihlášení stejným účtem. Import do účtu s aktivním přístupem nahradí jeho plán.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="account-export" disabled>Export zálohy JSON</button><button id="account-import">Import zálohy JSON</button></div>
   <p>Bez přihlášení se změny v ukázce ukládají jen v tomto prohlížeči. Počkej na stav „Uloženo v cloudu“, než zavřeš stránku nebo přejdeš na jiné zařízení.</p>
+  </details>
 </dialog>
 <style>
 #sc-ad-consent[hidden],#sc-ad-settings[hidden]{display:none!important}
@@ -4853,8 +4947,9 @@ function renderBilling(){
  el('billing-portal').hidden=!(verified&&access?.hasCustomer);el('billing-portal').disabled=billingBusy;
  el('billing-retry').hidden=!verified;el('billing-retry').disabled=billingBusy;
  const locked=signed&&!allowed;
+ el('billing-banner').dataset.locked=String(locked);if(locked||billingError)el('billing-more').open=true;else if(el('billing-more').dataset.wasLocked==='true')el('billing-more').open=false;el('billing-more').dataset.wasLocked=String(locked);
  renderExportControls();
- el('header-actions').dataset.locked=String(locked);lcEl('lc-manage').hidden=!signed||locked||!lcBaseSettings();
+ el('header-actions').dataset.locked=String(locked);lcEl('lc-manage').hidden=!signed||locked||!lcBaseSettings();lcEl('validator-nav').hidden=locked||lcReadOnly();
  el('billing-locked-note').hidden=!locked;
  el('locked-heading').textContent=!verified?'Ověř svůj e-mail':!access?'Ověřujeme přístup':active?'Načítáme tvůj plán':'Tvůj plán je uzamčený';
  el('locked-description').textContent=!verified?'Po potvrzení e-mailu se spustí 7denní zkušební období.':!access?'Bez ověření předplatného se vlastní plán nenačte.':active?'Plán se načítá z tvého účtu. Pokud načítání selže, zkus ověřit stav znovu.':'Po úspěšném zaplacení se tvůj plán odemkne včetně uložených změn a dokončených tréninků.';
@@ -4996,10 +5091,10 @@ const current = () => activePlanPayload();
 const defaultState = () => ({planSettings:null,plan:createDefaultPlan(),activePhaseId:'p1',validatorRules:{...DEFAULT_RULES}});
 const snap = () => JSON.stringify(current());
 const cacheKey = uid => STORAGE_KEY+':account:'+uid;
-function tell(message, label) { status.textContent = message; open.textContent = user?(label||'Účet a synchronizace'):'Přihlásit se'; }
+function tell(message, label) { status.textContent=message;open.textContent=user?'Účet':'Přihlásit se';open.title=message;open.setAttribute('aria-label',user?'Účet – '+message:'Přihlásit se');open.dataset.sync=!user?'':label==='Účet • uloženo'?'saved':label==='Účet • ukládám'||label==='Účet • načítám'?'pending':label&&/chyba|konflikt|neuloženo|bez spojení|chyba zálohy/.test(label)?'error':'neutral'; }
 function controls(){
  const unverified=!!user&&!user.emailVerified;
- el('account-guest-controls').hidden=!!user;
+ el('account-guest-controls').hidden=!!user;el('account-advanced').hidden=!user;
  el('account-dialog-title').textContent=user?'Účet a synchronizace':registerMode?'Vytvořit účet':'Přihlásit se';
  verifyPanel.hidden=!unverified;
  login.disabled=authBusy||!authSettled;
@@ -5016,7 +5111,7 @@ function apply(value,allowLegacyRace=legacyRaceAccount,openCurrent=true){ const 
 function cache(){try{if(user){if(pending)localStorage.setItem(cacheKey(user.uid),JSON.stringify({payload:pending,revision,pending:true,archiveWrites}));else localStorage.removeItem(cacheKey(user.uid));}}catch(e){tell('Místní záloha selhala. Nezavírej stránku před synchronizací.','Účet • chyba zálohy');}}
 function readCache(uid){try{return JSON.parse(localStorage.getItem(cacheKey(uid))||'null');}catch{return null;}}
 function guest(){apply(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')||defaultState(),false);}
-window.selfcoachOpenAccount=mode=>{if(!user)setMode(mode==='register');if(!dlg.open)dlg.showModal();};
+window.selfcoachOpenAccount=mode=>{setMobileMenu(false);if(!user)setMode(mode==='register');if(!dlg.open)dlg.showModal();};
 open.onclick=()=>window.selfcoachOpenAccount('login');
 el('account-close').onclick=()=>dlg.close();
 dlg.addEventListener('cancel',()=>{});
@@ -5047,7 +5142,7 @@ async function flush(){
  finally{if(token===epoch){writing=false;controls();if(pending&&revision>base&&!conflict)timer=setTimeout(flush,100);}}
 }
 async function loadAccount(u){
- const token=++epoch;el('billing-country').value='';el('billing-us-state').value='';if(wd.open)wd.close();withdrawalPayload=null;withdrawalReceipt=null;const setup=el('plan-setup');if(setup.open)setup.close();if(el('lc-dialog').open)el('lc-dialog').close();clearTimeout(timer);unsubscribe?.();unsubscribe=null;writing=false;ready=false;pending=null;archiveWrites=[];conflict=false;revision=0;user=u;billingAccess=null;billingBusy=false;billingError='';++billingRefreshId;state.accountSignedIn=!!u;void loadAccountLanguage(u);legacyRaceAccount=false;state.legacyRaceAccount=false;loadingAccount=true;closeModal();closeWorkoutEditor();apply(defaultState(),false);controls();renderBilling();
+ setMobileMenu(false);const token=++epoch;el('billing-country').value='';el('billing-us-state').value='';if(wd.open)wd.close();withdrawalPayload=null;withdrawalReceipt=null;const setup=el('plan-setup');if(setup.open)setup.close();if(el('lc-dialog').open)el('lc-dialog').close();clearTimeout(timer);unsubscribe?.();unsubscribe=null;writing=false;ready=false;pending=null;archiveWrites=[];conflict=false;revision=0;user=u;billingAccess=null;billingBusy=false;billingError='';++billingRefreshId;state.accountSignedIn=!!u;void loadAccountLanguage(u);legacyRaceAccount=false;state.legacyRaceAccount=false;loadingAccount=true;closeModal();closeWorkoutEditor();apply(defaultState(),false);controls();renderBilling();
  try{
  if(!u){try{guest();}catch{apply(defaultState());}ready=true;tell('Režim hosta – změny zůstávají v tomto prohlížeči.');controls();renderBilling();return;}
  if(!u.emailVerified){

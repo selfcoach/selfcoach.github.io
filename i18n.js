@@ -1207,6 +1207,27 @@ Object.assign(dictionary,{
   "Více o synchronizaci": "Learn more about sync"
 });
 Object.assign(dictionary,Object.fromEntries(`
+Hlavní navigace|Main navigation
+Další možnosti předplatného|More subscription options
+Původní cílové datum není v rozmezí 6–52 týdnů od dneška. Pro nový plán zvol nové datum.|Your previous goal date is outside the 6–52 week range from today. Choose a new date for the new plan.
+Další nastavení|More settings
+Můj plán|My plan
+Ukázkový plán|Sample plan
+Účet|Account
+Jazyk|Language
+Aktuální týden|Current week
+Obnovit výchozí rozpis|Restore default schedule
+Zálohy a přenos plánu|Backups and plan transfer
+← Zpět do správy plánu|← Back to plan management
+Nemoc, zranění nebo volno. Návrat bude postupný.|Illness, injury or time off. Return gradually.
+Přepočítat přípravu po přerušení.|Recalculate your training after a pause.
+Změnit disciplínu, cílové datum nebo hodiny. Stávající plán uložíme do historie.|Change your sport, goal date or hours. Your current plan will be saved in history.
+Závod, regenerace a další příprava.|Race, recovery and your next plan.
+Prohlédnout předchozí přípravu a splněné tréninky.|Review previous plans and completed workouts.
+Pokročilé možnosti|Advanced options
+Odstraní vlastní úpravy a zaznamenané splnění. Disciplína, cíl a objem zůstanou stejné.|Removes custom edits and recorded completion. Sport, goal and volume stay the same.
+`.trim().split('\n').map(line=>line.split('|'))));
+Object.assign(dictionary,Object.fromEntries(`
 Správa plánu|Manage plan
 Historie plánů|Plan history
 Přerušit plán|Pause plan

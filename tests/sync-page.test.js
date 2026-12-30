@@ -43,7 +43,7 @@ test('Production build keeps imported-data terms only on legal page, with visibl
   assert.doesNotMatch(sync,/Podmínky zpracování importovaných dat \(další aplikace\)|nejdéle 7 dní|do 48 hodin|do 30 dnů/);
   assert.match(legal,/href="\/sync.html"/);
   assert.match(index,/<a id="sync-nav" href="\/sync.html"/);
-  assert.match(index,/#header-actions #sync-nav\{display:flex;grid-column:1\/-1/);
+  assert.match(index,/<nav id="header-more" hidden[\s\S]*?<a id="sync-nav"[^>]*class="menu-item"/);
   assert.match(index,/guest-sync-note[\s\S]*?href="\/sync.html"/);
   assert.match(index,/<footer[\s\S]*?href="\/sync.html"/);
   const asset=s=>s.match(/src="\.\/(i18n-[a-f0-9]+\.js)"/)?.[1];

@@ -165,3 +165,12 @@ test('Fresh plan restart labels, guidance and guard are bilingual',()=>{
  const pairs=[['Začít znovu','Start over'],['Vytvořit nový plán','Create new plan'],['Změň disciplínu, termín nebo týdenní objem. Nová příprava začne od dneška, bez přenosu splnění; dosavadní plán zůstane v historii.','Change your discipline, goal date or weekly volume. Your new plan starts today with no carry-over of completed workouts; your previous plan remains in your history.'],['Nejdřív dokonči postupný návrat nebo ukonči přerušení.','First complete your gradual return or end the pause.'],['Účet, plán nebo datum se změnily. Otevři nastavení znovu.','Your account, plan or date changed. Open the settings again.']];
  for(const [cs,en] of pairs)assert.equal(i.english(cs),en);
 });
+
+test('Compact navigation, lifecycle actions and near-goal date warning are bilingual',()=>{
+ const i=require('../i18n.js');
+ for(const [cs,en] of [
+  ['Můj plán','My plan'],['Aktuální týden','Current week'],['Zálohy a přenos plánu','Backups and plan transfer'],
+  ['Obnovit výchozí rozpis','Restore default schedule'],['Další možnosti předplatného','More subscription options'],
+  ['Původní cílové datum není v rozmezí 6–52 týdnů od dneška. Pro nový plán zvol nové datum.','Your previous goal date is outside the 6–52 week range from today. Choose a new date for the new plan.']
+ ])assert.equal(i.english(cs),en);
+});

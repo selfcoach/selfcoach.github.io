@@ -253,6 +253,50 @@ const signed=id=>({uid:id,email:id+'@example.invalid',emailVerified:true});
  // If the account changes with a populated form open, it must never commit to the new account.
  openRestart();let before=docs.get('first-plan-audit').payload;await sandbox.window.testLoadAccount(signed('restart-test'));assert(!el('plan-setup').open);await submitSetup();await sandbox.window.testFlush();assert.equal(docs.get('first-plan-audit').payload,before);assert.equal((await sandbox.window.selfcoachLoadHistory()).length,2);
  console.log('PASS first-plan setup / existing trial restart / export remains locked / stale account guard');
+ // Independently vary a single field while actively in the middle of a plan.
+ // Include both directions of all discipline changes and a near-goal restart.
+ sandbox.fetch=async()=>({ok:true,json:async()=>({active:true,kind:'paid',plan:'monthly',paidUntil:Date.now()+2592000000,accessUntil:Date.now()+2592000000,serverNow:Date.now(),testMode:true,hasCustomer:true})});
+ const situations=[
+  ['triathlon','triathlon',10,10,140,42,'date only / shorten'],
+  ['triathlon','triathlon',10,10,140,364,'date only / extend'],
+  ['triathlon','triathlon',10,5,140,140,'volume only / decrease'],
+  ['triathlon','triathlon',5,12,140,140,'volume only / increase'],
+  ['cycling_road','running_endurance',5,5,120,120,'bike to run'],
+  ['running_endurance','cycling_road',5,5,120,120,'run to bike'],
+  ['cycling_road','triathlon',5,5,120,120,'bike to triathlon'],
+  ['running_endurance','triathlon',5,5,120,120,'run to triathlon'],
+  ['triathlon','cycling_road',5,5,120,120,'triathlon to bike'],
+  ['triathlon','running_endurance',5,5,120,120,'triathlon to run'],
+  ['triathlon','triathlon',10,7,10,90,'near goal / explicit new date']
+ ];
+ for(const [from,to,oldTier,tier,oldDays,days,label] of situations){
+  const uid='midplan-'+situations.findIndex(r=>r[6]===label);
+  const old=run(`(()=>{const t=lcToday(),sport=${JSON.stringify(from)},s={startDate:lcAdd(t,-84),targetDate:lcAdd(t,${oldDays}),tier:${oldTier},mode:'race',timeZone:'Europe/Prague',algorithmVersion:sport==='triathlon'?CURRENT_PLAN_ALGORITHM:MULTISPORT_PLAN_ALGORITHM,...(sport==='triathlon'?{}:{sportProfile:sport,currentBaselineHours:8})},p=recommendedPlan(s);const weeks=p.flatMap(x=>x.weeks);for(const w of weeks.filter(w=>w.dateEnd<t).slice(-5))for(const u of w.workouts.filter(u=>!u.isRace)){u.completed=true;u.actualHours=u.duration/60;}const w=weeks.find(w=>w.dateEnd<t&&w.workouts.some(u=>!u.isRace&&!u.brickId));const u=w.workouts.find(u=>!u.isRace&&!u.brickId);w.customized=true;u.completed=true;u.actualHours=1.37;u.detail='Mid-plan custom detail';return JSON.stringify(activePlanPayload(p,'p1',DEFAULT_RULES,s,null));})()`);
+  docs.set(uid,{payload:old,revision:1});await sandbox.window.testLoadAccount(signed(uid));
+  assert.equal(el('header-actions').dataset.hasPlan,'true');assert.equal(el('account-open').textContent,'Účet');assert.equal(el('btn-reset-all').hidden,true);
+  const source=run('JSON.stringify(activePlanPayload())');
+  openRestart();assert.equal(el('setup-goal').value,oldDays>=42?run('state.planSettings.targetDate'):'',label);
+  if(oldDays<42){assert(!el('setup-date-note').hidden);assert(el('setup-submit').disabled);await submitSetup();assert.equal(docs.get(uid).payload,old);}
+  if(from!==to){el('setup-sport').value=to;el('setup-sport').onchange();if(to!=='triathlon'){assert(el('setup-submit').disabled);el('setup-baseline').value='8';el('setup-baseline').oninput();}}
+  el('setup-goal').value=run('lcAdd(setupStart,'+days+')');el('setup-goal').onchange();
+  el('setup-tier').value=String(tier);el('setup-tier').onchange();assert(!el('setup-submit').disabled,label);
+  await submitSetup();assert(!el('plan-setup').open,label);
+  assert.equal(run('activeSport()'),to,label);assert.equal(run('state.planSettings.tier'),tier,label);assert.equal(run('lcDiff(state.planSettings.startDate,state.planSettings.targetDate)'),days,label);
+  assert.equal(run('state.planSettings.mode'),'race');assert.equal(run('state.planSettings.startDate'),run('lcToday()'));
+  assert.equal(run('state.planSettings.transition'),undefined);assert(run('planWeeks().every(w=>!w.workouts.some(u=>u.completed||u.actualHours!=null))'),label);
+  assert.equal(run('mobileWeekNum'),run('calendarWeekRef().week.num'));await sandbox.window.testFlush();
+  const archived=await sandbox.window.selfcoachLoadHistory();assert.equal(archived.length,1,label);assert.equal(trainingData(archived[0].payload),trainingData(source),label);
+  assert(archived[0].payload.includes('Mid-plan custom detail'));assert(archived[0].payload.includes('1.37'));
+  const current=docs.get(uid).payload;await sandbox.window.testLoadAccount(null);await sandbox.window.testLoadAccount(signed(uid));assert.equal(docs.get(uid).payload,current,label);assert.equal(run('activeSport()'),to,label);assert.equal((await sandbox.window.selfcoachLoadHistory()).length,1,label);
+ }
+ console.log('PASS 11 independent mid-plan change scenarios / exact custom history / actual hours / reload / explicit near-goal date');
+ // Accessible settings disclosure and account separation.
+ el('mobile-menu-toggle').onclick();assert(!el('header-more').hidden);assert.equal(el('mobile-menu-toggle').getAttribute('aria-expanded'),'true');
+ el('lc-manage').onclick();assert(el('header-more').hidden);assert(el('lc-dialog').open);
+ el('lc-menu-history').onclick();assert(!el('lc-back').hidden);el('lc-back').onclick();assert(!el('lc-menu').hidden&&el('lc-back').hidden);el('lc-close').onclick();
+ el('current-week-jump').onclick();assert(el('week-planner').scrolled);assert.equal(run('mobileWeekNum'),run('calendarWeekRef().week.num'));
+ console.log('PASS separated menu / back navigation / current-week shortcut');
+
 
 
 
