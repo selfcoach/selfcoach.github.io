@@ -156,7 +156,7 @@ test('Cross-week controls, validator and workout move confirmations are complete
 
 test('Long-break baseline guidance and invalidated return preview are translated',()=>{
  const i=require('../i18n.js');
- const pairs=[['Aktuálně zvládnutelný lehký objem (h / týden)','Currently sustainable easy volume (h / week)'],['Po dlouhé pauze zadej realistický týdenní objem lehké zátěže, který nyní zvládneš. Nepoužívej automaticky objem před pauzou.','After a long break, enter the realistic weekly easy volume you can manage now. Do not automatically use your pre-break volume.'],['Doporučená regenerace ještě neskončila.','The recommended recovery period has not ended yet.'],['Údaje nebo datum se změnily. Připrav nový náhled.','The inputs or date have changed. Generate a new preview.']];
+ const pairs=[['Aktuálně zvládnutelný lehký objem (h / týden)','Easy training you can currently manage (h / week)'],['Po dlouhé pauze zadej realistický týdenní objem lehké zátěže, který nyní zvládneš. Nepoužívej automaticky objem před pauzou.','After a long break, enter the realistic weekly easy volume you can manage now. Do not automatically use your pre-break volume.'],['Doporučená regenerace ještě neskončila.','The recommended recovery period has not ended yet.'],['Údaje nebo datum se změnily. Připrav nový náhled.','The inputs or date have changed. Generate a new preview.']];
  for(const [cs,en] of pairs)assert.equal(i.english(cs),en);
 });
 
@@ -173,4 +173,31 @@ test('Compact navigation, lifecycle actions and near-goal date warning are bilin
   ['Obnovit výchozí rozpis','Restore default schedule'],['Další možnosti předplatného','More subscription options'],
   ['Původní cílové datum není v rozmezí 6–52 týdnů od dneška. Pro nový plán zvol nové datum.','Your previous goal date is outside the 6–52 week range from today. Choose a new date for the new plan.']
  ])assert.equal(i.english(cs),en);
+});
+
+test('Lifecycle localization includes dynamic lengths, previews, errors and account status',()=>{
+ const i=require('../i18n.js');
+ const pairs=[
+  ['Datum cíle','Goal date'],
+  ['Plán neprošel kontrolou.','The plan did not pass validation.'],
+  ['Počkej na synchronizaci účtu.','Wait for your account to finish syncing.'],
+  ['Regenerace dokončena – posezónní volno','Recovery period complete – off-season'],
+  ['Posezónní volno','Off-season'],
+  ['1 den','1 day'],['2 dny','2 days'],['31 dní','31 days'],
+  ['1 týden','1 week'],['3 týdny','3 weeks'],['6 týdnů','6 weeks'],
+  ['Zaznamenaný průměr: 5.25 h / týden (1 týden). Evidence je neúplná. Potvrď nebo uprav podle skutečnosti.','Recorded weekly average: 5.25 h / week (1 week). Your training records are incomplete. Confirm or adjust to match actual training.'],
+  ['Plán: 3 týdny · 6.50 h / týden. Týden 1: 2.00 h · Týden 2: 3.00 h','Plan: 3 weeks · 6.50 h / week. Week 1: 2.00 h · Week 2: 3.00 h'],
+  ['Účet – Změny čekají na uložení…','Account – Changes waiting to be saved…'],
+  ['Účet – Uloženo v cloudu • example@example.com','Account – Saved to cloud • example@example.com']
+ ];
+ for(const [cs,en] of pairs)assert.equal(i.english(cs),en,cs);
+ const banner='1 den · Doporučená regenerace do 3. 1. 2027. Dopřej si odpočinek, bez strukturované intenzity. Až budeš připraven na lehkou zátěž, zahaj postupný návrat. Vynechané tréninky nedoháníš.';
+ assert.match(i.english(banner),/^1 day · Recommended recovery until 3 Jan 2027\./);
+ assert.doesNotMatch(i.english(banner),/[áčďéěíňóřšťúůýž]/i);
+ const html=source('index.html');
+ // Every fixed text and accessible label in the new plan-management dialog is localized.
+ const dialog=html.slice(html.indexOf('<dialog id="lc-dialog"'),html.indexOf('</dialog>',html.indexOf('<dialog id="lc-dialog"')));
+ const strings=[...dialog.matchAll(/>([^<>]+)</g),...dialog.matchAll(/(?:aria-label|placeholder|title)="([^"]+)"/g)].map(m=>m[1].trim()).filter(s=>/[áčďéěíňóřšťúůýž]/i.test(s));
+ assert.ok(strings.length>=30);
+ for(const cs of strings)assert.doesNotMatch(i.english(cs),/[áčďéěíňóřšťúůýž]/i,cs);
 });

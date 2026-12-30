@@ -41,6 +41,14 @@ test('Browser: responsive navigation and plan-management dialogs across mobile, 
    E('account-guest-controls').hidden=state.accountSignedIn;E('account-advanced').hidden=!state.accountSignedIn;
    openCalendarWeek();renderAll();renderPageRoute();
   };
+  window.auditLocalePause=days=>{
+   window.auditState('active');
+   const today=lcToday(),start=lcAdd(today,-days);
+   state.life=checkedLife({pause:{kind:'pause',start},confirmedStage:1});
+   const eligible=planWeeks().filter(w=>w.dateEnd<start&&lcDiff(w.dateStart,w.dateEnd)===6&&!/deload|taper|race|závod|goal week|cíl|návrat|return|recovery/i.test((w.phase||'')+' '+(w.tag||''))).slice(-1);
+   if(eligible.length){const u=eligible[0].workouts.find(u=>!u.isRace);if(u){u.completed=true;u.actualHours=1.5;}}
+   renderAll();renderPageRoute();
+  };
   window.auditState('guest');window.auditReady=true;
  });
  </script>`+raw.slice(moduleEnd+9);
@@ -81,6 +89,34 @@ test('Browser: responsive navigation and plan-management dialogs across mobile, 
    }
    await navTest();
    E('mobile-menu-toggle').click();E('header-more').querySelector('[data-language="en"]').click();await until(()=>d.documentElement.lang==='en');w.auditState('guest');await navTest();
+   if(width===390){
+    for(const lang of ['en','cs','en']){
+     w.SelfcoachI18n.set(lang);await until(()=>d.documentElement.lang===lang);
+     const en=lang==='en',txt=id=>E(id).textContent.trim(),expect=(id,value)=>check(txt(id)===value,label()+' localized '+id+': '+txt(id));
+     const clean=id=>{if(en)check(!/[áčďéěíňóřšťúůýž]/i.test(E(id).innerText),label()+' untranslated text in '+id+': '+E(id).innerText)};
+     w.auditLocalePause(1);await wait(5);
+     expect('lc-banner-title',en?'Plan paused':'Plán přerušen');
+     check(txt('lc-banner-detail').startsWith(en?'1 day ·':'1 den ·'),label()+' localized pause length');
+     E('lc-banner-action').click();await wait(5);
+     expect('lc-duration',en?'1 day':'1 den');
+     expect('lc-resume-type',en?'Recalculate your remaining training':'Přepočet zbývající přípravy');
+     check(E('lc-goal').parentElement.firstChild.textContent.trim()===(en?'Goal date':'Datum cíle'),label()+' goal date label');
+     clean('lc-resume');
+     E('lc-preview-btn').click();await wait(5);expect('lc-error',en?'First confirm readiness for easy activity.':'Nejdřív potvrď připravenost na lehkou zátěž.');
+     E('lc-ready').checked=true;E('lc-baseline').value='6';E('lc-preview-btn').click();await wait(5);
+     expect('lc-error','');check(!E('lc-commit').hidden,label()+' no valid return preview');
+     check(txt('lc-preview').includes(en?'Week 1:':'Týden 1:'),label()+' localized return preview: '+txt('lc-preview'));clean('lc-preview');
+     E('lc-close').click();
+     w.auditLocalePause(45);await wait(5);E('lc-banner-action').click();await wait(5);
+     expect('lc-resume-type',en?'New training plan':'Nový navazující plán');expect('lc-duration',en?'45 days':'45 dní');clean('lc-resume');
+     expect('lc-baseline-label',en?'Easy training you can currently manage (h / week)':'Aktuálně zvládnutelný lehký objem (h / týden)');
+     E('lc-close').click();w.auditState('active');E('lc-manage').click();await wait(5);clean('lc-menu');
+     E('lc-menu-pause').click();await wait(5);clean('lc-pause');E('lc-back').click();
+     E('lc-menu-history').click();await wait(5);expect('lc-history-list',en?'You do not have archived plans yet.':'Zatím nemáš žádné archivované plány.');E('lc-back').click();
+     E('lc-menu-restart').click();await wait(5);expect('setup-title',en?'Start over':'Začít znovu');clean('plan-setup');E('plan-setup-close').click();
+    }
+    messages.push('390px: live pause, return preview, long break, history and restart localization; EN → CS → EN');
+   }
    messages.push(width+'px: Czech and English — guest, active, pause and locked; navigation and dialogs');
    f.remove();
  }
