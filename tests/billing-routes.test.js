@@ -44,7 +44,7 @@ function fixture(liveMode=false,managedReady=false,checkoutReady=false){
  vm.runInNewContext(source,{require:name=>mocks[name]??require(name),exports,console});
  async function request(route,opts={}){
   const headers={Origin:origin,Authorization:'Bearer owner',...opts.headers};
-  const req={method:opts.method??'POST',path:'/api/billing/'+route,get:key=>headers[key],body:opts.body??{},rawBody:Buffer.from('{}')};
+  const req={method:opts.method??'POST',path:'/api/billing/'+route,get:key=>headers[key],body:{...(route==='access'&&!opts.noTerms?{acceptedRegistrationTerms:'2026-12-30-v6',registrationTermsLanguage:'cs'}:{}),...opts.body},rawBody:Buffer.from('{}')};
   const result={status:200};
   const res={set:()=>{},status:n=>{result.status=n;return res;},json:d=>{result.body=d;return res;},send:d=>{result.body=d;return res;}};
   await exports.billing(req,res);return result;
@@ -268,4 +268,14 @@ test('failed EU guard never unexpectedly adds managed fees; verified low-volume 
  assert.equal((await f.request('checkout',{body:{tier:'yearly',billingCountry:'AU'}})).status,200);
  assert.equal(f.lastCheckout().metadata.billingRoute,'direct-international');
  assert.equal(f.lastCheckout().managed_payments.enabled,false);
+});
+
+
+test('new verified accounts must explicitly accept the current registration terms before trial, plan access or ad events; existing records remain valid',async()=>{
+ const f=fixture(true,false,true),headers={Origin:ad.ORIGIN,'User-Agent':'mock-browser'},marketing=marketingConsent();
+ for(const body of [{marketing},{marketing,acceptedRegistrationTerms:'old'}]){const r=await f.request('access',{headers,body,noTerms:true});assert.equal(r.status,200);assert.equal(r.body.termsRequired,true);assert.equal(r.body.active,false);assert.equal(f.db.has('billing/owner'),false);assert.equal(f.sentEvents.length,0);}
+ const bypass=await f.request('checkout',{headers,body:{tier:'monthly',billingCountry:'CZ',acceptedRegistrationTerms:'2026-12-30-v6'}});assert.equal(bypass.status,409);assert.equal(f.db.has('billing/owner'),false);
+ const r=await f.request('access',{headers,body:{marketing,registrationTermsLanguage:'en'}});assert.equal(r.body.kind,'trial');const record=f.db.get('billing/owner');assert.equal(record.registrationTermsVersion,'2026-12-30-v6');assert.equal(record.registrationTermsLanguage,'en');assert.ok(record.registrationTermsAcceptedAt.toMillis()>0);assert.equal(f.sentEvents.length,2);
+ const again=await f.request('access',{headers,noTerms:true,body:{marketing}});assert.equal(again.body.trialEndsAt,r.body.trialEndsAt);assert.equal(f.db.get('billing/owner').registrationTermsAcceptedAt.toMillis(),record.registrationTermsAcceptedAt.toMillis());assert.equal(f.sentEvents.length,2);
+ const existing=fixture(true);existing.db.set('billing/owner',{createdAt:{toMillis:()=>1},trialEndsAt:{toMillis:()=>Date.now()+86400000},paidUntil:{toMillis:()=>0},accessUntil:{toMillis:()=>Date.now()+86400000},syncVersion:0});const old=await existing.request('access',{noTerms:true});assert.equal(old.body.active,true);assert.equal(existing.db.get('billing/owner').registrationTermsVersion,undefined);
 });

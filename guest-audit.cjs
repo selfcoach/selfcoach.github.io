@@ -36,7 +36,7 @@ sandbox.stubApi={
 };
 sandbox.localStorage.removeItem=k=>storage.delete(k);
 const mod=scripts.find(x=>x.includes('window.selfcoachCanViewPlan=')&&x.includes('const el = id =>'));assert(mod);
-run('(()=>{'+mod.slice(0,mod.indexOf("try{\n const root='https://www.gstatic.com/firebasejs/"))+'\napi=stubApi;authApi={getIdToken:async()=>"test-token"};window.testLoadAccount=loadAccount;window.testFlush=flush;window.testRenderBilling=renderBilling;window.testRefreshBilling=refreshBilling;})();');
+run('(()=>{'+mod.slice(0,mod.indexOf("try{\n const root='https://www.gstatic.com/firebasejs/"))+'\napi=stubApi;authApi={getIdToken:async()=>"test-token"};window.testLoadAccount=loadAccount;window.testFlush=flush;window.testRenderBilling=renderBilling;window.testRefreshBilling=refreshBilling;window.testRememberRegistrationTerms=rememberRegistrationTerms;window.testEnableAuth=()=>{auth={};authSettled=true;};})();');
 const signed=id=>({uid:id,email:id+'@example.invalid',emailVerified:true});
 (async()=>{
  el('guest-register').onclick();
@@ -44,12 +44,14 @@ const signed=id=>({uid:id,email:id+'@example.invalid',emailVerified:true});
  assert.equal(el('account-mode-register').getAttribute('aria-pressed'),'true');
  assert.equal(el('account-dialog-title').textContent,'Vytvořit účet');
  assert.equal(el('account-confirm-wrap').hidden,false);
+ assert.equal(el('account-register-terms').hidden,false);assert.equal(el('account-accept-registration').checked,false);assert.equal(el('account-accept-registration').required,true);
+ el('account-email-form').fire('submit');assert.match(el('account-auth-message').textContent,/potvrď obchodní podmínky/);
  el('account-dialog').close();
  el('guest-login').onclick();
  assert(el('account-dialog').open);
  assert.equal(el('account-mode-login').getAttribute('aria-pressed'),'true');
  assert.equal(el('account-dialog-title').textContent,'Přihlásit se');
- assert.equal(el('account-confirm-wrap').hidden,true);
+ assert.equal(el('account-confirm-wrap').hidden,true);assert.equal(el('account-register-terms').hidden,true);assert.equal(el('account-accept-registration').required,false);
  el('account-dialog').close();
  el('plan-setup-open').onclick();
  assert(el('account-dialog').open);assert(!el('plan-setup').open);
@@ -58,6 +60,17 @@ const signed=id=>({uid:id,email:id+'@example.invalid',emailVerified:true});
  el('account-open').onclick();assert(el('account-dialog').open);
  assert.equal(el('account-mode-login').getAttribute('aria-pressed'),'true');el('account-dialog').close();
  el('guest-demo-link').onclick();assert(el('plan-demo-section').scrolled);
+ // A verified Google / cross-device signup must explicitly accept before any plan read.
+ const originalFetch=sandbox.fetch,readsBeforeTerms=planReads;let termsAccepted=false;
+ sandbox.fetch=async(_url,options)=>{const body=JSON.parse(options.body);if(body.acceptedRegistrationTerms==='2026-12-30-v6')termsAccepted=true;return termsAccepted?originalFetch():{ok:true,json:async()=>({active:false,termsRequired:true,termsVersion:'2026-12-30-v6',serverNow:Date.now()})};};
+ await sandbox.window.testLoadAccount(signed('terms-new'));assert.equal(el('account-terms-required').hidden,false);assert.equal(el('account-accept-verified').checked,false);assert(el('account-dialog').open);assert.equal(planReads,readsBeforeTerms);assert.equal(el('billing-monthly').hidden,true);assert.equal(sandbox.window.selfcoachCanViewPlan(),false);
+ el('account-finish-registration').onclick();assert.equal(termsAccepted,false);assert.match(el('account-auth-message').textContent,/potvrď obchodní podmínky/);
+ sandbox.window.testEnableAuth();el('account-accept-verified').checked=true;await el('account-finish-registration').onclick();assert.equal(termsAccepted,true);assert(el('account-terms-required').hidden);assert.equal(sandbox.window.selfcoachCanViewPlan(),true);assert(el('plan-setup').open);assert.equal(storage.has('selfcoach:terms:terms-new'),false);
+ await sandbox.window.testLoadAccount(null);sandbox.fetch=originalFetch;
+ // A previously accepted email signup carries its confirmation only for its own UID.
+ sandbox.window.testRememberRegistrationTerms('email-new','en');assert(storage.has('selfcoach:terms:email-new'));assert(!storage.has('selfcoach:terms:other'));
+ await sandbox.window.testLoadAccount(signed('email-new'));assert(storage.has('selfcoach:terms:email-new')===false);
+ await sandbox.window.testLoadAccount(null);
  // Existing account stays in its own plan.
  await sandbox.window.testLoadAccount(signed('old'));
  assert(el('guest-welcome').hidden&&el('guest-demo-label').hidden&&el('guest-demo-note').hidden);

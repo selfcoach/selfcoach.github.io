@@ -13,9 +13,9 @@ let code=fs.readFileSync(path.join(root,'functions','index.js'),'utf8');
 code=replaceOne(code,"const LIVE=defineBoolean('STRIPE_LIVE_MODE',{default:false});",'const LIVE=Object.freeze({value:()=>true});');
 code=replaceOne(code,"cors:['https://selfcoach.github.io']","cors:['https://selfcoach-b0622.web.app','https://selfcoachendurance.eu']");
 // The authenticated account must explicitly accept the published terms before a paid checkout.
-code=replaceOne(code,"const tier=req.body?.tier, ids=priceIds();","if(req.body?.acceptedTerms!=='2026-12-28-v5')throw new HttpError(400,'Před pokračováním potvrď obchodní podmínky.');\n  const tier=req.body?.tier, ids=priceIds();");
-code=code.replaceAll("metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState,priceId:price.id}","metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState,priceId:price.id,termsVersion:'2026-12-28-v5'}");
-code=code.replaceAll("metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState}","metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState,termsVersion:'2026-12-28-v5'}");
+code=replaceOne(code,"const tier=req.body?.tier, ids=priceIds();","if(req.body?.acceptedTerms!=='2026-12-30-v6')throw new HttpError(400,'Před pokračováním potvrď obchodní podmínky.');\n  const tier=req.body?.tier, ids=priceIds();");
+code=code.replaceAll("metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState,priceId:price.id}","metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState,priceId:price.id,termsVersion:'2026-12-30-v6'}");
+code=code.replaceAll("metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState}","metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState,termsVersion:'2026-12-30-v6'}");
 
 fs.writeFileSync(path.join(dir,'functions','index.js'),code);
 for(const f of ['entitlements.js','country-policy.js','country-policy.json','marketing.js'])fs.copyFileSync(path.join(root,'functions',f),path.join(dir,'functions',f));
@@ -67,7 +67,7 @@ if(fs.existsSync(legalPath)){
  html=replaceOne(html,'Platba se provádí bezpečně přes Stripe.','<a class="underline" href="/legal.html">Obchodní podmínky</a> · Platba se provádí bezpečně přes Stripe.');
  html=replaceOne(html,'<p id="billing-payment-note" hidden class="w-full text-xs text-doksy-secondary">','<p id="billing-payment-note" hidden class="w-full text-xs text-doksy-secondary"><label class="flex items-start gap-2 mb-2 text-sm"><input id="billing-accept-terms" type="checkbox" class="mt-1 h-4 w-4"><span>Souhlasím s <a class="underline" href="/legal.html" target="_blank" rel="noopener">obchodními podmínkami</a> a pravidelným obnovováním zvoleného tarifu.</span></label>');
  html=replaceOne(html,"if(billingBusy||!user?.emailVerified)return;","if(billingBusy||!user?.emailVerified)return;\n if(tier!=='portal'&&!el('billing-accept-terms').checked){billingError='Před pokračováním potvrď obchodní podmínky.';renderBilling();return;}");
- html=replaceOne(html,"tier==='portal'?{}:{tier,billingCountry:el('billing-country').value,billingState:el('billing-us-state').value}","tier==='portal'?{}:{tier,billingCountry:el('billing-country').value,billingState:el('billing-us-state').value,acceptedTerms:'2026-12-28-v5'}");
+ html=replaceOne(html,"tier==='portal'?{}:{tier,billingCountry:el('billing-country').value,billingState:el('billing-us-state').value}","tier==='portal'?{}:{tier,billingCountry:el('billing-country').value,billingState:el('billing-us-state').value,acceptedTerms:'2026-12-30-v6'}");
  html=replaceOne(html,"const token=++epoch;el('billing-country').value='';","const token=++epoch;el('billing-accept-terms').checked=false;el('billing-country').value='';");
  html=replaceOne(html,'<button id="guest-login"','<p class="text-xs text-doksy-secondary"><a class="underline" href="/legal.html#soukromi">Informace o ochraně soukromí</a> · <a class="underline" href="/legal.html#platby">Podmínky zkušební doby</a></p><button id="guest-login"');
 

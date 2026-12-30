@@ -2680,7 +2680,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       if(raw==null)return {pause:null,confirmedStage:1};
       if(typeof raw!=='object'||!Number.isInteger(raw.confirmedStage??1)||(raw.confirmedStage??1)<1||(raw.confirmedStage??1)>4)throw Error('Neplatný stav návratu.');
       let pause=null;
-      if(raw.pause!=null){const p=raw.pause;if(!LC_REASON.includes(p.kind)||!lcDate(p.start)||p.recoveryUntil!=null&&(!lcDate(p.recoveryUntil)||p.recoveryUntil<p.start)||p.category!=null&&!Object.hasOwn(LC_RECOVERY,p.category))throw Error('Neplatné přerušení.');pause={kind:p.kind,start:p.start,...(p.recoveryUntil?{recoveryUntil:p.recoveryUntil}:{}),...(p.category?{category:p.category}:{})};}
+      if(raw.pause!=null){const p=raw.pause;if(!LC_REASON.includes(p.kind)||!lcDate(p.start)||p.recoveryUntil!=null&&(!lcDate(p.recoveryUntil)||p.recoveryUntil<p.start)||p.category!=null&&!Object.hasOwn(LC_RECOVERY,p.category))throw Error('Neplatné přerušení.');pause={kind:['illness','injury','personal'].includes(p.kind)?'pause':p.kind,start:p.start,...(p.recoveryUntil?{recoveryUntil:p.recoveryUntil}:{}),...(p.category?{category:p.category}:{})};}
       return {pause,confirmedStage:raw.confirmedStage??1};
     }
     function checkedPhaseProgress(p){
@@ -4735,7 +4735,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
   #account-dialog .auth-modes [aria-pressed="true"],#account-dialog .auth-primary{background:#b91c1c;border-color:#ef4444;font-weight:700}
   #account-dialog .auth-primary{width:100%;margin-top:5px}
   #account-dialog .auth-link{background:transparent;border:0;padding:8px 0;color:#ff9797}
-  #account-dialog .auth-info{padding:10px 12px;border:1px solid #494950;background:#1f1f24;border-radius:8px}
+  #account-dialog .auth-terms{display:flex;align-items:flex-start;gap:10px;font-weight:500;line-height:1.55;margin:9px 0} #account-dialog .auth-terms input{flex:0 0 auto;width:18px;height:18px;margin:2px 0 0;accent-color:#dc2626} #account-dialog .auth-terms a,#account-dialog .auth-privacy a{color:#ff9797;text-decoration:underline;text-underline-offset:2px} #account-dialog .auth-info{padding:10px 12px;border:1px solid #494950;background:#1f1f24;border-radius:8px}
   #account-dialog .auth-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}</style>
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><strong id="account-dialog-title" style="font-size:20px">Přihlásit se</strong><button id="account-close" aria-label="Zavřít">×</button></div>
   <p id="account-status" role="status" aria-live="polite">Načítám přihlášení…</p>
@@ -4758,6 +4758,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
           <input id="account-password-confirm" class="auth-field" type="password" autocomplete="new-password" placeholder="Potvrď heslo" disabled>
           <p>Nejméně 8 znaků. Po registraci potvrď odkaz v e-mailu.</p>
         </div>
+        <div id="account-register-terms" hidden><label class="auth-terms"><input id="account-accept-registration" type="checkbox"><span>Souhlasím s <a href="/legal.html#podminky" target="_blank" rel="noopener">obchodními podmínkami</a> a beru na vědomí, že Selfcoach nenahrazuje trenéra ani zdravotníka.</span></label><p class="auth-privacy"><a href="/legal.html#soukromi" target="_blank" rel="noopener">Zásady ochrany osobních údajů</a></p></div>
         <button id="account-email-submit" class="auth-primary" type="submit">Přihlásit se</button>
         <button id="account-reset-password" class="auth-link" type="button">Zapomenuté heslo?</button>
       </fieldset>
@@ -4773,6 +4774,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       <button id="account-send-verify" type="button">Poslat odkaz znovu</button>
     </div>
   </section>
+  <section id="account-terms-required" hidden class="auth-info"><strong>Dokonči registraci</strong><p>Pro zahájení bezplatného období potvrď obchodní podmínky.</p><label class="auth-terms"><input id="account-accept-verified" type="checkbox"><span>Souhlasím s <a href="/legal.html#podminky" target="_blank" rel="noopener">obchodními podmínkami</a> a beru na vědomí, že Selfcoach nenahrazuje trenéra ani zdravotníka.</span></label><p class="auth-privacy"><a href="/legal.html#soukromi" target="_blank" rel="noopener">Zásady ochrany osobních údajů</a></p><button id="account-finish-registration" type="button" class="auth-primary">Aktivovat účet</button></section>
   <p id="account-auth-message" role="status" aria-live="polite" hidden class="auth-info"></p>
   <div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0">
     <button id="account-logout" hidden>Odhlásit se / změnit účet</button>
@@ -4929,6 +4931,12 @@ async function loadAccountLanguage(account){
  }catch{if(token===languageAccountVersion&&user?.uid===uid)languageSyncStatus(true);}
 }
 let billingAccess=null,billingBusy=false,billingRefreshId=0,billingError='',billingPerf=0,lastEditAllowed=false,lastPlanVisible=null,loadingAccount=false,billingExpiryTimer;
+const REGISTRATION_TERMS_VERSION='2026-12-30-v6',registrationAcceptance=new Map();
+function rememberRegistrationTerms(uid,language){const value={version:REGISTRATION_TERMS_VERSION,language:language==='en'?'en':'cs'};registrationAcceptance.set(uid,value);try{localStorage.setItem('selfcoach:terms:'+uid,JSON.stringify(value));}catch{}}
+function pendingRegistrationTerms(uid){try{const value=registrationAcceptance.get(uid)||JSON.parse(localStorage.getItem('selfcoach:terms:'+uid)||'null');return value?.version===REGISTRATION_TERMS_VERSION?{acceptedRegistrationTerms:value.version,registrationTermsLanguage:value.language}:{};}catch{return {};}}
+function forgetRegistrationTerms(uid){registrationAcceptance.delete(uid);try{localStorage.removeItem('selfcoach:terms:'+uid);}catch{}}
+function termsLanguage(){return window.SelfcoachI18n?.language==='en'?'en':'cs';}
+function registrationTermsRequired(){return !!user?.emailVerified&&billingAccess?.termsRequired===true;}
 const billingDate=ms=>new Intl.DateTimeFormat('cs-CZ',{dateStyle:'medium',timeStyle:'short'}).format(new Date(ms));
 function hasAccess(){return !!billingAccess?.active&&billingAccess.accessUntil>billingAccess.serverNow+(performance.now()-billingPerf);}
 // SELFCOACH_PAID_PLAN_GATE_V2
@@ -4967,14 +4975,15 @@ function renderBilling(){
  const title=el('billing-title'),detail=el('billing-detail');
  const access=billingAccess,active=hasAccess();
  let heading,description;
- if(!verified){heading='Ověř svůj e-mail';description='7 dní zdarma začne prvním ověřeným přihlášením.';}
+ if(!verified){heading='Ověř svůj e-mail';description='7 dní zdarma začne po ověření e-mailu a potvrzení podmínek.';}
+ else if(registrationTermsRequired()){heading='Dokonči registraci';description='Pro zahájení bezplatného období potvrď obchodní podmínky.';}
  else if(!access){heading='Ověřuji předplatné';description='Tvůj vlastní plán se zobrazí po ověření aktivního přístupu.';}
  else if(active&&access.kind==='trial'){heading='Zkušební období zdarma';description='Přístup do '+billingDate(access.trialEndsAt)+' · bez platební karty a bez automatické platby. Export je součástí placeného tarifu.';}
  else if(active&&access.kind==='paid'){heading='Předplatné aktivní';description=(access.plan==='yearly'?'Roční tarif':'Měsíční tarif')+' · přístup do '+billingDate(access.paidUntil)+(access.cancelAtPeriodEnd?' · automatické obnovení zrušeno.':' · automatické obnovení.');}
  else {heading='Bezplatné období / předplatné skončilo';description=access?.checkoutEnabled===false?'Tvůj plán je bezpečně uložený a uzamčený. Prodej předplatného ještě není aktivní.':'Tvůj plán je bezpečně uložený a uzamčený. Pro jeho zobrazení, úpravy a export aktivuj předplatné.';}
  title.textContent=heading;detail.textContent=description+(access?.testMode?' · TESTOVACÍ REŽIM – bez reálných plateb.':'');
  el('billing-error').textContent=billingError;el('billing-error').hidden=!billingError;
- const offer=verified&&!!access&&!active&&access.checkoutEnabled!==false;
+ const offer=verified&&!!access&&!active&&!registrationTermsRequired()&&access.checkoutEnabled!==false;
  for(const id of ['billing-monthly','billing-yearly']){el(id).hidden=!offer;el(id).disabled=billingBusy;}
  el('billing-payment-note').hidden=!offer;
  el('billing-country-wrap').hidden=!offer;
@@ -4990,8 +4999,8 @@ function renderBilling(){
  renderExportControls();
  el('header-actions').dataset.locked=String(locked);lcEl('lc-manage').hidden=!signed||locked||!lcBaseSettings();lcEl('validator-nav').hidden=locked||lcReadOnly();
  el('billing-locked-note').hidden=!locked;
- el('locked-heading').textContent=!verified?'Ověř svůj e-mail':!access?'Ověřujeme přístup':active?'Načítáme tvůj plán':'Tvůj plán je uzamčený';
- el('locked-description').textContent=!verified?'Po potvrzení e-mailu se spustí 7denní zkušební období.':!access?'Bez ověření předplatného se vlastní plán nenačte.':active?'Plán se načítá z tvého účtu. Pokud načítání selže, zkus ověřit stav znovu.':'Po úspěšném zaplacení se tvůj plán odemkne včetně uložených změn a dokončených tréninků.';
+ el('locked-heading').textContent=!verified?'Ověř svůj e-mail':registrationTermsRequired()?'Dokonči registraci':!access?'Ověřujeme přístup':active?'Načítáme tvůj plán':'Tvůj plán je uzamčený';
+ el('locked-description').textContent=!verified?'7 dní zdarma začne po ověření e-mailu a potvrzení podmínek.':registrationTermsRequired()?'Pro zahájení bezplatného období potvrď obchodní podmínky.':!access?'Bez ověření předplatného se vlastní plán nenačte.':active?'Plán se načítá z tvého účtu. Pokud načítání selže, zkus ověřit stav znovu.':'Po úspěšném zaplacení se tvůj plán odemkne včetně uložených změn a dokončených tréninků.';
  if(locked){el('header-countdown').hidden=true;el('legacy-race-link').hidden=true;el('plan-header-dates').textContent='Přístup k plánu';}
  const visible=!signed||allowed;
  if(visible!==lastPlanVisible){lastPlanVisible=visible;renderPageRoute();}
@@ -5013,11 +5022,12 @@ async function refreshBilling(account=user,force=false,reloadUnlocked=true){
  if(!account?.emailVerified)return false;
  const token=epoch,refreshId=++billingRefreshId;
  try{
-  const result=await billingCall('access',{refresh:force||new URLSearchParams(location.search||'').has('billing')},account);
+  const result=await billingCall('access',{refresh:force||new URLSearchParams(location.search||'').has('billing'),...pendingRegistrationTerms(account.uid)},account);
   if(token!==epoch||refreshId!==billingRefreshId)return false;
-  billingAccess=result;billingPerf=performance.now();billingError='';
+  billingAccess=result;billingPerf=performance.now();billingError='';if(!result.termsRequired)forgetRegistrationTerms(account.uid);
  }catch(e){if(token!==epoch||refreshId!==billingRefreshId)return false;billingError=e.message;}
- renderBilling();
+ renderBilling();controls();
+ if(registrationTermsRequired()&&!dlg.open)dlg.showModal();
  if(reloadUnlocked&&hasAccess()&&!ready&&!loadingAccount&&token===epoch)await loadAccount(account);
  return hasAccess();
 }
@@ -5098,7 +5108,7 @@ async function isNamedRaceAccount(u){
 const authMessage = el('account-auth-message'), emailInput = el('account-email'), passwordInput = el('account-password'), confirmInput = el('account-password-confirm');
 const loginMode = el('account-mode-login'), registerButton = el('account-mode-register'), form = el('account-email-form'), verifyPanel=el('account-verify');
 function notice(message=''){authMessage.textContent=message;authMessage.hidden=!message;}
-function setMode(reg){registerMode=reg;el('account-dialog-title').textContent=reg?'Vytvořit účet':'Přihlásit se';el('account-guest-intro').textContent=reg?'Po registraci a potvrzení e-mailu si nastavíš svůj týdenní objem a cílové datum. S Google účtem můžeš pokračovat přímo.':'Přihlas se ke svému osobnímu plánu nebo si založ nový účet.';login.textContent=reg?'Pokračovat přes Google':'Přihlásit se přes Google';loginMode.setAttribute('aria-pressed',String(!reg));registerButton.setAttribute('aria-pressed',String(reg));el('account-confirm-wrap').hidden=!reg;confirmInput.disabled=!reg;confirmInput.required=reg;passwordInput.autocomplete=reg?'new-password':'current-password';passwordInput.minLength=reg?8:0;el('account-email-submit').textContent=reg?'Vytvořit účet':'Přihlásit se';el('account-reset-password').hidden=reg;passwordInput.value='';confirmInput.value='';notice();}
+function setMode(reg){registerMode=reg;el('account-dialog-title').textContent=reg?'Vytvořit účet':'Přihlásit se';el('account-guest-intro').textContent=reg?'Po registraci a potvrzení e-mailu si nastavíš svůj týdenní objem a cílové datum. S Google účtem můžeš pokračovat přímo.':'Přihlas se ke svému osobnímu plánu nebo si založ nový účet.';login.textContent=reg?'Pokračovat přes Google':'Přihlásit se přes Google';loginMode.setAttribute('aria-pressed',String(!reg));registerButton.setAttribute('aria-pressed',String(reg));el('account-confirm-wrap').hidden=!reg;el('account-register-terms').hidden=!reg;el('account-accept-registration').checked=false;el('account-accept-registration').required=reg;confirmInput.disabled=!reg;confirmInput.required=reg;passwordInput.autocomplete=reg?'new-password':'current-password';passwordInput.minLength=reg?8:0;el('account-email-submit').textContent=reg?'Vytvořit účet':'Přihlásit se';el('account-reset-password').hidden=reg;passwordInput.value='';confirmInput.value='';notice();}
 function emailError(e){const code=e?.code;return ({
  'auth/email-already-in-use':'Tento e-mail už má účet. Přihlas se, použij Google, nebo obnov heslo.',
  'auth/invalid-email':'Zadej platnou e-mailovou adresu.',
@@ -5118,9 +5128,10 @@ const actionSettings={url:location.origin+'/',handleCodeInApp:false};
 async function sendVerification(u){await authApi.sendEmailVerification(u,actionSettings);notice('Ověřovací odkaz byl odeslán na '+u.email+'. Otevři ho a pak se vrať do Selfcoach.');}
 async function authAction(fn){if(authBusy||!authSettled||!auth)return;authBusy=true;controls();notice();try{await fn();}catch(e){notice(emailError(e));}finally{authBusy=false;controls();}}
 loginMode.onclick=()=>setMode(false);registerButton.onclick=()=>setMode(true);
-form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;const email=emailInput.value.trim(),password=passwordInput.value,reg=registerMode; if(reg&&(password.length<8||password!==confirmInput.value)){notice(password.length<8?'Heslo musí mít nejméně 8 znaků.':'Hesla se neshodují.');return;}
- authAction(async()=>{if(reg){const cred=await authApi.createUserWithEmailAndPassword(auth,email,password);passwordInput.value='';confirmInput.value='';await sendVerification(cred.user);}else{await authApi.signInWithEmailAndPassword(auth,email,password);passwordInput.value='';confirmInput.value='';}});});
+form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;const email=emailInput.value.trim(),password=passwordInput.value,reg=registerMode; if(reg&&!el('account-accept-registration').checked){notice('Před pokračováním potvrď obchodní podmínky.');return;}const language=termsLanguage(); if(reg&&(password.length<8||password!==confirmInput.value)){notice(password.length<8?'Heslo musí mít nejméně 8 znaků.':'Hesla se neshodují.');return;}
+ authAction(async()=>{if(reg){const cred=await authApi.createUserWithEmailAndPassword(auth,email,password);rememberRegistrationTerms(cred.user.uid,language);passwordInput.value='';confirmInput.value='';await sendVerification(cred.user);}else{await authApi.signInWithEmailAndPassword(auth,email,password);passwordInput.value='';confirmInput.value='';}});});
 el('account-reset-password').onclick=()=>{if(!emailInput.reportValidity())return;const address=emailInput.value.trim();authAction(async()=>{try{await authApi.sendPasswordResetEmail(auth,address,actionSettings);}catch(e){if(e.code!=='auth/user-not-found')throw e;}notice('Pokud pro tento e-mail existuje účet, dorazí odkaz pro obnovu hesla. Zkontroluj i spam.');});};
+el('account-finish-registration').onclick=()=>{if(!registrationTermsRequired()||authBusy)return;if(!el('account-accept-verified').checked){notice('Před pokračováním potvrď obchodní podmínky.');return;}const account=user;rememberRegistrationTerms(account.uid,termsLanguage());return authAction(async()=>{await loadAccount(account);if(registrationTermsRequired()&&billingError)notice(billingError);});};
 el('account-send-verify').onclick=()=>authAction(async()=>{if(user&&!user.emailVerified)await sendVerification(user);});
 el('account-check-verify').onclick=()=>authAction(async()=>{const u=auth.currentUser;if(!u)return;await authApi.reload(u);if(!u.emailVerified){notice('E-mail zatím není ověřený. Otevři odkaz ve zprávě a zkus to znovu.');return;}await authApi.getIdToken(u,true);notice();await loadAccount(u);});
 let archiveWrites=[];
@@ -5133,8 +5144,8 @@ const cacheKey = uid => STORAGE_KEY+':account:'+uid;
 function tell(message, label) { status.textContent=message;open.textContent=user?'Účet':'Přihlásit se';open.title=message;open.setAttribute('aria-label',user?'Účet – '+message:'Přihlásit se');open.dataset.sync=!user?'':label==='Účet • uloženo'?'saved':label==='Účet • ukládám'||label==='Účet • načítám'?'pending':label&&/chyba|konflikt|neuloženo|bez spojení|chyba zálohy/.test(label)?'error':'neutral'; }
 function controls(){
  const unverified=!!user&&!user.emailVerified;
- el('account-guest-controls').hidden=!!user;el('account-advanced').hidden=!user;
- el('account-dialog-title').textContent=user?'Účet a synchronizace':registerMode?'Vytvořit účet':'Přihlásit se';
+ el('account-guest-controls').hidden=!!user;el('account-advanced').hidden=!user;el('account-terms-required').hidden=!registrationTermsRequired();el('account-finish-registration').disabled=authBusy;
+ el('account-dialog-title').textContent=registrationTermsRequired()?'Dokonči registraci':user?'Účet a synchronizace':registerMode?'Vytvořit účet':'Přihlásit se';
  verifyPanel.hidden=!unverified;
  login.disabled=authBusy||!authSettled;
  loginMode.disabled=registerButton.disabled=el('account-email-fields').disabled=authBusy||!authSettled;
@@ -5181,7 +5192,7 @@ async function flush(){
  finally{if(token===epoch){writing=false;controls();if(pending&&revision>base&&!conflict)timer=setTimeout(flush,100);}}
 }
 async function loadAccount(u){
- setMobileMenu(false);const token=++epoch;el('billing-country').value='';el('billing-us-state').value='';if(wd.open)wd.close();withdrawalPayload=null;withdrawalReceipt=null;const setup=el('plan-setup');if(setup.open)setup.close();if(el('lc-dialog').open)el('lc-dialog').close();clearTimeout(timer);unsubscribe?.();unsubscribe=null;writing=false;ready=false;pending=null;archiveWrites=[];conflict=false;revision=0;user=u;billingAccess=null;billingBusy=false;billingError='';++billingRefreshId;state.accountSignedIn=!!u;void loadAccountLanguage(u);legacyRaceAccount=false;state.legacyRaceAccount=false;loadingAccount=true;closeModal();closeWorkoutEditor();apply(defaultState(),false);controls();renderBilling();
+ setMobileMenu(false);const token=++epoch;el('billing-country').value='';el('billing-us-state').value='';if(wd.open)wd.close();withdrawalPayload=null;withdrawalReceipt=null;const setup=el('plan-setup');if(setup.open)setup.close();if(el('lc-dialog').open)el('lc-dialog').close();clearTimeout(timer);unsubscribe?.();unsubscribe=null;writing=false;ready=false;pending=null;archiveWrites=[];conflict=false;revision=0;user=u;el('account-accept-verified').checked=false;billingAccess=null;billingBusy=false;billingError='';++billingRefreshId;state.accountSignedIn=!!u;void loadAccountLanguage(u);legacyRaceAccount=false;state.legacyRaceAccount=false;loadingAccount=true;closeModal();closeWorkoutEditor();apply(defaultState(),false);controls();renderBilling();
  try{
  if(!u){try{guest();}catch{apply(defaultState());}ready=true;tell('Režim hosta – změny zůstávají v tomto prohlížeči.');controls();renderBilling();return;}
  if(!u.emailVerified){
@@ -5193,6 +5204,7 @@ async function loadAccount(u){
  }
  // Billing must create/verify entitlement BEFORE reading the Firestore plan.
  await refreshBilling(u,false,false);if(token!==epoch)return;
+ if(registrationTermsRequired()){tell('Pro zahájení bezplatného období potvrď obchodní podmínky.','Účet • ověření');controls();if(!dlg.open)dlg.showModal();return;}
  if(!hasAccess()){
   try{const b=readCache(u.uid);if(b&&!b.pending)localStorage.removeItem(cacheKey(u.uid));}catch{}
   tell(billingAccess?'Plán uzamčen – aktivuj předplatné.':'Přístup se nepodařilo ověřit.','Účet • uzamčeno');
@@ -5246,7 +5258,7 @@ try{
  const app=appApi.initializeApp({apiKey:"AIzaSyAJyvYhKKEBriizq0UIyTzVOMsDNEfzoJY",authDomain:"selfcoach-b0622.firebaseapp.com",projectId:"selfcoach-b0622",storageBucket:"selfcoach-b0622.firebasestorage.app",messagingSenderId:"526911539482",appId:"1:526911539482:web:38ebcd7ed03b30dd0c44a3"});
  auth=a.getAuth(app);auth.languageCode=window.SelfcoachI18n?.language||'cs';db=f.getFirestore(app);
  window.SelfcoachI18n?.setAccountListener(lang=>{auth.languageCode=lang;void saveAccountLanguage(lang);});
- login.onclick=()=>authAction(async()=>{const p=new a.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await a.signInWithPopup(auth,p);});
+ login.onclick=()=>{const reg=registerMode,language=termsLanguage();if(reg&&!el('account-accept-registration').checked){notice('Před pokračováním potvrď obchodní podmínky.');return;}return authAction(async()=>{const p=new a.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});const cred=await a.signInWithPopup(auth,p);if(reg){rememberRegistrationTerms(cred.user.uid,language);if(auth.currentUser?.uid===cred.user.uid)await loadAccount(cred.user);}});};
  a.onAuthStateChanged(auth,u=>{authSettled=true;loadAccount(u).finally(()=>{if(requestedWithdrawal){if(u?.emailVerified){requestedWithdrawal=false;if(dlg.open)dlg.close();openWithdrawal();}else if(!u&&!wd.open)openWithdrawal();}});},()=>{tell('Přihlášení není dostupné. Lokální plán funguje dál.');controls();});
 }catch(e){tell('Přihlášení není dostupné. Lokální plán funguje dál.');console.warn('Selfcoach sync',e);}
 </script>

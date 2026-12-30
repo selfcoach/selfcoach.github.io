@@ -214,13 +214,15 @@ async function verified(req){
  if(!LIVE.value()&&!TESTERS.value().split(',').map(x=>x.trim().toLowerCase()).filter(Boolean).includes(String(token.email||'').toLowerCase()))throw new HttpError(403,'Tento účet nemá přístup do testu předplatného.');
  return token;
 }
-async function ensureTrial(uid,marketingInput,ua){
+const REGISTRATION_TERMS_VERSION='2026-12-30-v6';
+async function ensureTrial(uid,marketingInput,ua,acceptedVersion,language){
  const ref=billingRef(uid);
  return db.runTransaction(async tx=>{
   const snap=await tx.get(ref);
   if(snap.exists)return snap.data();
+  if(acceptedVersion!==REGISTRATION_TERMS_VERSION)return null;
   const now=Date.now(), end=now+TRIAL_MS;
-  const data={createdAt:ts(now),trialEndsAt:ts(end),paidUntil:ts(0),accessUntil:ts(end),syncVersion:0};
+  const data={createdAt:ts(now),trialEndsAt:ts(end),paidUntil:ts(0),accessUntil:ts(end),syncVersion:0,registrationTermsVersion:REGISTRATION_TERMS_VERSION,registrationTermsAcceptedAt:ts(now),registrationTermsLanguage:language==='en'?'en':'cs'};
   const m=LIVE.value()?ad.startMarketing(marketingInput,ua,now):null;
   if(m){data.marketingAttributed=true;tx.create(marketingRef(uid),{...m,expiresAt:ts(Math.min(m.expiresAt,m.attribution.clickedAt+ad.WINDOW))});}
   tx.create(ref,data);return data;
@@ -359,7 +361,11 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
   if(route==='withdrawal')return res.json(await withdrawal(token,req.body));
   // Only consented, validated attribution at first verified sign-in; never retroactively link a previous account.
   const marketingInput=returnOrigin===ad.ORIGIN?req.body?.marketing:null;
-  let data=await ensureTrial(uid,marketingInput,req.get('User-Agent'));
+  let data=await ensureTrial(uid,marketingInput,req.get('User-Agent'),route==='access'?req.body?.acceptedRegistrationTerms:undefined,req.body?.registrationTermsLanguage);
+  if(!data){
+   if(route==='access')return res.json({active:false,termsRequired:true,termsVersion:REGISTRATION_TERMS_VERSION,serverNow:Date.now()});
+   throw new HttpError(409,'Před pokračováním potvrď obchodní podmínky.');
+  }
   if(data.marketingAttributed&&LIVE.value()){try{const m=await currentMarketing(uid,marketingInput,req.get('User-Agent'));if(route==='access'&&m)await recordAccountAds(uid,m);}catch{console.warn('Advertising measurement pending');}}
   if(route==='expire-trial'){
    // An allowlisted, verified test account can skip waiting 7 days. Production has no such route.
