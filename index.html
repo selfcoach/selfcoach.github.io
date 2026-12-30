@@ -309,6 +309,7 @@
     /* Paywall is independent of page navigation and responsive layout. */
     #plan-page[hidden],#validator-page[hidden],#billing-locked-note[hidden],#lc-dialog [hidden],#plan-setup [hidden]{display:none!important}
     #site-header [hidden],#lc-banner[hidden],#billing-banner[hidden]{display:none!important}
+    #plan-page[data-life-paused="true"]>section:not(#lc-banner){display:none!important}
     #header-actions[data-locked="true"] #plan-nav,#header-actions[data-locked="true"] #plan-setup-open,#header-actions[data-locked="true"] #lc-manage{display:none!important}
     #header-actions[data-guest="true"] #plan-nav:not([aria-current="false"]),#header-actions[data-has-plan="true"] #plan-setup-open{display:none!important}
     #btn-export:disabled,#setup-backup:disabled{opacity:.45;cursor:not-allowed}
@@ -3698,7 +3699,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
         if(mobileView()&&week.num===selectedMobile){
           const saved=mobileDayScroll.get(week.num),todayCell=cells.find(c=>c.dataset.today==='true');
           if(saved!=null)days.scrollLeft=saved;
-          else if(todayCell?.getBoundingClientRect){days.scrollLeft=Math.max(0,todayCell.getBoundingClientRect().left-days.getBoundingClientRect().left);mobileDayScroll.set(week.num,days.scrollLeft);}
+          else if(todayCell?.getBoundingClientRect&&days.getBoundingClientRect().width>0){days.scrollLeft=Math.max(0,todayCell.getBoundingClientRect().left-days.getBoundingClientRect().left);mobileDayScroll.set(week.num,days.scrollLeft);}
         }
       }
       refreshMobileWeekNav();
@@ -4323,7 +4324,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const el=lcEl('lc-banner'),manage=lcEl('lc-manage');if(!el||!manage)return;
       const old=lcBaseSettings(),available=state.accountSignedIn&&!!old&&window.selfcoachCanViewPlan?.()!==false,pause=state.life?.pause,gate=lcGateDue(),ended=available&&old.targetDate<lcToday()&&!pause;
       manage.hidden=!available;el.hidden=!available||!pause&&!gate&&!ended;
-      const hide=available&&(!!pause||gate);lcEl('plan-demo-section').style.display=hide?'none':'';
+      const hide=available&&(!!pause||gate);lcEl('plan-page').dataset.lifePaused=String(hide);lcEl('plan-demo-section').style.display=hide?'none':'';
       const locked=state.accountSignedIn&&window.selfcoachCanViewPlan?.()===false;
       lcEl('validator-nav').hidden=hide||locked;lcEl('btn-reset-all').hidden=state.accountSignedIn||locked;
       lcEl('plan-setup-open').style.display=available&&lcRestartBlocked()?'none':'';
@@ -5111,7 +5112,7 @@ function apply(value,allowLegacyRace=legacyRaceAccount,openCurrent=true){ const 
 function cache(){try{if(user){if(pending)localStorage.setItem(cacheKey(user.uid),JSON.stringify({payload:pending,revision,pending:true,archiveWrites}));else localStorage.removeItem(cacheKey(user.uid));}}catch(e){tell('Místní záloha selhala. Nezavírej stránku před synchronizací.','Účet • chyba zálohy');}}
 function readCache(uid){try{return JSON.parse(localStorage.getItem(cacheKey(uid))||'null');}catch{return null;}}
 function guest(){apply(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')||defaultState(),false);}
-window.selfcoachOpenAccount=mode=>{setMobileMenu(false);if(!user)setMode(mode==='register');if(!dlg.open)dlg.showModal();};
+window.selfcoachOpenAccount=mode=>{setMobileMenu(false);if(!user)setMode(mode==='register');if(!dlg.open){el('account-advanced').open=false;dlg.showModal();}};
 open.onclick=()=>window.selfcoachOpenAccount('login');
 el('account-close').onclick=()=>dlg.close();
 dlg.addEventListener('cancel',()=>{});

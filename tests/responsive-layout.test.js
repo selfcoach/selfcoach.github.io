@@ -25,7 +25,7 @@ test('Browser: responsive navigation and plan-management dialogs across mobile, 
  window.selfcoachAccountIdentity=()=>1;
  window.selfcoachSave=()=>true;
  window.selfcoachLoadHistory=async()=>[];
- window.selfcoachOpenAccount=()=>{setMobileMenu(false);document.getElementById('account-dialog').showModal();};
+ window.selfcoachOpenAccount=()=>{setMobileMenu(false);document.getElementById('account-advanced').open=false;document.getElementById('account-dialog').showModal();};
  document.addEventListener('DOMContentLoaded',()=>{
   const E=id=>document.getElementById(id);
   E('account-open').onclick=()=>window.selfcoachOpenAccount();
@@ -76,7 +76,7 @@ test('Browser: responsive navigation and plan-management dialogs across mobile, 
     E('lc-menu-restart').click();check(E('plan-setup').open,label()+' new plan dialog did not open');fit(['plan-setup']);E('plan-setup-close').click();
     E('account-open').click();check(E('account-dialog').open,label()+' account did not open');checkVisible('account-advanced',true);checkVisible('account-export',false);E('account-advanced').open=true;checkVisible('account-export',true);E('account-close').click();
     E('current-week-jump').click();checkVisible('week-planner',true);
-    w.auditState('paused');checkVisible('lc-banner',true);E('lc-manage').click();checkVisible('lc-menu-resume',true);check(E('lc-menu-restart').disabled,label()+' reset bypasses pause');E('lc-close').click();
+    w.auditState('paused');checkVisible('lc-banner',true);checkVisible('week-planner',false);E('lc-manage').click();checkVisible('lc-menu-resume',true);check(E('lc-menu-restart').disabled,label()+' reset bypasses pause');E('lc-close').click();
     w.auditState('locked');checkVisible('plan-page',false);checkVisible('lc-manage',false);checkVisible('plan-setup-open',false);checkVisible('account-open',true);E('mobile-menu-toggle').click();checkVisible('validator-nav',false);checkVisible('sync-nav',true);E('mobile-menu-toggle').click();
    }
    await navTest();
