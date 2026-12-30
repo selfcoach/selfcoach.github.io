@@ -311,7 +311,7 @@
     #site-header [hidden],#lc-banner[hidden],#billing-banner[hidden]{display:none!important}
     #plan-page[data-life-paused="true"]>section:not(#lc-banner){display:none!important}
     #header-actions[data-locked="true"] #plan-nav,#header-actions[data-locked="true"] #plan-setup-open,#header-actions[data-locked="true"] #lc-manage{display:none!important}
-    #header-actions[data-guest="true"] #plan-nav:not([aria-current="false"]),#header-actions[data-has-plan="true"] #plan-setup-open{display:none!important}
+    #header-actions #plan-nav[aria-current="page"],#header-actions[data-has-plan="true"] #plan-setup-open{display:none!important}
     #btn-export:disabled,#setup-backup:disabled{opacity:.45;cursor:not-allowed}
     #legacy-race-link[hidden],#header-countdown[hidden],#guest-welcome[hidden],#guest-demo-note[hidden],#guest-demo-label[hidden]{display:none!important}
     #guest-welcome{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(270px,.65fr);gap:clamp(20px,3vw,40px);align-items:center;margin-bottom:14px;padding:clamp(22px,3vw,44px);border:1px solid rgba(255,66,60,.32);border-radius:20px;background:radial-gradient(ellipse at 85% 0%,rgba(225,6,0,.13),transparent 65%),#101015}
@@ -3316,13 +3316,13 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     function jumpToCurrentWeek(){
       if(lcReadOnly()||window.selfcoachCanViewPlan?.()===false)return;
       openCalendarWeek();renderAll();
-      if(mobileView())document.getElementById('week-planner').scrollIntoView({block:'start'});
+      if(mobileView())document.getElementById('week-planner').scrollIntoView({block:'start',behavior:'instant'});
       else scrollToCalendarWeek();
     }
     function scrollToCalendarWeek(){
       if(mobileView()||document.getElementById('plan-page')?.hidden)return;
       const selected=mobileWeekNum,plan=state.plan;
-      requestAnimationFrame(()=>{if(state.plan!==plan||mobileWeekNum!==selected||document.getElementById('plan-page')?.hidden)return;[...document.querySelectorAll('.week-row')].find(row=>Number(row.dataset.weekNum)===selected)?.scrollIntoView({block:'start',behavior:'auto'});});
+      requestAnimationFrame(()=>{if(state.plan!==plan||mobileWeekNum!==selected||document.getElementById('plan-page')?.hidden)return;[...document.querySelectorAll('.week-row')].find(row=>Number(row.dataset.weekNum)===selected)?.scrollIntoView({block:'start',behavior:'instant'});});
     }
     function boundaryTarget(source,day){
       if(day!==0&&day!==6)return null;
@@ -4206,7 +4206,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     /* ---------------------------------------------------------
        8. EVENTY & INIT
        --------------------------------------------------------- */
-    function renderPageRoute(){
+    function renderPageRoute({skipScroll=false}={}){
       setMobileMenu(false);
       const volume=location.hash==='#validator-volume';
       const advanced=(location.hash==='#validator'||volume)&&!lcReadOnly();
@@ -4219,7 +4219,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       nav.setAttribute('aria-current',advanced?'page':'false');
       document.title=advanced?'Rozšířené nastavení validátoru | selfcoach':'Selfcoach – osobní tréninkový plán';
       if(volume)requestAnimationFrame(()=>document.getElementById('validator-volume').scrollIntoView({block:'start'}));
-      else window.scrollTo(0,0);
+      else if(!skipScroll)window.scrollTo(0,0);
     }
 
     // One lifecycle dialog. Everything sensitive stays in the account plan, never in the marketing layer.
@@ -4428,8 +4428,9 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
         e.preventDefault();setMobileMenu(false);
         // Keep normal back/forward navigation, without a second hashchange resetting the scroll.
         if(location.hash!=='#plan')history.pushState(history.state,'','#plan');
-        renderPageRoute();
-        if(state.accountSignedIn&&lcBaseSettings())jumpToCurrentWeek();
+        const activeWeek=state.accountSignedIn&&!!lcBaseSettings()&&!lcReadOnly()&&window.selfcoachCanViewPlan?.()!==false;
+        renderPageRoute({skipScroll:activeWeek});
+        if(activeWeek)jumpToCurrentWeek();
       };
       el('validator-nav').onclick=()=>setMobileMenu(false);
       document.addEventListener('keydown',e=>{if(e.key==='Escape'&&el('mobile-menu-toggle').getAttribute('aria-expanded')==='true'){setMobileMenu(false);el('mobile-menu-toggle').focus();}});

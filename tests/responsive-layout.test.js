@@ -81,6 +81,11 @@ test('Browser: responsive navigation and plan-management dialogs across mobile, 
     }
    }
    function checkCurrentWeek(){const s=w.auditWeekSelection();check(s.current===s.selected&&s.currentPhase===s.phase,label()+' My plan did not select the calendar week: '+JSON.stringify(s));}
+   async function checkWeekOnScreen(){
+    // Selection alone is not enough: verify the physical scroll and visibility of the target.
+    const target=()=>width<=1023?E('week-planner'):d.querySelector('.week-row[data-week-num="'+w.auditWeekSelection().current+'"]');
+    await until(()=>{const n=target();if(!visible(n))return false;const r=box(n),header=box(E('site-header'));return w.scrollY>50&&r.top>=Math.max(0,header.bottom)-2&&r.top<w.innerHeight-64;});
+   }
    async function navTest(){
     checkVisible('header-more',false);checkVisible('plan-setup-open',true);checkVisible('account-open',true);checkVisible('lc-manage',false);checkVisible('plan-nav',false);
     fit(['header-brand','mobile-menu-toggle','plan-setup-open','account-open']);
@@ -88,7 +93,7 @@ test('Browser: responsive navigation and plan-management dialogs across mobile, 
     E('mobile-menu-toggle').click();checkVisible('header-more',true);checkVisible('validator-nav',true);checkVisible('sync-nav',true);checkVisible('legal-nav',true);fit(['header-more']);
     E('validator-nav').click();await until(()=>visible(E('validator-page')));checkVisible('header-more',false);checkVisible('plan-nav',true);
     E('plan-nav').click();await until(()=>visible(E('plan-page')));
-    w.auditState('active');checkVisible('plan-setup-open',false);checkVisible('lc-manage',true);checkVisible('plan-nav',true);checkVisible('current-week-jump',true);
+    w.auditState('active');checkVisible('plan-setup-open',false);checkVisible('lc-manage',true);checkVisible('plan-nav',false);checkVisible('current-week-jump',true);
     fit(['header-brand','mobile-menu-toggle','lc-manage','plan-nav','account-open']);
     check(box(E('site-header')).height<= (width<=1023?145:90),label()+' header too tall: '+box(E('site-header')).height);
     E('lc-manage').click();check(E('lc-dialog').open,label()+' manage dialog did not open');fit(['lc-dialog']);
@@ -103,11 +108,12 @@ test('Browser: responsive navigation and plan-management dialogs across mobile, 
     E('account-dialog').querySelector('[data-language="'+otherLang+'"]').click();await until(()=>d.documentElement.lang===otherLang);checkLanguageStyles();
     E('account-dialog').querySelector('[data-language="'+oldLang+'"]').click();await until(()=>d.documentElement.lang===oldLang);checkLanguageStyles();E('account-close').click();
     w.auditSelectOtherWeek();check(w.auditWeekSelection().current!==w.auditWeekSelection().selected,label()+' fixture selected current week before click');
-    E('plan-nav').click();checkCurrentWeek();checkVisible('week-planner',true);
-    w.auditSelectOtherWeek();E('mobile-menu-toggle').click();E('validator-nav').click();await until(()=>visible(E('validator-page')));
-    E('plan-nav').click();await until(()=>visible(E('plan-page')));checkCurrentWeek();
-    E('current-week-jump').click();checkCurrentWeek();checkVisible('week-planner',true);
-    w.auditState('paused');checkVisible('lc-banner',true);checkVisible('week-planner',false);E('plan-nav').click();checkVisible('lc-banner',true);checkVisible('week-planner',false);E('lc-manage').click();checkVisible('lc-menu-resume',true);check(E('lc-menu-restart').disabled,label()+' reset bypasses pause');E('lc-close').click();
+    w.scrollTo({top:0,behavior:'instant'});E('current-week-jump').click();checkCurrentWeek();checkVisible('week-planner',true);await checkWeekOnScreen();
+    // Clicking again from the overview must scroll even if the correct week was already selected.
+    w.scrollTo({top:0,behavior:'instant'});E('current-week-jump').click();checkCurrentWeek();await checkWeekOnScreen();
+    w.auditSelectOtherWeek();E('mobile-menu-toggle').click();E('validator-nav').click();await until(()=>visible(E('validator-page')));checkVisible('plan-nav',true);
+    E('plan-nav').click();await until(()=>visible(E('plan-page')));checkCurrentWeek();checkVisible('plan-nav',false);await checkWeekOnScreen();
+    w.auditState('paused');checkVisible('lc-banner',true);checkVisible('week-planner',false);checkVisible('plan-nav',false);checkVisible('current-week-jump',false);E('lc-manage').click();checkVisible('lc-menu-resume',true);check(E('lc-menu-restart').disabled,label()+' reset bypasses pause');E('lc-close').click();
     w.auditState('locked');checkVisible('plan-page',false);checkVisible('lc-manage',false);checkVisible('plan-setup-open',false);checkVisible('account-open',true);E('mobile-menu-toggle').click();checkVisible('validator-nav',false);checkVisible('sync-nav',true);E('mobile-menu-toggle').click();
    }
    await navTest();
