@@ -307,7 +307,7 @@
     .workout-done-mark{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;color:#91e7b5}
     .workout-card:focus-visible,#volume-chart button:focus-visible{outline:2px solid white;outline-offset:2px}
     /* Paywall is independent of page navigation and responsive layout. */
-    #plan-page[hidden],#validator-page[hidden],#billing-locked-note[hidden]{display:none!important}
+    #plan-page[hidden],#validator-page[hidden],#billing-locked-note[hidden],#lc-dialog [hidden],#plan-setup [hidden]{display:none!important}
     #header-actions[data-locked="true"] #header-countdown,#header-actions[data-locked="true"] #validator-nav,#header-actions[data-locked="true"] #plan-setup-open,#header-actions[data-locked="true"] #btn-export,#header-actions[data-locked="true"] #header-import,#header-actions[data-locked="true"] #btn-reset-all{display:none!important}
     #btn-export:disabled,#setup-backup:disabled{opacity:.45;cursor:not-allowed}
     #legacy-race-link[hidden],#header-countdown[hidden],#guest-welcome[hidden],#guest-demo-note[hidden],#guest-demo-label[hidden]{display:none!important}
@@ -3162,7 +3162,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const weeks=state.plan.flatMap(p=>p.weeks);
       document.getElementById('plan-header-dates').textContent=settings?dateRange(settings.startDate,goal)+' · '+weeks.length+' kalendářních týdnů':legacy?'1. 1. 2027 – 16. 5. 2027 · 20 týdnů':'Ukázka · '+weeks.length+' týdnů';
       document.getElementById('plan-hero-title').textContent=guest?(settings?'Zkušební tréninkový plán':'Ukázkový tréninkový plán'):settings?(singleSport()?'Tvůj tréninkový plán – '+SC_SINGLE.name(activeSport()):'Tvůj tréninkový plán'):legacy?'Původní tréninkový plán – Triatlon 2027':'Ukázkový tréninkový plán';
-      document.getElementById('plan-setup-open').textContent=guest?'Vytvořit účet':settings?'Nastavení nového plánu':'Vytvořit vlastní plán';
+      document.getElementById('plan-setup-open').textContent=guest?'Vytvořit účet':lcBaseSettings()?'Začít znovu':'Vytvořit vlastní plán';
       document.getElementById('goal-kpi-label').textContent=demo?'Tvůj cíl':race?'Cílový závod':'Cílové datum';
       document.getElementById('goal-kpi-date').textContent=demo?'Nastav si cíl':dateCZ(goal);
       document.getElementById('goal-kpi-name').textContent=demo?'Vytvoř vlastní tréninkový plán':legacy?'Challenge Cesenatico 100 · 2/80/18 km':(race?'Konkrétní závod':'Forma na sezónu')+' · '+(singleSport()?SC_SINGLE.name(activeSport())+' · ':'')+settings.tier+' h / týden';
@@ -4153,6 +4153,11 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       for(const x of ['menu','pause','finish','resume','history'])lcEl('lc-'+x).hidden=x!==view;
       lcEl('lc-error').textContent='';lcEl('lc-preview').textContent='';lcEl('lc-commit').hidden=true;
       if(!lcEl('lc-dialog').open)lcEl('lc-dialog').showModal();
+      if(view==='menu'){
+        const blocked=lcRestartBlocked();
+        lcEl('lc-menu-pause').hidden=!!state.life.pause;lcEl('lc-menu-finish').hidden=!!state.life.pause||lcBaseSettings().targetDate>lcToday();
+        lcEl('lc-menu-restart').disabled=blocked;lcEl('lc-restart-note').hidden=!blocked;
+      }
       if(view==='pause')lcEl('lc-pause-billing-note').hidden=window.selfcoachCanExportPlan?.()!==true;
       if(view==='resume'&&state.life.pause)lcPrepareResume();
       if(view==='history')void lcShowHistory();
@@ -4246,7 +4251,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const old=lcBaseSettings(),available=state.accountSignedIn&&!!old&&window.selfcoachCanViewPlan?.()!==false,pause=state.life?.pause,gate=lcGateDue(),ended=available&&old.targetDate<lcToday()&&!pause;
       manage.hidden=!available;el.hidden=!available||!pause&&!gate&&!ended;
       const hide=available&&(!!pause||gate);lcEl('plan-demo-section').style.display=hide?'none':'';
-      lcEl('validator-nav').style.display=hide?'none':'';lcEl('plan-setup-open').style.display=hide?'none':'';
+      lcEl('validator-nav').style.display=hide?'none':'';lcEl('plan-setup-open').style.display=available&&lcRestartBlocked()?'none':'';
       if(!available)return;
       const title=lcEl('lc-banner-title'),desc=lcEl('lc-banner-detail'),button=lcEl('lc-banner-action'),cancel=lcEl('lc-banner-billing');cancel.hidden=!pause||window.selfcoachCanExportPlan?.()!==true;lcEl('lc-subscription-note').hidden=cancel.hidden;
       if(pause){const days=Math.max(0,lcDiff(pause.start,lcToday()));title.textContent=pause.kind==='postrace'?(lcToday()<pause.recoveryUntil?'Regenerace po závodě':'Regenerace dokončena – posezonní volno'):pause.kind==='offseason'?'Posezonní volno':'Plán přerušen';desc.textContent=days+' dní · '+(pause.recoveryUntil?'Doporučená regenerace do '+dateCZ(pause.recoveryUntil)+'. Dopřej si odpočinek, bez strukturované intenzity. ':'')+'Až budeš připraven na lehkou zátěž, zahaj postupný návrat. Vynechané tréninky nedoháníš.';button.textContent='Zahájit postupný návrat';button.disabled=!!pause.recoveryUntil&&lcToday()<pause.recoveryUntil;button.onclick=()=>lcOpen('resume');}
@@ -4254,7 +4259,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       else if(ended){title.textContent='Cílové období skončilo';desc.textContent='Potvrď výsledek a naplánuj regeneraci nebo další přípravu.';button.textContent='Dokončit plán';button.disabled=false;button.onclick=()=>lcOpen('finish');}
     }
     function lcBind(){
-      const el=lcEl;el('lc-manage').onclick=()=>lcOpen('menu');el('lc-close').onclick=()=>el('lc-dialog').close();el('lc-menu-pause').onclick=()=>lcOpen('pause');el('lc-menu-finish').onclick=()=>lcOpen('finish');el('lc-menu-history').onclick=()=>lcOpen('history');
+      const el=lcEl;el('lc-manage').onclick=()=>lcOpen('menu');el('lc-close').onclick=()=>el('lc-dialog').close();el('lc-menu-pause').onclick=()=>lcOpen('pause');el('lc-menu-restart').onclick=()=>{if(!lcGuard()||lcRestartBlocked())return;el('lc-dialog').close();openPlanSetup(false);};el('lc-menu-finish').onclick=()=>lcOpen('finish');el('lc-menu-history').onclick=()=>lcOpen('history');
       el('lc-pause-confirm').onclick=()=>{if(state.life.pause)return;lcFinishPause(el('lc-reason').value);};
       el('lc-finish-race').onclick=()=>{if(!lcGuard()||state.life.pause||lcBaseSettings().mode!=='race'||lcBaseSettings().targetDate>lcToday())return;lcFinishPause('postrace',el('lc-race-category').value);};
       el('lc-finish-other').onclick=()=>{if(!lcGuard()||state.life.pause)return;lcFinishPause('offseason');};
@@ -4263,25 +4268,38 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       for(const id of ['lc-goal','lc-tier','lc-baseline','lc-activity','lc-ready','lc-mode'])for(const event of ['change','input'])el(id).addEventListener(event,()=>{lcPreview=null;el('lc-commit').hidden=true;el('lc-preview').textContent='';});
       el('lc-menu-finish').onclick=()=>{if(state.life.pause)return;lcOpen('finish');el('lc-finish-race').hidden=lcBaseSettings().mode!=='race'||lcBaseSettings().targetDate>lcToday();el('lc-race-wrap').hidden=el('lc-finish-race').hidden;};
       el('lc-banner-action').addEventListener('click',()=>{if(el('lc-finish').hidden===false){el('lc-finish-race').hidden=lcBaseSettings()?.mode!=='race';el('lc-race-wrap').hidden=el('lc-finish-race').hidden;}});
-      el('lc-manage').addEventListener('click',()=>{el('lc-menu-pause').hidden=!!state.life.pause;el('lc-menu-finish').hidden=!!state.life.pause||lcBaseSettings().targetDate>lcToday();});
     }
 
-    let setupStart=null,setupZone='Europe/Prague',setupEpoch=null,setupExisting=true;
+    // Restart is a fresh, independent plan, never a shortcut out of a health pause.
+    function lcRestartBlocked(){
+      const settings=state.planSettings;
+      return !!state.life?.pause||!!(settings?.transition?.health&&lcToday()<=settings.targetDate&&(state.life?.confirmedStage??1)<4);
+    }
+    const setupBlockedMessage='Nejdřív dokonči postupný návrat nebo ukonči přerušení.';
+    let setupStart=null,setupZone='Europe/Prague',setupEpoch=null,setupExisting=false,setupSource=null,setupOpenId=0,setupSubmitting=false;
+    function setupStillAllowed(){
+      return state.accountSignedIn&&setupEpoch===window.selfcoachAccountIdentity?.()&&window.selfcoachCanConfigure?.()===true&&canEditPlan()&&!lcRestartBlocked()&&setupSource===JSON.stringify(lcBaseSettings())&&setupStart===isoToday(setupZone);
+    }
     function openPlanSetup(newAccount=false){
-      if(!requirePlanEdit())return;
+      if(lcRestartBlocked()){showToast(setupBlockedMessage);return;}
+      if(!state.accountSignedIn||!requirePlanEdit())return;
       if(window.selfcoachCanConfigure&&!window.selfcoachCanConfigure()){showToast('Počkej na načtení účtu a synchronizaci.');return;}
       closeModal();closeWorkoutEditor();
-      setupZone=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Prague';
-      setupStart=isoToday(setupZone);setupEpoch=window.selfcoachAccountIdentity?.();setupExisting=!newAccount;
+      const old=lcBaseSettings();
+      setupZone=old?.timeZone||Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Prague';
+      setupStart=isoToday(setupZone);setupEpoch=window.selfcoachAccountIdentity?.();setupExisting=!!old;setupSource=JSON.stringify(old);setupOpenId++;setupSubmitting=false;
+      document.getElementById('setup-title').textContent=setupExisting?'Začít znovu':'Nastav si vlastní plán';
+      document.getElementById('setup-restart-note').hidden=!setupExisting;
+      document.getElementById('setup-submit').textContent=setupExisting?'Vytvořit nový plán':'Vytvořit tréninkový plán';
       const d=document.getElementById('plan-setup'),g=document.getElementById('setup-goal');
       document.getElementById('setup-start-label').textContent=dateCZ(setupStart);
       const after=n=>new Date(Date.parse(setupStart)+n*86400000).toISOString().slice(0,10);
       g.min=after(42);g.max=after(364);
-      g.value=state.planSettings?.targetDate>=g.min&&state.planSettings?.targetDate<=g.max?state.planSettings.targetDate:after(140);
-      document.getElementById('setup-mode').value=state.planSettings?.mode||'rides_peak';
+      g.value=old?.targetDate>=g.min&&old?.targetDate<=g.max?old.targetDate:after(140);
+      document.getElementById('setup-mode').value=old?.mode||'rides_peak';
       document.getElementById('setup-sport').value=activeSport();
       document.getElementById('setup-baseline').value=state.planSettings?.currentBaselineHours??'';
-      refreshSetup(state.planSettings?.tier||10);
+      refreshSetup(old?.tier||10);
       if(!d.open)d.showModal();
     }
     function refreshSetup(preferred=null){
@@ -4327,24 +4345,26 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       el('setup-goal').onchange=el('setup-mode').onchange=el('setup-tier').onchange=el('setup-baseline').oninput=()=>refreshSetup();
       el('setup-sport').onchange=()=>{el('setup-baseline').value='';refreshSetup(el('setup-sport').value===SC_SINGLE.RUN?7:10);};
       el('plan-setup-form').onsubmit=async e=>{
-        e.preventDefault();if(!e.currentTarget.reportValidity())return;
-        if(setupEpoch!==window.selfcoachAccountIdentity?.()||(window.selfcoachCanConfigure&&!window.selfcoachCanConfigure())){el('setup-error').textContent='Účet se změnil nebo se načítá. Otevři nastavení znovu.';el('setup-error').hidden=false;return;}
+        e.preventDefault();if(!el('plan-setup').open||setupSubmitting||el('setup-submit').disabled||!e.currentTarget.reportValidity())return;
+        if(!setupStillAllowed()){el('setup-error').textContent=lcRestartBlocked()?setupBlockedMessage:'Účet, plán nebo datum se změnily. Otevři nastavení znovu.';el('setup-error').hidden=false;return;}
+        const request=setupOpenId,existing=setupExisting;
         const sport=el('setup-sport').value||SC_SINGLE.TRI,p=SC_SINGLE.profile(sport);
         const settings={startDate:setupStart,targetDate:el('setup-goal').value,tier:Number(el('setup-tier').value),mode:el('setup-mode').value,timeZone:setupZone,algorithmVersion:p?MULTISPORT_PLAN_ALGORITHM:CURRENT_PLAN_ALGORITHM,...(p?{sportProfile:sport,currentBaselineHours:Number(el('setup-baseline').value)}:{})};
-        if(setupExisting&&!scConfirm('Vytvořit nový samostatný plán? Dosavadní plán a splnění zůstanou v historii účtu.'))return;
-        const button=el('setup-submit');button.disabled=true;button.textContent='Sestavuji a kontroluji plán…';
+        if(existing&&!scConfirm('Vytvořit nový samostatný plán? Dosavadní plán a splnění zůstanou v historii účtu.'))return;
+        setupSubmitting=true;const button=el('setup-submit');button.disabled=true;button.textContent='Sestavuji a kontroluji plán…';
         await new Promise(resolve=>setTimeout(resolve,30));
         try{
-          if(setupEpoch!==window.selfcoachAccountIdentity?.()||(window.selfcoachCanConfigure&&!window.selfcoachCanConfigure()))throw Error('Účet se změnil.');
+          if(request!==setupOpenId||!el('plan-setup').open)return;
+          if(!setupStillAllowed())throw Error(lcRestartBlocked()?setupBlockedMessage:'Účet, plán nebo datum se změnily. Otevři nastavení znovu.');
           const b=recommendedBundle(settings);
           if(!b.ready)throw Error('Rozvrh má '+b.red+' varování. Vyzkoušej jiné datum nebo objem.');
           const plan=clone(b.plan),rules=normalizeRules(state.validatorRules);
           if(planBytes(plan,plan[0].id,rules,settings)>MAX_PLAN_BYTES)throw Error('Plán překračuje velikost úložiště.');
-          if(setupExisting&&lcBaseSettings())lcArchiveCurrent(lcToday());
+          if(existing)lcArchiveCurrent(lcToday());
           state.life=checkedLife(null);state.planSettings=settings;state.plan=plan;state.activePhaseId=plan[0].id;state.activeFilter='all';state.validatorRules=rules;openCalendarWeek();
           saveState();renderAll();el('plan-setup').close();showToast('Vlastní plán vytvořen.');
         }catch(e){el('setup-error').textContent=e.message;el('setup-error').hidden=false;console.warn(e);}
-        finally{button.disabled=false;button.textContent='Vytvořit tréninkový plán';}
+        finally{if(request===setupOpenId){setupSubmitting=false;button.disabled=false;button.textContent=existing?'Vytvořit nový plán':'Vytvořit tréninkový plán';}}
       };
     }
 
@@ -4530,7 +4550,7 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
 
 <dialog id="lc-dialog" style="color:#f4f4f5;background:#141417;border:1px solid #444;border-radius:16px;padding:24px;width:min(94vw,560px);max-height:90vh;overflow:auto">
  <div class="flex items-center justify-between mb-4"><h2 class="font-display font-bold text-2xl">Správa plánu</h2><button id="lc-close" type="button" class="rounded-lg border border-white/20 px-3 py-1" aria-label="Zavřít">×</button></div>
- <div id="lc-menu" class="space-y-3"><button id="lc-menu-pause" class="block w-full rounded-lg border border-white/20 p-3 text-left">Přerušit plán</button><button id="lc-menu-finish" class="block w-full rounded-lg border border-white/20 p-3 text-left">Dokončit plán</button><button id="lc-menu-history" class="block w-full rounded-lg border border-white/20 p-3 text-left">Historie plánů</button></div>
+ <div id="lc-menu" class="space-y-3"><button id="lc-menu-pause" class="block w-full rounded-lg border border-white/20 p-3 text-left">Přerušit plán</button><button id="lc-menu-restart" type="button" class="block w-full rounded-lg border border-white/20 p-3 text-left disabled:opacity-40">Začít znovu</button><p id="lc-restart-note" hidden class="text-sm text-doksy-secondary">Nejdřív dokonči postupný návrat nebo ukonči přerušení.</p><button id="lc-menu-finish" class="block w-full rounded-lg border border-white/20 p-3 text-left">Dokončit plán</button><button id="lc-menu-history" class="block w-full rounded-lg border border-white/20 p-3 text-left">Historie plánů</button></div>
  <div id="lc-pause" hidden class="space-y-3"><h3 class="font-bold">Přerušit plán na dobu neurčitou</h3><label for="lc-reason">Důvod přerušení</label><select id="lc-reason" class="w-full bg-black border border-white/20 p-3 rounded-lg"><option value="illness">Nemoc</option><option value="injury">Zranění</option><option value="personal">Dovolená nebo osobní důvody</option></select><p>Tvůj plán zůstane uložený. Až budeš připraven na lehkou zátěž, zahájíš postupný návrat. Původní tréninky se nebudou dohánět.</p><p id="lc-pause-billing-note" class="text-sm text-doksy-secondary">Pokud očekáváš přerušení na měsíc nebo déle, můžeš zrušit automatické obnovování předplatného. Data zůstanou uložená a přístup potrvá do konce zaplaceného období.</p><button id="lc-pause-confirm" class="w-full rounded-lg bg-doksy-red p-3 font-bold">Přerušit plán</button></div>
  <div id="lc-finish" hidden class="space-y-3"><h3 class="font-bold">Co bude následovat?</h3><div id="lc-race-wrap"><label for="lc-race-category">Náročnost absolvovaného závodu</label><select id="lc-race-category" class="w-full rounded-lg p-3 bg-black border border-white/20"><option value="SHORT">Krátký – sprint, 5–10 km</option><option value="MEDIUM">Střední – olympijský triatlon, půlmaraton</option><option value="LONG">Dlouhý – 70.3, maraton</option><option value="ULTRA_OR_STAGE">Ultra – Ironman, etapový závod</option></select></div><button id="lc-finish-race" class="block w-full rounded-lg bg-white text-black p-3 font-bold">Závod absolvován – připravit regeneraci</button><button id="lc-finish-other" class="block w-full rounded-lg border border-white/20 p-3">Volno / závod neabsolvován</button></div>
  <div id="lc-resume" hidden class="space-y-3"><h3 id="lc-resume-type" class="font-bold"></h3><p id="lc-duration" class="text-doksy-secondary"></p><p id="lc-health" class="text-sm text-amber-200">Návrat zahaj pouze při zdravotní způsobilosti. Při závažných nebo přetrvávajících potížích nejdřív vyhledej odborné posouzení. Plán není lékařské povolení k tréninku.</p><label class="block"><span id="lc-baseline-label">Dosavadní skutečný objem (h / týden)</span><input id="lc-baseline" type="number" min="0.01" max="40" step="0.01" class="w-full bg-black border border-white/20 p-3 rounded-lg"></label><p id="lc-baseline-note" class="text-sm text-doksy-secondary"></p><label id="lc-activity-wrap" class="block">Aktivita během volna<select id="lc-activity" class="w-full bg-black border border-white/20 p-3 rounded-lg"><option value="zero">Úplné volno</option><option value="active">Lehká aktivita</option></select></label><p id="lc-goal-warning" class="text-sm text-amber-200"></p><label id="lc-mode-wrap" class="block">Typ cíle<select id="lc-mode" class="w-full bg-black border border-white/20 p-3 rounded-lg"><option value="race">Konkrétní závod</option><option value="rides_peak">Forma na sezónu</option></select></label><label class="block">Datum cíle<input type="date" id="lc-goal" class="w-full bg-black border border-white/20 p-3 rounded-lg"></label><p class="text-sm text-doksy-secondary">Orientační nový termín: <span id="lc-suggest"></span></p><div class="flex flex-wrap gap-2"><button id="lc-keep-goal" type="button" class="rounded-lg border border-white/20 p-2 text-sm">Ponechat původní termín</button><button id="lc-use-goal" type="button" class="rounded-lg border border-white/20 p-2 text-sm">Použít doporučený termín</button></div><label class="block">Cílový průměr<select id="lc-tier" class="w-full bg-black border border-white/20 p-3 rounded-lg"></select></label><label class="flex items-start gap-2"><input id="lc-ready" type="checkbox" class="mt-1"> <span>Jsem připraven zahájit lehký postupný návrat, nikoli plný trénink.</span></label><button id="lc-preview-btn" class="w-full rounded-lg border border-white/20 p-3 font-bold">Připravit náhled</button><p id="lc-preview" class="text-sm"></p><button id="lc-commit" hidden class="w-full rounded-lg bg-white text-black p-3 font-bold">Zahájit postupný návrat</button></div>
@@ -4539,7 +4559,8 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
 
 <dialog id="plan-setup" style="color:#f4f4f5;background:#141417;border:1px solid #444;border-radius:16px;padding:24px;width:min(94vw,560px);max-height:90vh;overflow:auto;box-shadow:0 24px 80px #0009">
  <form id="plan-setup-form" class="space-y-4">
-  <div class="flex items-start justify-between gap-3"><h2 class="font-display text-2xl font-bold">Nastav si vlastní plán</h2><button type="button" id="plan-setup-close" class="rounded-lg border border-white/20 px-3 py-1" aria-label="Zavřít">×</button></div>
+  <div class="flex items-start justify-between gap-3"><h2 id="setup-title" class="font-display text-2xl font-bold">Nastav si vlastní plán</h2><button type="button" id="plan-setup-close" class="rounded-lg border border-white/20 px-3 py-1" aria-label="Zavřít">×</button></div>
+  <p id="setup-restart-note" hidden class="text-sm text-doksy-secondary">Změň disciplínu, termín nebo týdenní objem. Nová příprava začne od dneška, bez přenosu splnění; dosavadní plán zůstane v historii.</p>
   <div class="text-sm text-doksy-secondary">Příprava začne <strong class="text-white" id="setup-start-label"></strong>. Datum zůstane stejné i po dalším přihlášení.</div>
   <label class="block text-sm font-bold" for="setup-sport">Disciplína</label>
   <select id="setup-sport" class="block w-full rounded-lg border border-white/20 bg-doksy-bg p-3"><option value="triathlon">Triatlon</option><option value="cycling_road">Cyklistika</option><option value="running_endurance">Běh</option></select>

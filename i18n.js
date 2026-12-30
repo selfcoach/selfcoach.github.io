@@ -196,6 +196,11 @@ Vyber variantu intervalů|Choose interval variation
 Výběr doplní rozpis níže. Můžeš jej upravit nebo napsat vlastní.|Your selection fills in the details below. Edit them or write your own.
 Rozpis tréninku (uprav podle sebe)|Workout details (edit as needed)
 Nastav si vlastní plán|Set up your own plan
+Začít znovu|Start over
+Vytvořit nový plán|Create new plan
+Změň disciplínu, termín nebo týdenní objem. Nová příprava začne od dneška, bez přenosu splnění; dosavadní plán zůstane v historii.|Change your discipline, goal date or weekly volume. Your new plan starts today with no carry-over of completed workouts; your previous plan remains in your history.
+Nejdřív dokonči postupný návrat nebo ukonči přerušení.|First complete your gradual return or end the pause.
+Účet, plán nebo datum se změnily. Otevři nastavení znovu.|Your account, plan or date changed. Open the settings again.
 Příprava začne|Training starts
 . Datum zůstane stejné i po dalším přihlášení.|. The date remains the same after you sign in again.
 Kdy chceš být ve formě?|When do you want to be in shape?

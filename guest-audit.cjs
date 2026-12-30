@@ -68,14 +68,14 @@ const signed=id=>({uid:id,email:id+'@example.invalid',emailVerified:true});
  assert.equal(el('setup-backup').disabled,true);
  el('btn-export').fire('click');assert.equal(downloads,0);
  assert.equal(el('plan-hero-title').textContent,'Tvůj tréninkový plán');
- assert.equal(el('plan-setup-open').textContent,'Nastavení nového plánu');
+ assert.equal(el('plan-setup-open').textContent,'Začít znovu');
  assert.equal(run('state.plan[0].weeks[0].workouts[0].completed'),true);
  // Sign out restores demo, then a new account should open setup even if someone tried the demo.
  await sandbox.window.testLoadAccount(null);assert(!el('guest-welcome').hidden);
  storage.set(run('STORAGE_KEY'),JSON.stringify(legacy));
  sandbox.confirm=()=>{throw Error('Demo must not prompt to migrate');};
  await sandbox.window.testLoadAccount(signed('new'));
- assert(el('plan-setup').open);assert(!el('account-dialog').open);
+ assert(el('plan-setup').open);assert(!el('account-dialog').open);assert(el('setup-restart-note').hidden);assert.equal(el('setup-title').textContent,'Nastav si vlastní plán');
  assert(el('guest-welcome').hidden);assert.equal(run('state.planSettings'),null);
  // Existing real locally-generated custom plan still migrates on explicit approval.
  await sandbox.window.testLoadAccount(null);
@@ -203,6 +203,58 @@ const signed=id=>({uid:id,email:id+'@example.invalid',emailVerified:true});
  assert.equal(run('lcPreview.settings.transition.limits[lcMonday(lcToday())]'),remaining);
  el('lc-commit').onclick();await sandbox.window.testFlush();assert.equal((await sandbox.window.selfcoachLoadHistory()).length,1);run('lcToday=realAuditToday');
  console.log('PASS same-day completed load / zero-day interruption / impossible near-race goal / history');
+ // Explicit plan restart is separate from pause/continuation. Use the same account
+ // transaction and normal generator, while retaining the exact historical payload.
+ const restartUid='restart-test';docs.set(restartUid,{payload:lifePayload,revision:1});await sandbox.window.testLoadAccount(signed(restartUid));
+ assert.equal(el('plan-setup-open').textContent,'Začít znovu');
+ // Enable just the setup submit's yield; retain the mock's manual sync queue.
+ sandbox.setTimeout=(fn,ms)=>{if(ms===30)queueMicrotask(fn);};
+ const submitSetup=()=>el('plan-setup-form').onsubmit({preventDefault(){},currentTarget:el('plan-setup-form')});
+ const openRestart=()=>{el('lc-manage').onclick();assert(!el('lc-menu-restart').disabled);el('lc-menu-restart').onclick();assert(el('plan-setup').open);assert(!el('lc-dialog').open);assert(!el('setup-restart-note').hidden);assert.equal(el('setup-title').textContent,'Začít znovu');assert.equal(el('setup-submit').textContent,'Vytvořit nový plán');};
+ const original=docs.get(restartUid).payload,trainingData=raw=>{const p=JSON.parse(raw);delete p.activePhaseId;return JSON.stringify(p);};
+ openRestart();assert.equal(el('setup-goal').value,JSON.parse(original).planSettings.targetDate);assert.equal(el('setup-tier').value,'10');assert.equal(el('setup-sport').value,'triathlon');
+ el('plan-setup-close').onclick();await sandbox.window.testFlush();assert.equal(docs.get(restartUid).payload,original);assert.equal((await sandbox.window.selfcoachLoadHistory()).length,0);
+ openRestart();sandbox.confirm=()=>false;
+ el('setup-goal').value=run('lcAdd(setupStart,120)');el('setup-goal').onchange();await submitSetup();
+ assert(el('plan-setup').open);assert.equal(docs.get(restartUid).payload,original);assert.equal((await sandbox.window.selfcoachLoadHistory()).length,0);sandbox.confirm=()=>true;
+ // Invalid baseline after changing discipline must not archive or replace anything.
+ el('setup-sport').value='running_endurance';el('setup-sport').onchange();assert.equal(el('setup-baseline').value,'');assert(el('setup-submit').disabled);
+ await submitSetup();assert(el('plan-setup').open);assert.equal(docs.get(restartUid).payload,original);assert.equal((await sandbox.window.selfcoachLoadHistory()).length,0);
+ el('setup-baseline').value='5.5';el('setup-baseline').oninput();el('setup-tier').value='5';el('setup-tier').onchange();el('setup-mode').value='rides_peak';el('setup-mode').onchange();assert(!el('setup-submit').disabled);
+ // Closing while the submit yields must cancel without creating an archive.
+ const canceled=submitSetup();el('plan-setup-close').onclick();await canceled;assert.equal((await sandbox.window.selfcoachLoadHistory()).length,0);assert.equal(docs.get(restartUid).payload,original);
+ openRestart();
+ el('setup-sport').value='running_endurance';el('setup-sport').onchange();el('setup-baseline').value='5.5';el('setup-baseline').oninput();el('setup-tier').value='5';el('setup-tier').onchange();el('setup-mode').value='rides_peak';el('setup-mode').onchange();el('setup-goal').value=run('lcAdd(setupStart,120)');el('setup-goal').onchange();
+ await submitSetup();assert(!el('plan-setup').open);assert.equal(run('state.planSettings.sportProfile'),'running_endurance');assert.equal(run('state.planSettings.tier'),5);assert.equal(run('state.planSettings.mode'),'rides_peak');assert.equal(run('state.planSettings.startDate'),run('setupStart'));assert.equal(run('state.planSettings.transition'),undefined);assert.equal(run('state.life.pause'),null);assert(run('planWeeks().every(w=>!w.workouts.some(u=>u.completed))'));
+ await sandbox.window.testFlush();let history=await sandbox.window.selfcoachLoadHistory();assert.equal(history.length,1);assert.equal(trainingData(history[0].payload),trainingData(original));const newPayload=docs.get(restartUid).payload;
+ await sandbox.window.testLoadAccount(signed(restartUid));assert.equal(run('state.planSettings.sportProfile'),'running_endurance');assert.equal((await sandbox.window.selfcoachLoadHistory()).length,1);assert.equal(docs.get(restartUid).payload,newPayload);
+ // Header and menu use the same restart flow; repeated restart retains both originals.
+ el('plan-setup-open').onclick();assert(el('plan-setup').open);assert.equal(el('setup-sport').value,'running_endurance');
+ el('setup-sport').value='cycling_road';el('setup-sport').onchange();el('setup-baseline').value='8';el('setup-baseline').oninput();el('setup-tier').value='7';el('setup-tier').onchange();el('setup-mode').value='race';el('setup-mode').onchange();el('setup-goal').value=run('lcAdd(setupStart,95)');el('setup-goal').onchange();await submitSetup();
+ assert.equal(run('state.planSettings.sportProfile'),'cycling_road');assert.equal(run('state.planSettings.tier'),7);assert.equal(run('state.planSettings.mode'),'race');await sandbox.window.testFlush();
+ history=await sandbox.window.selfcoachLoadHistory();assert.equal(history.length,2);assert(history.some(r=>trainingData(r.payload)===trainingData(newPayload)));assert(history.some(r=>trainingData(r.payload)===trainingData(original)));
+ // A restart is not a way to skip the acute pause or unconfirmed recovery stages.
+ el('lc-manage').onclick();el('lc-menu-pause').onclick();el('lc-reason').value='illness';el('lc-pause-confirm').onclick();
+ el('lc-manage').onclick();assert(el('lc-menu-restart').disabled);assert(!el('lc-restart-note').hidden);el('lc-menu-restart').onclick();assert(!el('plan-setup').open);el('lc-dialog').close();
+ run('openPlanSetup(false)');assert(!el('plan-setup').open);
+ await sandbox.window.testLoadAccount(signed('life-test'));assert.equal(run('state.life.confirmedStage'),1);
+ el('lc-manage').onclick();assert(el('lc-menu-restart').disabled);el('lc-menu-restart').onclick();assert(!el('plan-setup').open);el('lc-dialog').close();
+ console.log('PASS fresh restart / cancel and invalid settings / discipline and volume / no inherited completion / atomic archives / reload / recovery guard');
+ // Verify the ordinary first-plan path still works, and existing trial users
+ // can restart without enabling export or changing the subscription.
+ sandbox.fetch=async()=>({ok:true,json:async()=>({active:true,kind:'trial',trialEndsAt:Date.now()+604800000,accessUntil:Date.now()+604800000,serverNow:Date.now(),testMode:true,hasCustomer:false})});
+ storage.delete(run('STORAGE_KEY'));await sandbox.window.testLoadAccount(signed('first-plan-audit'));
+ assert(el('plan-setup').open);assert(el('setup-restart-note').hidden);assert.equal(el('setup-submit').textContent,'Vytvořit tréninkový plán');
+ el('setup-mode').value='race';el('setup-mode').onchange();el('setup-goal').value=run('lcAdd(setupStart,84)');el('setup-goal').onchange();el('setup-tier').value='5';el('setup-tier').onchange();
+ await submitSetup();assert(!el('plan-setup').open);assert.equal(run('state.planSettings.tier'),5);assert.equal(run('state.planSettings.transition'),undefined);await sandbox.window.testFlush();assert.equal((await sandbox.window.selfcoachLoadHistory()).length,0);
+ assert.equal(sandbox.window.selfcoachCanExportPlan(),false);
+ openRestart();el('setup-tier').value='7';el('setup-tier').onchange();el('setup-goal').value=run('lcAdd(setupStart,100)');el('setup-goal').onchange();await submitSetup();await sandbox.window.testFlush();
+ assert.equal(run('state.planSettings.tier'),7);assert.equal((await sandbox.window.selfcoachLoadHistory()).length,1);assert.equal(sandbox.window.selfcoachCanExportPlan(),false);
+ // If the account changes with a populated form open, it must never commit to the new account.
+ openRestart();let before=docs.get('first-plan-audit').payload;await sandbox.window.testLoadAccount(signed('restart-test'));assert(!el('plan-setup').open);await submitSetup();await sandbox.window.testFlush();assert.equal(docs.get('first-plan-audit').payload,before);assert.equal((await sandbox.window.selfcoachLoadHistory()).length,2);
+ console.log('PASS first-plan setup / existing trial restart / export remains locked / stale account guard');
+
+
 
 
 
