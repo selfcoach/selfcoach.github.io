@@ -41,6 +41,11 @@ test('Browser: responsive navigation and plan-management dialogs across mobile, 
    E('account-guest-controls').hidden=state.accountSignedIn;E('account-advanced').hidden=!state.accountSignedIn;
    openCalendarWeek();renderAll();renderPageRoute();
   };
+  window.auditWeekSelection=()=>({current:calendarWeekRef()?.week.num,selected:mobileWeekNum,phase:state.activePhaseId,currentPhase:calendarWeekRef()?.phase.id});
+  window.auditSelectOtherWeek=()=>{
+   const ref=calendarWeekRef(),other=state.plan.find(p=>p.id!==ref?.phase.id&&p.weeks.length)?.weeks[0];
+   if(!other)throw Error('fixture needs a different phase');selectMobileWeek(other.num,false);
+  };
   window.auditLocalePause=days=>{
    window.auditState('active');
    const today=lcToday(),start=lcAdd(today,-days);
@@ -67,6 +72,15 @@ test('Browser: responsive navigation and plan-management dialogs across mobile, 
    const label=()=>width+'px / '+d.documentElement.lang;
    const checkVisible=(id,yes)=>check(visible(E(id))===yes,label()+' visibility '+id+' expected '+yes);
    function fit(ids){const nodes=ids.map(E).filter(visible),rects=nodes.map(box);for(const r of rects)check(r.left>=-1&&r.right<=d.documentElement.clientWidth+1,label()+' control exceeds viewport');for(let i=0;i<rects.length;i++)for(let j=i+1;j<rects.length;j++){let a=rects[i],b=rects[j];check(Math.min(a.right,b.right)-Math.max(a.left,b.left)<2||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<2,label()+' controls overlap: '+nodes[i].id+' and '+nodes[j].id)}}
+   function checkLanguageStyles(){
+    for(const id of ['account-dialog','header-more']){
+     const buttons=[...E(id).querySelectorAll('[data-language]')],active=buttons.find(b=>b.dataset.language===d.documentElement.lang),inactive=buttons.find(b=>b!==active);
+     check(active.getAttribute('aria-pressed')==='true'&&inactive.getAttribute('aria-pressed')==='false',label()+' wrong language selection in '+id);
+     check(w.getComputedStyle(active).backgroundColor==='rgb(185, 28, 28)',label()+' active language not visibly red in '+id);
+     check(w.getComputedStyle(inactive).backgroundColor!==w.getComputedStyle(active).backgroundColor,label()+' language buttons indistinguishable in '+id);
+    }
+   }
+   function checkCurrentWeek(){const s=w.auditWeekSelection();check(s.current===s.selected&&s.currentPhase===s.phase,label()+' My plan did not select the calendar week: '+JSON.stringify(s));}
    async function navTest(){
     checkVisible('header-more',false);checkVisible('plan-setup-open',true);checkVisible('account-open',true);checkVisible('lc-manage',false);checkVisible('plan-nav',false);
     fit(['header-brand','mobile-menu-toggle','plan-setup-open','account-open']);
@@ -83,8 +97,17 @@ test('Browser: responsive navigation and plan-management dialogs across mobile, 
     E('lc-menu-history').click();checkVisible('lc-back',true);E('lc-back').click();checkVisible('lc-menu-restart',true);
     E('lc-menu-restart').click();check(E('plan-setup').open,label()+' new plan dialog did not open');fit(['plan-setup']);E('plan-setup-close').click();
     E('account-open').click();check(E('account-dialog').open,label()+' account did not open');checkVisible('account-advanced',true);checkVisible('account-export',false);E('account-advanced').open=true;checkVisible('account-export',true);E('account-close').click();
-    E('current-week-jump').click();checkVisible('week-planner',true);
-    w.auditState('paused');checkVisible('lc-banner',true);checkVisible('week-planner',false);E('lc-manage').click();checkVisible('lc-menu-resume',true);check(E('lc-menu-restart').disabled,label()+' reset bypasses pause');E('lc-close').click();
+    checkLanguageStyles();
+    E('account-open').click();
+    const oldLang=d.documentElement.lang,otherLang=oldLang==='cs'?'en':'cs';
+    E('account-dialog').querySelector('[data-language="'+otherLang+'"]').click();await until(()=>d.documentElement.lang===otherLang);checkLanguageStyles();
+    E('account-dialog').querySelector('[data-language="'+oldLang+'"]').click();await until(()=>d.documentElement.lang===oldLang);checkLanguageStyles();E('account-close').click();
+    w.auditSelectOtherWeek();check(w.auditWeekSelection().current!==w.auditWeekSelection().selected,label()+' fixture selected current week before click');
+    E('plan-nav').click();checkCurrentWeek();checkVisible('week-planner',true);
+    w.auditSelectOtherWeek();E('mobile-menu-toggle').click();E('validator-nav').click();await until(()=>visible(E('validator-page')));
+    E('plan-nav').click();await until(()=>visible(E('plan-page')));checkCurrentWeek();
+    E('current-week-jump').click();checkCurrentWeek();checkVisible('week-planner',true);
+    w.auditState('paused');checkVisible('lc-banner',true);checkVisible('week-planner',false);E('plan-nav').click();checkVisible('lc-banner',true);checkVisible('week-planner',false);E('lc-manage').click();checkVisible('lc-menu-resume',true);check(E('lc-menu-restart').disabled,label()+' reset bypasses pause');E('lc-close').click();
     w.auditState('locked');checkVisible('plan-page',false);checkVisible('lc-manage',false);checkVisible('plan-setup-open',false);checkVisible('account-open',true);E('mobile-menu-toggle').click();checkVisible('validator-nav',false);checkVisible('sync-nav',true);E('mobile-menu-toggle').click();
    }
    await navTest();

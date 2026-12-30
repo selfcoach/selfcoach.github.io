@@ -3313,6 +3313,12 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       const ref=calendarWeekRef();if(!ref)return;
       mobileDayScroll.clear();mobilePlanKey=JSON.stringify(state.planSettings||null);mobileWeekNum=ref.week.num;state.activePhaseId=ref.phase.id;
     }
+    function jumpToCurrentWeek(){
+      if(lcReadOnly()||window.selfcoachCanViewPlan?.()===false)return;
+      openCalendarWeek();renderAll();
+      if(mobileView())document.getElementById('week-planner').scrollIntoView({block:'start'});
+      else scrollToCalendarWeek();
+    }
     function scrollToCalendarWeek(){
       if(mobileView()||document.getElementById('plan-page')?.hidden)return;
       const selected=mobileWeekNum,plan=state.plan;
@@ -4416,8 +4422,15 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
       el('guest-demo-link').onclick=()=>el('plan-demo-section').scrollIntoView({block:'start'});
       el('plan-setup-open').onclick=()=>{setMobileMenu(false);if(!state.accountSignedIn)openAuth('register');else openPlanSetup(false);};
       el('mobile-menu-toggle').onclick=()=>setMobileMenu(el('mobile-menu-toggle').getAttribute('aria-expanded')!=='true');
-      el('current-week-jump').onclick=()=>{if(lcReadOnly()||window.selfcoachCanViewPlan?.()===false)return;openCalendarWeek();renderAll();if(mobileView())el('week-planner').scrollIntoView({block:'start'});else scrollToCalendarWeek();};
-      el('plan-nav').onclick=()=>{setMobileMenu(false);if(location.hash==='#plan')window.scrollTo(0,0);};
+      el('current-week-jump').onclick=jumpToCurrentWeek;
+      el('plan-nav').onclick=e=>{
+        if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button>0)return;
+        e.preventDefault();setMobileMenu(false);
+        // Keep normal back/forward navigation, without a second hashchange resetting the scroll.
+        if(location.hash!=='#plan')history.pushState(history.state,'','#plan');
+        renderPageRoute();
+        if(state.accountSignedIn&&lcBaseSettings())jumpToCurrentWeek();
+      };
       el('validator-nav').onclick=()=>setMobileMenu(false);
       document.addEventListener('keydown',e=>{if(e.key==='Escape'&&el('mobile-menu-toggle').getAttribute('aria-expanded')==='true'){setMobileMenu(false);el('mobile-menu-toggle').focus();}});
       document.addEventListener('click',e=>{if(el('mobile-menu-toggle').getAttribute('aria-expanded')==='true'&&!e.target.closest?.('#site-header'))setMobileMenu(false);});
@@ -4696,6 +4709,9 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
 <div id="withdrawal-receipt" hidden><pre id="withdrawal-text" class="whitespace-pre-wrap break-words text-sm my-3"></pre><button id="withdrawal-download" type="button">Stáhnout potvrzení (.txt)</button><button id="withdrawal-resend" type="button" hidden>Poslat potvrzení znovu</button></div>
 </dialog><dialog id="account-dialog" style="color:#f4f4f5;background:#141417;border:1px solid #444;border-radius:16px;padding:24px;width:min(92vw,480px);max-height:85vh;overflow:auto;box-shadow:0 24px 80px #0009">
   <style>#account-dialog::backdrop{background:#000b} #account-dialog button{border:1px solid #444;border-radius:8px;padding:10px 12px;font-size:13px;font-weight:600;background:#242428;color:#fff} #account-dialog button:disabled{opacity:.45} #account-dialog p{font-size:13px;color:#b1b1b8;line-height:1.55;margin:9px 0} #account-dialog [hidden]{display:none!important}
+  /* The account's general button style must not override the shared language state. */
+  #account-dialog .sc-languages button{background:transparent;color:#d4d4d8;border-color:transparent;min-height:44px}
+  #account-dialog .sc-languages button[aria-pressed="true"]{background:#b91c1c;color:#fff;border-color:#ef4444;font-weight:700}
   #account-dialog .auth-field{display:block;width:100%;margin:5px 0 11px;background:#0d0d10;border:1px solid #494950;border-radius:8px;color:#fff;padding:11px;font-size:16px;box-sizing:border-box}
   #account-dialog label{display:block;font-size:13px;font-weight:600;color:#e4e4e7}
   #account-dialog .auth-modes{display:flex;gap:8px;margin:12px 0}
