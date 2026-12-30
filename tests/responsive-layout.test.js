@@ -84,7 +84,8 @@ test('Browser: responsive navigation and plan-management dialogs across mobile, 
    async function checkWeekOnScreen(){
     // Selection alone is not enough: verify the physical scroll and visibility of the target.
     const target=()=>width<=1023?E('week-planner'):d.querySelector('.week-row[data-week-num="'+w.auditWeekSelection().current+'"]');
-    await until(()=>{const n=target();if(!visible(n))return false;const r=box(n),header=box(E('site-header'));return w.scrollY>50&&r.top>=Math.max(0,header.bottom)-2&&r.top<w.innerHeight-64;});
+    try{await until(()=>{const n=target();if(!visible(n))return false;const r=box(n),header=box(E('site-header'));return w.scrollY>50&&r.top>=Math.max(0,header.bottom)-2&&r.top<w.innerHeight-64;});}
+    catch(e){const n=target();throw Error(label()+' current week did not scroll into view: '+JSON.stringify({selection:w.auditWeekSelection(),scrollY:w.scrollY,targetTop:n?box(n).top:null,headerBottom:box(E('site-header')).bottom,height:w.innerHeight,visible:visible(n)}));}
    }
    async function navTest(){
     checkVisible('header-more',false);checkVisible('plan-setup-open',true);checkVisible('account-open',true);checkVisible('lc-manage',false);checkVisible('plan-nav',false);

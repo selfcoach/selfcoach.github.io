@@ -3316,13 +3316,28 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
     function jumpToCurrentWeek(){
       if(lcReadOnly()||window.selfcoachCanViewPlan?.()===false)return;
       openCalendarWeek();renderAll();
-      if(mobileView())document.getElementById('week-planner').scrollIntoView({block:'start',behavior:'instant'});
-      else scrollToCalendarWeek();
+      scrollToCalendarWeek(true);
     }
-    function scrollToCalendarWeek(){
-      if(mobileView()||document.getElementById('plan-page')?.hidden)return;
-      const selected=mobileWeekNum,plan=state.plan;
-      requestAnimationFrame(()=>{if(state.plan!==plan||mobileWeekNum!==selected||document.getElementById('plan-page')?.hidden)return;[...document.querySelectorAll('.week-row')].find(row=>Number(row.dataset.weekNum)===selected)?.scrollIntoView({block:'start',behavior:'instant'});});
+    let calendarScrollRevision=0;
+    function scrollToCalendarWeek(includeMobile=false){
+      const mobile=mobileView();
+      if((mobile&&!includeMobile)||document.getElementById('plan-page')?.hidden)return;
+      const selected=mobileWeekNum,plan=state.plan,revision=++calendarScrollRevision;
+      const current=()=>revision===calendarScrollRevision&&state.plan===plan&&mobileWeekNum===selected&&mobileView()===mobile&&!document.getElementById('plan-page')?.hidden&&!lcReadOnly();
+      const target=()=>mobile?document.getElementById('week-planner'):[...document.querySelectorAll('.week-row')].find(row=>Number(row.dataset.weekNum)===selected);
+      const align=()=>{
+        if(!current())return;
+        const node=target();if(!node)return;
+        // Scroll the viewport explicitly; scrollIntoView can select a nested overflow container.
+        if(typeof node.getBoundingClientRect==='function'&&Number.isFinite(window.scrollY)){
+          const header=document.getElementById('site-header')?.getBoundingClientRect();
+          const offset=mobile?8:Math.max(96,(header?.height||0)+8);
+          window.scrollTo({top:Math.max(0,window.scrollY+node.getBoundingClientRect().top-offset),behavior:'instant'});
+        }else node.scrollIntoView({block:'start',behavior:'instant'});
+      };
+      // Render, focus restoration and bilingual text updates can shift the layout.
+      // Re-align once after paint, unless the user has since changed the selected plan/week.
+      align();requestAnimationFrame(()=>{if(current())requestAnimationFrame(align);});
     }
     function boundaryTarget(source,day){
       if(day!==0&&day!==6)return null;
