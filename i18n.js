@@ -2,6 +2,7 @@
 (function(root){
 'use strict';
 const dictionary = Object.fromEntries(`
+Selfcoach – tréninkový plán pro triatlon, cyklistiku a běh|Selfcoach – flexible triathlon, cycling and running plans
 Selfcoach – trénuj podle sebe, týden po týdnu|Selfcoach – train your way, week by week
 Selfcoach – právní informace, platby a cookies|Selfcoach – legal information, payments and cookies
 Specifika & PEAK|Specific work & PEAK
@@ -40,8 +41,10 @@ Kontaktuj podporu|Contact support
 Tréninkový plánovač pro triatlon|Triathlon training planner
 Trénuj podle sebe.|Train your way.
 Týden po týdnu.|Week by week.
+Ať s vytrvalostním sportem začínáš, nebo se připravuješ na další závod, tvůj tréninkový plán musí zapadnout do života.|Whether you're a beginner or preparing for your next race, your training plan needs to fit your life.
 Ani sebelepší a drahý plán od osobního trenéra ti nepomůže, pokud se nevejde do tvého života mimo sport.|Even the best, most expensive personal coaching plan won't help if it doesn't fit your life outside sport.
 Klíčem k dlouhodobému úspěchu je trénink, který dokážeš zvládat týden po týdnu.|Long-term success comes from training you can sustain week after week.
+Selfcoach sestaví individuální tréninkový plán podle disciplíny, cílového data a dostupných hodin. Jednotlivé dny si přizpůsobíš podle práce, rodiny a regenerace. My pohlídáme týdenní objem a rozložení tréninků.|Selfcoach builds a personalized training plan based on your sport, target date and available hours. Adapt each day around work, family and recovery. We'll keep an eye on weekly volume and workout distribution.
 Selfcoach ti dá dlouhodobou strukturu přípravy a povede tě k cíli. Jednotlivé dny si přizpůsobíš podle práce, rodiny a regenerace — svůj život znáš nejlépe ty. My pohlídáme týdenní objem a rozložení tréninků.|Selfcoach gives you a long-term training structure and guides you towards your goal. Adapt each day to work, family and recovery — you know your life best. We'll keep an eye on weekly volume and workout distribution.
 Celý rok strukturované přípravy|A full year of structured training
 Strukturovaná příprava|Structured training
@@ -60,6 +63,7 @@ Vyzkoušet interaktivní ukázku|Try the interactive demo
 My ti dáme dlouhodobý směr|We give you long-term direction
 Vyber svůj cíl a průměrný týdenní objem. Selfcoach sestaví strukturovanou přípravu až k cílovému datu.|Choose your goal and average weekly volume. Selfcoach builds a structured training plan up to your target date.
 Vyber disciplínu, svůj cíl a průměrný týdenní objem. Selfcoach sestaví strukturovanou přípravu až k cílovému datu.|Choose your sport, goal and average weekly training volume. Selfcoach builds a structured training plan leading up to your target date.
+Osobní tréninkový plán pro triatlon, cyklistiku a běh podle cíle a dostupného času. Upravuj tréninky, sleduj plnění a trénuj flexibilně. 7 dní zdarma.|Build a personalized training plan for triathlon, cycling and running. Adapt workouts to your schedule and track progress. Try 7 days free.
 Dlouhodobý tréninkový plán pro triatlon, cyklistiku a běh, který se přizpůsobí tvému životu. Jednotlivé dny si řídíš sám, Selfcoach hlídá týdenní objem a rozložení tréninků. 7 dní zdarma.|A long-term training plan for triathlon, cycling and running that fits your life. Manage each day yourself; Selfcoach monitors weekly volume and workout distribution. 7 days free.
 Každý den si řídíš ty|You manage each day
 Přesouvej, přidávej nebo upravuj tréninky tak, aby tvůj plán fungoval i v běžném životě.|Move, add or adjust workouts so your plan works in everyday life.
@@ -1058,6 +1062,7 @@ min běh), přechody; jedna klíčová jednotka.|min run), transitions; one key 
 // Exact server errors can also be followed by the support instruction.
 for(const [cs,en] of Object.entries(additionalMessages))if(!Object.hasOwn(phrases,cs))phrases[cs]=en;
 const multisportText=Object.fromEntries(`
+Flexibilní tréninkový plán pro triatlon, cyklistiku a běh|Flexible training plans for triathlon, cycling and running
 Tréninkový plánovač pro triatlon, cyklistiku a běh|Training planner for triathlon, cycling and running
 Dlouhodobý tréninkový plán pro triatlon, cyklistiku a běh,|Long-term training plan for triathlon, cycling and running,
 Moderní periodizace pro vytrvalostní sportovce|Modern periodisation for endurance athletes
