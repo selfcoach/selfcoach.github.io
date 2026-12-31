@@ -112,4 +112,35 @@ function service({db,timestamp,loadToken,tokenFailure=()=>'token-unavailable',fe
 
  return {record};
 }
-module.exports={ORIGIN,PIXEL,accountKey,WINDOW,CONSENT_WINDOW,attribution,choice,startMarketing,updateMarketing,allowed,acquisitionEvent,payload,summary,validPaidInvoice,service};
+// Google Ads uses only a consented, browser-bound click reference. The click ID
+// is validated but never persisted on our server; the Google tag handles its own cookies.
+const GOOGLE_WINDOW=30*DAY, GOOGLE_TRIAL_WINDOW=7*DAY;
+function googleChoice(input,now=Date.now()){
+ if(input?.version!==1||!['allow','deny'].includes(input.decision))return null;
+ const at=input.decidedAt;
+ if(!Number.isSafeInteger(at)||at<now-CONSENT_WINDOW||at>now+60000)return null;
+ const a=input.attribution,clicked=a?.clickedAt;
+ const valid=input.decision==='allow'&&UUID.test(string(a?.visitId))&&['gclid','gbraid','wbraid'].includes(a?.kind)&&CLICK.test(string(a?.clickId))&&Number.isSafeInteger(clicked)&&clicked>=now-GOOGLE_WINDOW&&clicked<=now+60000;
+ return {allowed:input.decision==='allow',decidedAt:Math.min(at,now),attribution:valid?{visitId:a.visitId.toLowerCase(),clickedAt:Math.min(clicked,now)}:null};
+}
+function startGoogle(input,now=Date.now()){
+ const c=googleChoice(input,now);
+ return c?.allowed&&c.attribution&&now-c.attribution.clickedAt<=GOOGLE_TRIAL_WINDOW?{...c,firstTrialAt:now,expiresAt:Math.min(now+CONSENT_WINDOW,c.attribution.clickedAt+GOOGLE_WINDOW)}:null;
+}
+function googleAllowed(m,now=Date.now()){return !!(m?.allowed&&m.attribution&&expiry(m.expiresAt)>now&&m.attribution.clickedAt+GOOGLE_WINDOW>now);}
+function googleRevoked(m,input,now=Date.now()){
+ const c=googleChoice(input,now);
+ return !googleAllowed(m,now)||!!(c&&!c.allowed&&c.decidedAt>=m.decidedAt);
+}
+function googleEvents(m,input,uid,now=Date.now()){
+ const c=googleChoice(input,now);
+ if(googleRevoked(m,input,now)||!c?.allowed||!c.attribution||c.attribution.visitId!==m.attribution.visitId)return [];
+ const events=[];
+ if(now-m.firstTrialAt<=GOOGLE_TRIAL_WINDOW)events.push({name:'StartTrial',id:digest('google-trial:'+uid)});
+ if(m.purchase&&now-m.purchase.at<=GOOGLE_WINDOW){
+  const e=acquisitionEvent('Purchase','google:'+uid,m.purchase.at,m.attribution,'',m.purchase);
+  if(e)events.push({name:'FirstPurchase',id:e.id,value:e.value,currency:e.currency});
+ }
+ return events;
+}
+module.exports={GOOGLE_WINDOW,googleChoice,startGoogle,googleAllowed,googleRevoked,googleEvents,ORIGIN,PIXEL,accountKey,WINDOW,CONSENT_WINDOW,attribution,choice,startMarketing,updateMarketing,allowed,acquisitionEvent,payload,summary,validPaidInvoice,service};

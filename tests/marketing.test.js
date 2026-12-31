@@ -64,3 +64,15 @@ test('pending delivery is retried only after the cooldown; confirmed delivery is
  t+=300001;assert.equal((await svc.record(e)).delivery,'sent');assert.equal(calls,1);assert.equal(rows.get(e.id).deliveryError,null);
  assert.equal((await svc.record(e)).delivery,'sent');assert.equal(calls,1);
 });
+const g={version:1,decision:'allow',decidedAt:now,attribution:{visitId:a.visitId,clickedAt:now,kind:'gclid',clickId:'GoogleMock_0123456789'}};
+test('Google requires explicit opt-in and valid recent paid click; no raw identifier or account in persisted attribution',()=>{
+ const m=ad.startGoogle(g,now);assert.ok(m);assert.doesNotMatch(JSON.stringify(m),/GoogleMock/);
+ for(const bad of [{...g,decision:'deny'},{...g,version:0},{...g,attribution:null},{...g,attribution:{...g.attribution,kind:'fbclid'}},{...g,attribution:{...g.attribution,clickId:'invalid'}},{...g,attribution:{...g.attribution,clickedAt:now-8*86400000}}])assert.equal(ad.startGoogle(bad,now),null);
+ assert.equal(ad.googleEvents(m,null,'private-account',now).length,0);
+ assert.equal(ad.googleEvents(m,{...g,attribution:{...g.attribution,visitId:'a1234567-1234-1234-1234-123456789abd'}},'private-account',now).length,0);
+ const e=ad.googleEvents(m,g,'private-account',now);assert.equal(e.length,1);assert.equal(e[0].name,'StartTrial');assert.match(e[0].id,/^[a-f0-9]{64}$/);assert.doesNotMatch(JSON.stringify(e),/private-account|GoogleMock/);
+ assert.deepEqual(ad.googleEvents(m,g,'private-account',now),e);
+ assert.equal(ad.googleEvents(m,{...g,decision:'deny'},'private-account',now).length,0);
+ assert.equal(ad.googleEvents(m,g,'private-account',now+ad.GOOGLE_WINDOW+1).length,0);
+ const p=ad.googleEvents({...m,purchase:{amountMinor:29900,currency:'czk',at:now}},g,'private-account',now);assert.equal(p[1].name,'FirstPurchase');assert.equal(p[1].value,299);assert.equal(p[1].currency,'CZK');
+});

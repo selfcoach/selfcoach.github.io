@@ -4810,12 +4810,12 @@ const SC_CONFIG={"meta":{"name":"Triathlon 20-Week Scaled Plan (2027)","targetRa
 <script>
 (function(){
 'use strict';
-const ORIGIN='https://selfcoachendurance.eu', KEY='selfcoach:ads-consent:v1', DAY=86400000;
+const ORIGIN='https://selfcoachendurance.eu', KEY='selfcoach:ads-consent:v1', GOOGLE_KEY='selfcoach:google-ads-consent:v1', DAY=86400000;
 if(location.origin!==ORIGIN)return;
 const by=id=>document.getElementById(id),banner=by('sc-ad-consent'),settings=by('sc-ad-settings');
 const text={
- cs:['Volitelné měření reklam','Pomoz nám zjistit, zda reklamy na Facebooku a Instagramu přivádějí nové zákazníky. Pokud souhlasíš, přiřadíme návštěvu, registraci, zahájení zkušebního období a první platbu ke kliknutí na reklamu. Tréninkové ani zdravotní údaje neposíláme. Odmítnutí nijak neomezí Selfcoach.','Soukromí a cookies','Odmítnout','Povolit měření reklam','Nastavení měření reklam'],
- en:['Optional advertising measurement','Help us understand whether Facebook and Instagram ads bring in new customers. If you agree, we link a visit, registration, trial start and first payment to the ad click. We do not send training or health data. Declining does not limit Selfcoach.','Privacy and cookies','Decline','Allow advertising measurement','Advertising preferences']
+ cs:['Volitelné měření reklam','Pomoz nám zjistit, zda reklamy na Facebooku, Instagramu a v Google Ads přivádějí nové zákazníky. Pokud souhlasíš, přiřadíme návštěvu, registraci, zahájení zkušebního období a první platbu ke kliknutí na reklamu. Tréninkové ani zdravotní údaje neposíláme. Odmítnutí nijak neomezí Selfcoach.','Soukromí a cookies','Odmítnout','Povolit měření reklam','Nastavení měření reklam'],
+ en:['Optional advertising measurement','Help us understand whether Facebook, Instagram and Google Ads bring in new customers. If you agree, we link a visit, registration, trial start and first payment to the ad click. We do not send training or health data. Declining does not limit Selfcoach.','Privacy and cookies','Decline','Allow advertising measurement','Advertising preferences']
 };
 let consent=null, unavailable=false, sending=false, retryTimer;
 function read(){
@@ -4836,6 +4836,81 @@ function click(){
  return {visitId:crypto.randomUUID(),clickedAt:Date.now(),source:paid?src:(/^(fb|facebook|ig|instagram|meta|msg|an)$/.test(src)?src:'meta'),medium:paid?medium:'',fbclid:valid?fbclid:'',campaignId:id('utm_campaign'),adSetId:id('utm_term'),adId:id('utm_content')};
 }
 function input(){const c=read();if(!c)return null;return {version:1,decision:c.decision,decidedAt:c.decidedAt,attribution:c.decision==='allow'?c.attribution||null:null};}
+// Google has a separate consent key: previously granted Meta consent is not
+// permission for an additional provider. The tag is never fetched before opt-in.
+const GOOGLE_TAG='AW-18666347846', GOOGLE_DEST={StartTrial:GOOGLE_TAG+'/hI5dCKfRnNkdEMa658RF',FirstPurchase:GOOGLE_TAG+'/qg-fCKrRnNkdEMa658RF'};
+let googleLoaded=null,googleEnabled=false;
+const googlePending=new Set(),googleSent=new Set();
+function googleClick(){
+ const q=new URLSearchParams(location.search);
+ if(!window.crypto?.randomUUID||!['google','youtube'].includes((q.get('utm_source')||'').toLowerCase())||q.get('utm_medium')!=='cpc')return null;
+ for(const kind of ['gclid','gbraid','wbraid']){
+  const clickId=q.get(kind)||'';
+  if(/^[A-Za-z0-9_-]{10,250}$/.test(clickId))return {visitId:crypto.randomUUID(),clickedAt:Date.now(),kind,clickId};
+ }
+ return null;
+}
+function googleRead(){
+ try{
+  const c=JSON.parse(localStorage.getItem(GOOGLE_KEY)||'null'),now=Date.now();
+  if(!c||c.version!==1||!['allow','deny'].includes(c.decision)||!Number.isSafeInteger(c.decidedAt)||c.decidedAt>now+60000||now-c.decidedAt>=180*DAY){localStorage.removeItem(GOOGLE_KEY);return null;}
+  if(c.attribution&&now-c.attribution.clickedAt>=30*DAY){delete c.attribution;delete c.sent;localStorage.setItem(GOOGLE_KEY,JSON.stringify(c));}
+  return c;
+ }catch{return null;}
+}
+function googleSave(c){try{localStorage.setItem(GOOGLE_KEY,JSON.stringify(c));return true;}catch{return false;}}
+function googleInput(){const c=googleRead();return c?{version:1,decision:c.decision,decidedAt:c.decidedAt,attribution:c.decision==='allow'?c.attribution||null:null}:null;}
+function googleDisable(){
+ googleEnabled=false;
+ if(googleLoaded&&typeof window.gtag==='function')window.gtag('consent','update',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});
+ // Remove first-party Google advertising cookies on withdrawal.
+ for(const cookie of document.cookie.split(';')){
+  const name=cookie.split('=')[0].trim();
+  if(/^_gcl_[A-Za-z0-9_]+$/.test(name))for(const domain of ['', ';domain=selfcoachendurance.eu',';domain=.selfcoachendurance.eu'])document.cookie=name+'=;Max-Age=0;path=/;Secure;SameSite=Lax'+domain;
+ }
+}
+function googleEnable(){
+ if(googleRead()?.decision!=='allow'||!googleRead()?.attribution||['oobCode','apiKey','mode','code','state'].some(k=>new URLSearchParams(location.search).has(k)))return Promise.resolve(false);
+ if(googleLoaded){
+  if(!googleEnabled){googleEnabled=true;window.gtag('consent','update',{ad_storage:'granted',ad_user_data:'granted',ad_personalization:'denied',analytics_storage:'denied'});}
+  return googleLoaded;
+ }
+ window.dataLayer=window.dataLayer||[];
+ window.gtag=window.gtag||function(){window.dataLayer.push(arguments);};
+ window.gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});
+ window.gtag('consent','update',{ad_storage:'granted',ad_user_data:'granted',ad_personalization:'denied',analytics_storage:'denied'});
+ window.gtag('set','allow_ad_personalization_signals',false);
+ window.gtag('js',new Date());
+ window.gtag('config',GOOGLE_TAG,{send_page_view:false,allow_ad_personalization_signals:false,allow_google_signals:false,allow_enhanced_conversions:false,cookie_expires:30*86400});
+ googleEnabled=true;
+ googleLoaded=new Promise(resolve=>{
+  const tag=document.createElement('script');tag.async=true;tag.src='https://www.googletagmanager.com/gtag/js?id='+GOOGLE_TAG;
+  tag.onload=()=>resolve(true);tag.onerror=()=>{googleLoaded=null;googleEnabled=false;tag.remove();resolve(false);};document.head.appendChild(tag);
+ });
+ return googleLoaded;
+}
+function googleDecide(decision){
+ const previous=googleRead(),click=googleClick(),old=previous?.attribution;
+ const a=decision==='allow'?(click&&!(old?.clickId===click.clickId&&old?.kind===click.kind)?click:old||click):null;
+ if(!googleSave({version:1,decision,decidedAt:Date.now(),...(a?{attribution:a,sent:previous?.attribution?.visitId===a.visitId?previous.sent||[]:[]}:{})})){googleDisable();return;}
+ if(decision==='allow')googleEnable();else googleDisable();
+}
+async function googleEvents(events){
+ const visit=googleRead()?.attribution?.visitId;
+ if(!visit||!Array.isArray(events)||!events.length||!await googleEnable())return;
+ for(const e of events){
+  const c=googleRead(),dest=GOOGLE_DEST[e?.name];
+  if(c?.decision!=='allow'||c.attribution?.visitId!==visit||!googleEnabled||!dest||!/^([a-f0-9]{64})$/.test(e.id)||googleSent.has(e.id)||googlePending.has(e.id)||c.sent?.includes(e.id))continue;
+  if(e.name==='FirstPurchase'&&(!Number.isFinite(e.value)||e.value<=0||!/^([A-Z]{3})$/.test(e.currency)))continue;
+  googlePending.add(e.id);
+  // Stable server-derived transaction IDs deduplicate retries with Google. No user identifiers.
+  window.gtag('event','conversion',{send_to:dest,transaction_id:e.id,page_location:ORIGIN+'/',...(e.name==='FirstPurchase'?{value:e.value,currency:e.currency}:{}),event_callback:()=>{
+   googlePending.delete(e.id);googleSent.add(e.id);
+   const v=googleRead();if(v?.decision==='allow'&&v.attribution?.visitId===visit)googleSave({...v,sent:[...new Set([...(v.sent||[]),e.id])].slice(-4)});
+  }});
+  setTimeout(()=>googlePending.delete(e.id),15000);
+ }
+}
 function scheduleRetry(at){
  clearTimeout(retryTimer);
  const c=read(),now=Date.now();
@@ -4862,19 +4937,23 @@ function labels(){
 }
 function open(){labels();banner.hidden=false;}
 function decide(decision){
- clearTimeout(retryTimer);const previous=read(),now=Date.now(),a=decision==='allow'?(previous?.attribution||click()):null;
+ clearTimeout(retryTimer);if(decision==='deny')googleDisable();const previous=read(),now=Date.now(),a=decision==='allow'?(previous?.attribution||click()):null;
  if(!save({version:1,decision,decidedAt:now,...(a?{attribution:a,sentVersion:previous?.attribution?.visitId===a.visitId?previous.sentVersion||0:0}:{})})){banner.hidden=true;return;}
- banner.hidden=true;settings.focus({preventScroll:true});window.dispatchEvent(new CustomEvent('selfcoach-marketing-change'));if(decision==='allow')report();
+ googleDecide(decision);banner.hidden=true;settings.focus({preventScroll:true});window.dispatchEvent(new CustomEvent('selfcoach-marketing-change'));if(decision==='allow')report();
 }
 settings.hidden=false;settings.onclick=open;by('sc-ad-deny').onclick=()=>decide('deny');by('sc-ad-allow').onclick=()=>decide('allow');
-window.SelfcoachMarketing={input};
+window.SelfcoachMarketing={input,googleInput,googleEvents};
 window.addEventListener('selfcoach-language-change',labels);
 window.addEventListener('storage',e=>{if(e.key===KEY){clearTimeout(retryTimer);consent=read();banner.hidden=!!consent;if(consent?.decision==='allow')report();window.dispatchEvent(new CustomEvent('selfcoach-marketing-change'));}});
+window.addEventListener('storage',e=>{if(e.key===GOOGLE_KEY){if(googleRead()?.decision==='allow')googleEnable();else googleDisable();window.dispatchEvent(new CustomEvent('selfcoach-marketing-change'));}});
 function init(){
  labels();consent=read();
  if(unavailable)return;
  if(consent?.decision==='allow'&&!consent.attribution){const a=click();if(a)save({...consent,attribution:a,sentVersion:0});}
- if(!consent||new URLSearchParams(location.search).get('ads')==='settings')open();else report();
+ const g=googleRead(),a=googleClick();
+ if(g?.decision==='allow'&&a){const old=g.attribution;const same=old?.clickId===a.clickId&&old?.kind===a.kind;if(!same)googleSave({...g,attribution:a,sent:[]});}
+ if(g?.decision==='allow')googleEnable();
+ if(!consent||(a&&!g)||new URLSearchParams(location.search).get('ads')==='settings')open();else report();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
@@ -4962,7 +5041,7 @@ async function billingCall(route,body={},account=user){
  // Keep the existing GitHub Pages domain; authentication tokens are sent only to our own Firebase function.
  const SELFCOACH_LIVE_BILLING_V1='https://europe-west1-selfcoach-b0622.cloudfunctions.net/billing';
  const billingBase=location.origin==='https://selfcoach.github.io'?SELFCOACH_LIVE_BILLING_V1:'/api/billing';
- const resp=await fetch(billingBase+'/'+route,{method:'POST',headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify({language:window.SelfcoachI18n?.language||'cs',...body,...(['access','checkout'].includes(route)?{marketing:window.SelfcoachMarketing?.input()||null}:{})}),cache:'no-store'});
+ const resp=await fetch(billingBase+'/'+route,{method:'POST',headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify({language:window.SelfcoachI18n?.language||'cs',...body,...(['access','checkout'].includes(route)?{marketing:window.SelfcoachMarketing?.input()||null,googleMarketing:window.SelfcoachMarketing?.googleInput()||null}:{})}),cache:'no-store'});
  let data;try{data=await resp.json();}catch{throw Error('Platby nejsou na této adrese dostupné.');}
  if(!resp.ok)throw Error(data.error||'Předplatné se nepodařilo ověřit.');
  return data;
@@ -5024,6 +5103,7 @@ async function refreshBilling(account=user,force=false,reloadUnlocked=true){
  try{
   const result=await billingCall('access',{refresh:force||new URLSearchParams(location.search||'').has('billing'),...pendingRegistrationTerms(account.uid)},account);
   if(token!==epoch||refreshId!==billingRefreshId)return false;
+  if(!result.testMode)void window.SelfcoachMarketing?.googleEvents(result.googleAdsEvents);
   billingAccess=result;billingPerf=performance.now();billingError='';if(!result.termsRequired)forgetRegistrationTerms(account.uid);
  }catch(e){if(token!==epoch||refreshId!==billingRefreshId)return false;billingError=e.message;}
  renderBilling();controls();

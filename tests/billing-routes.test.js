@@ -279,3 +279,46 @@ test('new verified accounts must explicitly accept the current registration term
  const again=await f.request('access',{headers,noTerms:true,body:{marketing}});assert.equal(again.body.trialEndsAt,r.body.trialEndsAt);assert.equal(f.db.get('billing/owner').registrationTermsAcceptedAt.toMillis(),record.registrationTermsAcceptedAt.toMillis());assert.equal(f.sentEvents.length,2);
  const existing=fixture(true);existing.db.set('billing/owner',{createdAt:{toMillis:()=>1},trialEndsAt:{toMillis:()=>Date.now()+86400000},paidUntil:{toMillis:()=>0},accessUntil:{toMillis:()=>Date.now()+86400000},syncVersion:0});const old=await existing.request('access',{noTerms:true});assert.equal(old.body.active,true);assert.equal(existing.db.get('billing/owner').registrationTermsVersion,undefined);
 });
+function googleConsent(decision='allow'){
+ const now=Date.now();
+ return {version:1,decision,decidedAt:now,attribution:{visitId:'a1234567-1234-1234-1234-123456789abc',clickedAt:now,kind:'gclid',clickId:'TestGoogleClick_0123456789'}};
+}
+test('Google emits only actual first verified trial; same visit and stable event, exclusive of Meta',async()=>{
+ const f=fixture(true,false,true),headers={Origin:ad.ORIGIN,'User-Agent':'mock-browser'},googleMarketing=googleConsent(),body={googleMarketing};
+ assert.equal((await f.request('access',{headers:{...headers,Authorization:'Bearer unverified'},body})).status,403);
+ assert.equal((await f.request('access',{headers,body,noTerms:true})).body.termsRequired,true);
+ const first=await f.request('access',{headers,body});assert.equal(first.body.kind,'trial');assert.equal(first.body.googleAdsEvents.length,1);assert.equal(first.body.googleAdsEvents[0].name,'StartTrial');
+ const again=await f.request('access',{headers,body});assert.equal(again.body.trialEndsAt,first.body.trialEndsAt);assert.equal(again.body.googleAdsEvents[0].id,first.body.googleAdsEvents[0].id);
+ assert.equal(f.sentEvents.length,0);assert.doesNotMatch(JSON.stringify(f.db.get('marketingAttribution/'+ad.accountKey('google:owner'))),/TestGoogleClick/);
+ assert.equal((await f.request('access',{headers,body:{googleMarketing:{...googleMarketing,attribution:{...googleMarketing.attribution,visitId:'a1234567-1234-1234-1234-123456789abd'}}}})).body.googleAdsEvents.length,0);
+ assert.equal((await f.request('access',{headers,body:{googleMarketing:googleConsent('deny')}})).body.googleAdsEvents.length,0);
+ assert.equal((await f.request('access',{headers,body})).body.googleAdsEvents.length,0);
+});
+test('Google never credits sandbox, existing accounts, noncanonical origin or declined consent',async()=>{
+ const headers={Origin:ad.ORIGIN},body={googleMarketing:googleConsent()};
+ const s=fixture();assert.equal((await s.request('access',{body})).body.googleAdsEvents.length,0);
+ const old=fixture(true);await old.request('access',{headers});assert.equal((await old.request('access',{headers,body})).body.googleAdsEvents.length,0);
+ const wrong=fixture(true);assert.equal((await wrong.request('access',{body})).body.googleAdsEvents.length,0);
+ const declined=fixture(true);assert.equal((await declined.request('access',{headers,body:{googleMarketing:googleConsent('deny')}})).body.googleAdsEvents.length,0);
+ const both=fixture(true),m=marketingConsent(),g=googleConsent();m.attribution.clickedAt=g.attribution.clickedAt-1000;
+ assert.equal((await both.request('access',{headers,body:{marketing:m,googleMarketing:g}})).body.googleAdsEvents.length,1);assert.equal(both.sentEvents.length,0);
+});
+test('Google first paid conversion requires real verified invoice, excludes checkout, renewal, zero and duplicate webhook',async()=>{
+ const f=fixture(true,false,true),headers={Origin:ad.ORIGIN},googleMarketing=googleConsent(),body={googleMarketing};
+ await f.request('access',{headers,body});
+ const key='marketingAttribution/'+ad.accountKey('google:owner'),d=f.db.get(key);
+ f.db.set(key,{...d,firstTrialAt:Date.now()-TRIAL_MS-10000});
+ f.expire();assert.equal((await f.request('checkout',{headers,body:{...body,tier:'monthly',billingCountry:'CZ'}})).status,200);
+ assert.equal((await f.request('access',{headers,body})).body.googleAdsEvents.length,0);
+ const inv={id:'in_mock',status:'paid',billing_reason:'subscription_create',amount_paid:29900,currency:'czk',customer_address:{country:'CZ'},subscription:'sub_mock',status_transitions:{paid_at:Math.floor(Date.now()/1000)}};
+ f.setSubs([f.paid({id:'sub_mock',metadata:{firebaseUid:'owner',billingRoute:'direct-cz'},latest_invoice:inv})]);
+ await f.hook('invoice.paid',true,'bad-signature',inv);
+ await f.hook('invoice.paid',false,'mock-valid',inv);
+ await f.hook('invoice.paid',true,'mock-valid',{...inv,billing_reason:'subscription_cycle'});
+ await f.hook('invoice.paid',true,'mock-valid',{...inv,amount_paid:0});
+ assert.equal((await f.request('access',{headers,body})).body.googleAdsEvents.length,0);
+ assert.equal((await f.hook('invoice.paid',true,'mock-valid',inv)).status,200);
+ const paid=(await f.request('access',{headers,body})).body;assert.equal(paid.kind,'paid');assert.equal(paid.googleAdsEvents.length,1);assert.equal(paid.googleAdsEvents[0].name,'FirstPurchase');assert.equal(paid.googleAdsEvents[0].value,299);assert.equal(paid.googleAdsEvents[0].currency,'CZK');
+ await f.hook('invoice.paid',true,'mock-valid',inv);
+ assert.equal((await f.request('access',{headers,body})).body.googleAdsEvents[0].id,paid.googleAdsEvents[0].id);assert.equal(f.sentEvents.length,0);
+});

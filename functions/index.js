@@ -46,6 +46,18 @@ async function marketingVisit(req){
 // Keep short-lived marketing attribution separate from billing records so it can expire
 // without deleting the user's subscription/trial. No client access to these collections.
 const marketingRef=uid=>db.collection('marketingAttribution').doc(ad.accountKey(uid));
+const googleRef=uid=>db.collection('marketingAttribution').doc(ad.accountKey('google:'+uid));
+async function currentGoogle(uid,input){
+ const ref=googleRef(uid);
+ return db.runTransaction(async tx=>{
+  const m=(await tx.get(ref)).data();
+  if(!m||ad.googleRevoked(m,input)){
+   if(m)tx.update(ref,{allowed:false,attribution:null,purchase:null,expiresAt:ts(Date.now())});
+   tx.update(billingRef(uid),{googleMarketingAttributed:false});return [];
+  }
+  return ad.googleEvents(m,input,uid);
+ });
+}
 async function currentMarketing(uid,input,ua){
  const ref=marketingRef(uid);
  return db.runTransaction(async tx=>{
@@ -76,10 +88,19 @@ async function recordAccountAds(uid,m,force=false){
 async function recordPaidAd(uid,customer,invoice,subs){
  if(!LIVE.value()||!ad.validPaidInvoice(invoice,subs,uid,customer,priceIds(),validPrice))return;
  const data=(await billingRef(uid).get()).data();
- if(!data?.marketingAttributed||!entitlement(data).active||entitlement(data).kind!=='paid')return;
+ if(!(data?.marketingAttributed||data?.googleMarketingAttributed)||!entitlement(data).active||entitlement(data).kind!=='paid')return;
  const holds=await billingRef(uid).collection('paymentReviews').where('hold','==',true).get();
  if(holds.docs.some(d=>d.data().invoiceId===invoice.id))return;
  const ref=marketingRef(uid),at=Number(invoice.status_transitions?.paid_at)*1000;
+ if(data.googleMarketingAttributed){
+  const gr=googleRef(uid);
+  await db.runTransaction(async tx=>{
+   const d=(await tx.get(gr)).data();
+   if(ad.googleAllowed(d)&&!d.purchase&&Number.isFinite(at)&&at>=d.firstTrialAt&&at<=Date.now()+60000)
+    tx.update(gr,{purchase:{at:Math.min(at,Date.now()),amountMinor:invoice.amount_paid,currency:invoice.currency}});
+  });
+ }
+ if(!data.marketingAttributed)return;
  const m=await db.runTransaction(async tx=>{
   const d=(await tx.get(ref)).data();
   if(!ad.allowed(d)||!Number.isFinite(at)||at<d.firstTrialAt||at>Date.now()+60000)return null;
@@ -215,7 +236,7 @@ async function verified(req){
  return token;
 }
 const REGISTRATION_TERMS_VERSION='2026-12-30-v6';
-async function ensureTrial(uid,marketingInput,ua,acceptedVersion,language){
+async function ensureTrial(uid,marketingInput,ua,acceptedVersion,language,googleInput){
  const ref=billingRef(uid);
  return db.runTransaction(async tx=>{
   const snap=await tx.get(ref);
@@ -224,7 +245,9 @@ async function ensureTrial(uid,marketingInput,ua,acceptedVersion,language){
   const now=Date.now(), end=now+TRIAL_MS;
   const data={createdAt:ts(now),trialEndsAt:ts(end),paidUntil:ts(0),accessUntil:ts(end),syncVersion:0,registrationTermsVersion:REGISTRATION_TERMS_VERSION,registrationTermsAcceptedAt:ts(now),registrationTermsLanguage:language==='en'?'en':'cs'};
   const m=LIVE.value()?ad.startMarketing(marketingInput,ua,now):null;
-  if(m){data.marketingAttributed=true;tx.create(marketingRef(uid),{...m,expiresAt:ts(Math.min(m.expiresAt,m.attribution.clickedAt+ad.WINDOW))});}
+  const g=LIVE.value()?ad.startGoogle(googleInput,now):null;
+  if(g&&(!m||g.attribution.clickedAt>m.attribution.clickedAt)){data.googleMarketingAttributed=true;tx.create(googleRef(uid),{...g,expiresAt:ts(g.expiresAt)});}
+  else if(m){data.marketingAttributed=true;tx.create(marketingRef(uid),{...m,expiresAt:ts(Math.min(m.expiresAt,m.attribution.clickedAt+ad.WINDOW))});}
   tx.create(ref,data);return data;
  });
 }
@@ -360,8 +383,8 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
   const token=await verified(req), uid=token.uid;
   if(route==='withdrawal')return res.json(await withdrawal(token,req.body));
   // Only consented, validated attribution at first verified sign-in; never retroactively link a previous account.
-  const marketingInput=returnOrigin===ad.ORIGIN?req.body?.marketing:null;
-  let data=await ensureTrial(uid,marketingInput,req.get('User-Agent'),route==='access'?req.body?.acceptedRegistrationTerms:undefined,req.body?.registrationTermsLanguage);
+  const marketingInput=returnOrigin===ad.ORIGIN?req.body?.marketing:null,googleInput=returnOrigin===ad.ORIGIN?req.body?.googleMarketing:null;
+  let data=await ensureTrial(uid,marketingInput,req.get('User-Agent'),route==='access'?req.body?.acceptedRegistrationTerms:undefined,req.body?.registrationTermsLanguage,googleInput);
   if(!data){
    if(route==='access')return res.json({active:false,termsRequired:true,termsVersion:REGISTRATION_TERMS_VERSION,serverNow:Date.now()});
    throw new HttpError(409,'Před pokračováním potvrď obchodní podmínky.');
@@ -379,8 +402,11 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
     try{await reconcile(stripeClient(),uid,data.customerId);data=(await billingRef(uid).get()).data();}
     catch{console.warn('Stripe refresh failed; using last verified expiry');}
    }
-   return res.json({ ...entitlement(data),testMode:!LIVE.value(),checkoutEnabled:checkoutEnabled(),managedPaymentsEnabled:managedReady(),foreignDirectReviewed:activePolicy().foreignDirectReviewed,availableBillingCountries:activePolicy().countryCodes.filter(c=>routeFor(c,activePolicy(),managedReady(),true).mode!=='blocked'),serverNow:Date.now()});
+   let googleAdsEvents=[];
+   if(LIVE.value()&&data.googleMarketingAttributed){try{googleAdsEvents=await currentGoogle(uid,googleInput);}catch{console.warn('Google Ads measurement pending');}}
+   return res.json({ ...entitlement(data),googleAdsEvents,testMode:!LIVE.value(),checkoutEnabled:checkoutEnabled(),managedPaymentsEnabled:managedReady(),foreignDirectReviewed:activePolicy().foreignDirectReviewed,availableBillingCountries:activePolicy().countryCodes.filter(c=>routeFor(c,activePolicy(),managedReady(),true).mode!=='blocked'),serverNow:Date.now()});
   }
+  if(LIVE.value()&&data.googleMarketingAttributed&&googleInput?.decision==='deny'){try{await currentGoogle(uid,googleInput);}catch{console.warn('Google Ads revocation pending');}}
   if(route==='checkout'&&!checkoutEnabled())throw new HttpError(503,'Prodej předplatného ještě není aktivní.');
   const stripe=stripeClient();
   const locale=['cs','en'].includes(req.body?.language)?req.body.language:'auto';
