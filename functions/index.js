@@ -6,9 +6,11 @@ const {getAuth}=require('firebase-admin/auth');
 const {getFirestore,Timestamp,FieldValue}=require('firebase-admin/firestore');
 const {randomUUID}=require('node:crypto');
 const Stripe=require('stripe');
-const {TRIAL_MS,millis,entitlement,validPrice,paidEntitlement}=require('./entitlements');
+const {TRIAL_MS,priceKey,millis,entitlement,validPrice,paidEntitlement}=require('./entitlements');
 const ad=require('./marketing');
-const {policy,validCountry,normalizeUSState,groupFor,modeFor,routeFor,decision,billingMismatch,scanStripe}=require('./country-policy');
+const {policy,validCountry,normalizeUSState,groupFor,modeFor,routeFor,currencyFor,decision,billingMismatch,scanStripe}=require('./country-policy');
+const {loadFxRates}=require('./fx-rates');
+const fixedCatalog=require('./fixed-catalog.json');
 initializeApp();
 const db=getFirestore(), auth=getAuth();
 // Optional, least-privilege Meta token in Secret Manager. Missing token never interrupts billing.
@@ -150,9 +152,12 @@ async function lockForeignGuard(){
 async function inspectTaxGuard(stripe,tier,state=null){
  const p=activePolicy();
  try{
-  const totals=await scanStripe(stripe,p);
-  const eu=decision(totals,'eu',tier,p),usStates=Object.fromEntries(Object.keys(p.usStates).map(code=>[code,decision(totals,'us',tier,p,code)])),us=state?usStates[state]:null;
-  await taxStatusRef().set({computedAt:ts(Date.now()),totals,eu,usStates,policyVersion:p.version,scanComplete:totals.uncertain.length===0},{merge:true});
+  const enabled=fixedCurrenciesEnabled(),now=Date.now();
+  const fx=enabled?await loadFxRates(now):null;
+  const totals=await scanStripe(stripe,p,now,fx);
+  const eu=decision(totals,'eu',tier,p,null,enabled?'eur':'czk',fx),usStates=Object.fromEntries(Object.keys(p.usStates).map(code=>[code,decision(totals,'us',tier,p,code,enabled?'usd':'czk',fx)])),us=state?usStates[state]:null;
+  const fxStatus=enabled?{source:fx?.source||null,asOf:fx?.asOf?ts(fx.asOf):null,forecastBuffer:0.1}:null;
+  await taxStatusRef().set({computedAt:ts(Date.now()),totals,eu,usStates,policyVersion:p.version,fxStatus,scanComplete:totals.uncertain.length===0&&(!enabled||Number.isSafeInteger(fx?.toCzk(100,'eur')))},{merge:true});
   if(!eu.allow||eu.status==='warning'||Object.values(usStates).some(x=>!x.allow||x.status==='warning'))console.warn('Direct foreign checkout tax safety margin requires review');
   return {eu,us};
  }catch(e){
@@ -217,6 +222,17 @@ function stripeClient(){
  if(!secret.startsWith(LIVE.value()?'sk_live_':'sk_test_')&&!secret.startsWith(LIVE.value()?'rk_live_':'rk_test_'))throw new Error('Stripe mode mismatch');
  return new Stripe(secret,{apiVersion:'2026-12-16.endive',maxNetworkRetries:2,timeout:15000});
 }
+const extraPriceKeys=['monthly_eur','yearly_eur','monthly_usd','yearly_usd'];
+function extraPriceIds(){
+ const ids=fixedCatalog[LIVE.value()?'live':'test'];
+ if(!ids||typeof ids!=='object')throw new Error('Invalid fixed currency catalog');
+ if(!Object.keys(ids).length)return {};
+ if(Object.keys(ids).length!==extraPriceKeys.length||extraPriceKeys.some(k=>!/^price_[A-Za-z0-9_]+$/.test(ids[k]||''))||new Set(Object.values(ids)).size!==extraPriceKeys.length)throw new Error('Incomplete fixed currency catalog');
+ const other=fixedCatalog[LIVE.value()?'test':'live']||{};
+ if(Object.values(ids).some(id=>Object.values(other).includes(id)||Object.values(LIVE_CATALOG).includes(id)||Object.values(TEST_CATALOG).includes(id)))throw new Error('Fixed currency price mode mismatch');
+ return ids;
+}
+const fixedCurrenciesEnabled=()=>Object.keys(extraPriceIds()).length===extraPriceKeys.length;
 function priceIds(){
  const live=LIVE.value();
  const catalog=live?LIVE_CATALOG:TEST_CATALOG;
@@ -225,7 +241,8 @@ function priceIds(){
  if(!monthly.startsWith('price_')||!yearly.startsWith('price_')||monthly===yearly)throw new Error('Stripe price configuration missing or invalid');
  const other=live?TEST_CATALOG:LIVE_CATALOG;
  if([monthly,yearly].some(x=>x===other.monthly||x===other.yearly))throw new Error('Stripe price mode mismatch');
- return {monthly,yearly};
+ const extra=extraPriceIds();if(Object.values(extra).includes(monthly)||Object.values(extra).includes(yearly))throw new Error('Duplicate price ID');
+ return {monthly,yearly,...extra};
 }
 async function verified(req){
  const match=/^Bearer (.+)$/.exec(req.get('Authorization')||'');
@@ -292,7 +309,7 @@ async function reconcile(stripe,uid,customer){
  for(const sub of subs){
   const invoice=sub.latest_invoice,route=sub.metadata?.billingRoute,country=invoice?.customer_address?.country;
   if(invoice?.status!=='paid'||!route||!invoice.id)continue;
-  const mismatch=billingMismatch(sub.metadata,country,invoice.customer_address?.state);
+  const mismatch=billingMismatch(sub.metadata,country,invoice.customer_address?.state)||!!(sub.metadata.billingCurrency&&route!=='managed-international'&&invoice.currency!==sub.metadata.billingCurrency);
   if(mismatch){
    blockedInvoices.add(invoice.id);
    await ref.collection('paymentReviews').doc('billing_country_'+invoice.id).set({invoiceId:invoice.id,type:'billing_country_mismatch',hold:true,reviewRequired:true,receivedAt:ts(Date.now())},{merge:true});
@@ -371,7 +388,7 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
  res.set('Cache-Control','no-store');
  try{
   const route=req.path.split('/').filter(Boolean).at(-1);
-  if(route==='health'&&req.method==='GET')return res.json({status:'ok',liveMode:LIVE.value(),checkoutEnabled:checkoutEnabled(),managedPaymentsEnabled:managedReady()});
+  if(route==='health'&&req.method==='GET')return res.json({status:'ok',liveMode:LIVE.value(),checkoutEnabled:checkoutEnabled(),managedPaymentsEnabled:managedReady(),fixedCurrenciesEnabled:fixedCurrenciesEnabled()});
   if(req.method!=='POST')throw new HttpError(405,'Použij POST.');
   if(route==='webhook')return await webhook(req,res);
   if(route==='marketing-visit'){try{return res.json(await marketingVisit(req));}catch{console.warn('Advertising visit measurement pending');return res.json({delivery:'pending',retryAfter:Date.now()+5*60000});}}
@@ -404,7 +421,7 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
    }
    let googleAdsEvents=[];
    if(LIVE.value()&&data.googleMarketingAttributed){try{googleAdsEvents=await currentGoogle(uid,googleInput);}catch{console.warn('Google Ads measurement pending');}}
-   return res.json({ ...entitlement(data),googleAdsEvents,testMode:!LIVE.value(),checkoutEnabled:checkoutEnabled(),managedPaymentsEnabled:managedReady(),foreignDirectReviewed:activePolicy().foreignDirectReviewed,availableBillingCountries:activePolicy().countryCodes.filter(c=>routeFor(c,activePolicy(),managedReady(),true).mode!=='blocked'),serverNow:Date.now()});
+   return res.json({ ...entitlement(data),googleAdsEvents,testMode:!LIVE.value(),checkoutEnabled:checkoutEnabled(),managedPaymentsEnabled:managedReady(),foreignDirectReviewed:activePolicy().foreignDirectReviewed,availableBillingCountries:activePolicy().countryCodes.filter(c=>routeFor(c,activePolicy(),managedReady(),true).mode!=='blocked'),fixedCurrenciesEnabled:fixedCurrenciesEnabled(),billingCurrencies:Object.fromEntries(activePolicy().countryCodes.map(c=>[c,currencyFor(c,activePolicy(),null,fixedCurrenciesEnabled())])),serverNow:Date.now()});
   }
   if(LIVE.value()&&data.googleMarketingAttributed&&googleInput?.decision==='deny'){try{await currentGoogle(uid,googleInput);}catch{console.warn('Google Ads revocation pending');}}
   if(route==='checkout'&&!checkoutEnabled())throw new HttpError(503,'Prodej předplatného ještě není aktivní.');
@@ -418,7 +435,7 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
    return res.json({url:portal.url});
   }
   const tier=req.body?.tier, ids=priceIds();
-  if(!Object.hasOwn(ids,tier))throw new HttpError(400,'Vyber tarif.');
+  if(!['monthly','yearly'].includes(tier))throw new HttpError(400,'Vyber tarif.');
   if(entitlement(data).kind==='trial')throw new HttpError(409,'Zkušební období ještě běží. Platba je možná až po jeho konci.');
   if(entitlement(data).kind==='paid')throw new HttpError(409,'Předplatné již máš. Použij správu předplatného.');
   const country=req.body?.billingCountry,p=activePolicy();
@@ -426,6 +443,8 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
   const billingState=country==='US'?normalizeUSState(req.body?.billingState):'';
   if(country==='US'&&!billingState)throw new HttpError(400,'Vyber skutečný stát fakturační adresy v USA.');
   const requestedMode=modeFor(country,p,billingState);
+  const billingCurrency=currencyFor(country,p,billingState,fixedCurrenciesEnabled()),catalogKey=priceKey(tier,billingCurrency),priceId=ids[catalogKey];
+  if(!priceId)throw new HttpError(503,'Zvolená měna není zatím dostupná.');
   if(requestedMode==='blocked')throw new HttpError(400,'Pro tuto zemi není předplatné dostupné.');
   // Only the common EU threshold gates direct checkout. US figures remain informational.
   const guarded=requestedMode==='direct'&&p.foreignDirectReviewed&&groupFor(country)==='eu';
@@ -437,14 +456,14 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
    const customer=await ensureCustomer(stripe,token);
    const subs=await reconcile(stripe,uid,customer);
    if(subs.some(s=>!['canceled','incomplete_expired'].includes(s.status)))throw new HttpError(409,'Už existuje rozpracované nebo aktivní předplatné. Použij správu předplatného.');
-   const price=await stripe.prices.retrieve(ids[tier]);
-   if(!price.active||!validPrice(price,tier))throw new Error('Price configuration mismatch');
+   const price=await stripe.prices.retrieve(priceId);
+   if(!price.active||price.livemode!==undefined&&price.livemode!==LIVE.value()||!validPrice(price,catalogKey)||price.tax_behavior!==undefined&&price.tax_behavior!=='inclusive')throw new Error('Price configuration mismatch');
    const sessions=await stripe.checkout.sessions.list({customer,status:'open',limit:100});
    // For guarded checkouts, expire previous links before recomputing actual + reserved exposure.
    // Other countries may reuse a session only if its exact country and mode still match current settings.
    for(const s of sessions.data){
     if(s.mode!=='subscription'||s.metadata?.firebaseUid!==uid)continue;
-    if(!guarded&&s.metadata?.priceId===ids[tier]&&s.metadata?.tier===tier&&s.metadata?.billingRoute===preliminary.route&&s.metadata?.billingCountry===country&&(s.metadata?.billingState||'')===billingState&&(s.locale||'auto')===locale&&s.success_url===returnOrigin+'/?billing=success'&&s.cancel_url===returnOrigin+'/?billing=canceled'&&s.url)return res.json({url:s.url});
+    if(!guarded&&s.metadata?.priceId===priceId&&(s.metadata?.billingCurrency||'czk')===billingCurrency&&(!s.currency||s.currency===billingCurrency)&&s.metadata?.tier===tier&&s.metadata?.billingRoute===preliminary.route&&s.metadata?.billingCountry===country&&(s.metadata?.billingState||'')===billingState&&(s.locale||'auto')===locale&&s.success_url===returnOrigin+'/?billing=success'&&s.cancel_url===returnOrigin+'/?billing=canceled'&&s.url)return res.json({url:s.url});
     await stripe.checkout.sessions.expire(s.id);
    }
    let allowed=false;
@@ -453,11 +472,11 @@ exports.billing=onRequest({region:'europe-west1',cors:['https://selfcoach.github
    if(selected.mode==='blocked')throw new HttpError(503,'Přímou zahraniční platbu teď nelze bezpečně zpracovat (kontrola daňového limitu nebo chybějící údaje). Kontaktuj podporu.');
    const managed=selected.mode==='managed',billingRoute=selected.route;
    const session=await stripe.checkout.sessions.create({mode:'subscription',customer,locale,integration_identifier:'selfcoach-web-kzmrqfvt',
-    line_items:[{price:price.id,quantity:1}],client_reference_id:uid,metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState,priceId:price.id},
+    line_items:[{price:price.id,quantity:1}],...(!managed?{currency:billingCurrency}:{}),client_reference_id:uid,metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState,...(!managed?{billingCurrency}:{}),priceId:price.id},
     billing_address_collection:'required',customer_update:{address:'auto',name:'auto'},name_collection:{individual:{enabled:true,optional:false},business:{enabled:true,optional:true}},
     managed_payments:{enabled:managed}, // Explicit country-specific server decision.
-    ...(!managed&&country!=='CZ'?{adaptive_pricing:{enabled:false},expires_at:Math.floor(Date.now()/1000)+2100}:{}),
-    subscription_data:{billing_mode:{type:'flexible'},metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState}},success_url:returnOrigin+'/?billing=success',
+    ...(!managed?{adaptive_pricing:{enabled:false},...(country!=='CZ'?{expires_at:Math.floor(Date.now()/1000)+2100}:{})}:{}),
+    subscription_data:{billing_mode:{type:'flexible'},metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState,...(!managed?{billingCurrency}:{})}},success_url:returnOrigin+'/?billing=success',
     cancel_url:returnOrigin+'/?billing=canceled',allow_promotion_codes:false});
    return res.json({url:session.url});
   }finally{try{if(releaseGuard)await releaseGuard();}finally{await release();}}

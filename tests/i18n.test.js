@@ -127,7 +127,7 @@ test('Guest landing page highlights the monthly price, keeps annual alternative 
  const panel=html.slice(html.indexOf('<div class="guest-auth-panel">'),html.indexOf('<div class="guest-principles"'));
  assert.match(panel,/<p class="guest-price"><strong>299 Kč<\/strong><span>\/ měsíc<\/span><\/p>/);
  assert.match(panel,/Roční tarif: 2 990 Kč \(cca 249 Kč\/měsíc\)\./);
- for(const [cs,en] of [["Strukturovaná příprava","Structured training"],["299 Kč","CZK 299"],["/ měsíc","/ month"],["Roční tarif: 2 990 Kč (cca 249 Kč/měsíc).","Annual plan: CZK 2,990 (approx. CZK 249/month)."],["Roční předplatné ušetří 598 Kč oproti dvanácti měsíčním platbám.","The annual plan saves CZK 598 compared with twelve monthly payments."]])assert.equal(i.english(cs),en);
+ for(const [cs,en] of [["Strukturovaná příprava","Structured training"],["299 Kč","US$12.99"],["/ měsíc","/ month"],["Roční tarif: 2 990 Kč (cca 249 Kč/měsíc).","US$129.99/year. EU: €11.99/month or €119.99/year. Czechia: CZK 299/month or CZK 2,990/year."],["Roční předplatné ušetří 598 Kč oproti dvanácti měsíčním platbám.","Annual billing saves approximately two months. The currency depends on your billing country."]])assert.equal(i.english(cs),en);
 });
 
 test('Cross-week controls, validator and workout move confirmations are completely localized',()=>{
@@ -143,6 +143,10 @@ test('Cross-week controls, validator and workout move confirmations are complete
   ['Tipy: 1','Tips: 1'],
   ['299 Kč / měsíc','CZK 299 / month'],
   ['2 990 Kč / rok','CZK 2,990 / year'],
+  ['12,99 USD / měsíc','US$12.99 / month'],
+  ['129,99 USD / rok','US$129.99 / year'],
+  ['11,99 EUR / měsíc','€11.99 / month'],
+  ['119,99 EUR / rok','€119.99 / year'],
   ['Vyzkoušet 7 dní zdarma','Try 7 days free'],
   ['Celý plán na 7 dní zdarma, bez platební karty. Po týdnu se plán uzamkne až do zaplacení předplatného.','Explore your entire plan free for 7 days, no card required. After a week, the plan is locked until you pay for a subscription.']
  ];

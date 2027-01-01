@@ -26,6 +26,10 @@ Přihlásit se|Sign in
 Ověřuji předplatné…|Checking subscription…
 299 Kč / měsíc|CZK 299 / month
 2 990 Kč / rok|CZK 2,990 / year
+12,99 USD / měsíc|US$12.99 / month
+129,99 USD / rok|US$129.99 / year
+11,99 EUR / měsíc|€11.99 / month
+119,99 EUR / rok|€119.99 / year
 Správa předplatného|Manage subscription
 Odstoupit od smlouvy|Withdraw from contract
 Ověřit stav|Check status
@@ -48,10 +52,10 @@ Selfcoach sestaví individuální tréninkový plán podle disciplíny, cílové
 Selfcoach ti dá dlouhodobou strukturu přípravy a povede tě k cíli. Jednotlivé dny si přizpůsobíš podle práce, rodiny a regenerace — svůj život znáš nejlépe ty. My pohlídáme týdenní objem a rozložení tréninků.|Selfcoach gives you a long-term training structure and guides you towards your goal. Adapt each day to work, family and recovery — you know your life best. We'll keep an eye on weekly volume and workout distribution.
 Celý rok strukturované přípravy|A full year of structured training
 Strukturovaná příprava|Structured training
-299 Kč|CZK 299
+299 Kč|US$12.99
 / měsíc|/ month
-Roční tarif: 2 990 Kč (cca 249 Kč/měsíc).|Annual plan: CZK 2,990 (approx. CZK 249/month).
-Roční předplatné ušetří 598 Kč oproti dvanácti měsíčním platbám.|The annual plan saves CZK 598 compared with twelve monthly payments.
+Roční tarif: 2 990 Kč (cca 249 Kč/měsíc).|US$129.99/year. EU: €11.99/month or €119.99/year. Czechia: CZK 299/month or CZK 2,990/year.
+Roční předplatné ušetří 598 Kč oproti dvanácti měsíčním platbám.|Annual billing saves approximately two months. The currency depends on your billing country.
 2 990 Kč|CZK 2,990
 / rok|/ year
 Cena srovnatelná s jedním měsícem některých základních trenérských balíčků. Dlouhodobý směr bez pevného denního rozpisu.|Comparable to the price of one month of some entry-level coaching packages. Long-term direction without a rigid daily schedule.
@@ -665,6 +669,7 @@ Po prvním ověřeném přihlášení, potvrzení obchodních podmínek a aktiva
 2 990 Kč za rok|CZK 2,990 per year
 – opakovaná platba každý měsíc.|– recurring payment every month.
 – opakovaná platba každý rok.|– recurring payment every year.
+Zákazníci s fakturační adresou v ostatních zemích EU: 11,99 EUR měsíčně nebo 119,99 EUR ročně. USA a další podporované přímé mimoevropské platby: 12,99 USD měsíčně nebo 129,99 USD ročně.|For billing addresses in other EU countries: €11.99 per month or €119.99 per year. USA and other supported direct non-EU payments: US$12.99 per month or US$129.99 per year.
 Uvedené ceny jsou konečné pro české zákazníky v Kč; provozovatel není aktuálně plátcem DPH. Dostupnost zahraničních plateb se ověřuje podle fakturační země. Konečnou cenu včetně případných daní a měny uvidíte před potvrzením placené objednávky.|The stated prices are final for Czech customers and are in CZK; the operator is not currently registered for VAT. Availability of foreign payments is checked according to the billing country. The final price, including any taxes and currency, is displayed before you confirm the paid order.
 Po uplynutí zkušebního období zvolíte tarif a přejdete na zabezpečenou platební stránku Stripe. Před závazným objednáním můžete zkontrolovat cenu, periodu, způsob placení a fakturační údaje. Smlouva o placené službě vzniká potvrzením placené objednávky a úspěšným provedením platby. Přístup je aktivován po ověření platby. Platba probíhá elektronicky prostřednictvím Stripe nabízenými platebními metodami zobrazenými při objednání. Stripe zpracovává platební údaje. Při standardním režimu je příjemcem platby a poskytovatelem služby výše uvedený provozovatel. Pokud je pro zahraniční objednávku dostupný režim Stripe Managed Payments, v platebním rozhraní se zobrazí prodejce (Stripe prostřednictvím Link), konečná cena a příslušné platební podmínky. U objednávek prodaných prostřednictvím Link lze platební a předplatné dotazy řešit také přes|Once the trial ends, choose a subscription and proceed to Stripe's secure payment page. Before placing a binding order, you can review price, period, payment method and billing details. The paid service contract is concluded upon confirmation of the paid order and successful payment. Access activates after payment verification. Payment is made electronically through Stripe using the methods displayed at checkout. Stripe processes payment data. In standard mode, the above operator is the payee and service provider. If Stripe Managed Payments is available for a foreign order, the payment interface displays the seller (Stripe via Link), the final price and applicable payment terms. For orders sold through Link, payment and subscription enquiries can also be handled through
 podporu Link|Link support
@@ -949,6 +954,7 @@ Nedůvěryhodný původ.|Untrusted request origin.
 Prodej předplatného ještě není aktivní.|Subscription sales are not yet enabled.
 Zatím nemáš předplatné.|You do not have a subscription yet.
 Vyber tarif.|Choose a plan.
+Zvolená měna není zatím dostupná.|The selected currency is not available yet.
 Zkušební období ještě běží. Platba je možná až po jeho konci.|Your trial is still active. You can subscribe once it ends.
 Předplatné již máš. Použij správu předplatného.|You already have a subscription. Use Manage subscription.
 Vyber skutečnou fakturační zemi (případně obnov stránku).|Choose your actual billing country (reload the page if necessary).

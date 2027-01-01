@@ -5072,6 +5072,11 @@ function renderBilling(){
  const available=Array.isArray(access?.availableBillingCountries)?new Set(access.availableBillingCountries):null;
  for(const option of Array.from(countrySelect.options||[])){const unavailable=!!(option.value&&available&&!available.has(option.value));option.disabled=unavailable;option.hidden=unavailable;}
  if(countrySelect.selectedOptions?.[0]?.disabled)countrySelect.value='';
+ const currency=access?.billingCurrencies?.[countrySelect.value]||'czk';
+ const labels={czk:['299 Kč / měsíc','2 990 Kč / rok'],eur:['11,99 EUR / měsíc','119,99 EUR / rok'],usd:['12,99 USD / měsíc','129,99 USD / rok']};
+ const pair=countrySelect.value?(labels[currency]||labels.czk):['Měsíční tarif','Roční tarif'];
+ for(const [id,label] of [['billing-monthly',pair[0]],['billing-yearly',pair[1]]]){el(id).textContent=label;el(id).disabled=billingBusy||!countrySelect.value;}
+
  el('billing-us-state-wrap').hidden=!offer||countrySelect.value!=='US';el('billing-country-note').textContent='Vyber zemi skutečné fakturační adresy. Dostupnost a způsob platby se ověří automaticky podle země.';
  el('billing-portal').hidden=!(verified&&access?.hasCustomer);el('billing-portal').disabled=billingBusy;
  el('billing-retry').hidden=!verified;el('billing-retry').disabled=billingBusy;

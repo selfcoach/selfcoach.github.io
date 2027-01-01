@@ -7,9 +7,9 @@ const vm=require('node:vm');
 const source=fs.readFileSync(require.resolve('../functions/index.js'),'utf8');
 const {TRIAL_MS}=require('../functions/entitlements');
 const ad=require('../functions/marketing');
-function fixture(liveMode=false,managedReady=false,checkoutReady=false){
+function fixture(liveMode=false,managedReady=false,checkoutReady=false,fixed=false){
  const db=new Map(), deleted=Symbol('deleted'), ts=n=>({toMillis:()=>n});
- let event, subs=[], customerCalls=0, checkoutCalls=0, sessions=[],accountInvoices=[],scanFail=false,lastCheckout=null,lastPortal=null;
+ let event, subs=[], customerCalls=0, checkoutCalls=0, sessions=[],accountInvoices=[],scanFail=false,lastCheckout=null,lastPortal=null,fxUnavailable=false;
  const sentEvents=[];let failPurchase=false;
  const origin='https://selfcoach-b0622.web.app';
  const conf={STRIPE_LIVE_MODE:liveMode,SELFCOACH_LIVE_CHECKOUT_ENABLED:checkoutReady,STRIPE_SECRET_KEY:liveMode?'sk_live_mock':'sk_test_mock',STRIPE_WEBHOOK_SECRET:'whsec_mock',STRIPE_MONTHLY_PRICE_ID:'price_month',STRIPE_YEARLY_PRICE_ID:'price_year',SELFCOACH_SANDBOX_TESTERS:'owner@example.test,other@example.test',SELFCOACH_MANAGED_PAYMENTS_READY:managedReady};
@@ -18,7 +18,9 @@ function fixture(liveMode=false,managedReady=false,checkoutReady=false){
  function ref(path){return {path,get:async()=>snapshot(path),collection:name=>collection(path+'/'+name),set:async fields=>write(path,fields)};}
  function collection(path){return {doc:id=>ref(path+'/'+id),where:(key,op,value)=>({get:async()=>({docs:[...db.keys()].filter(k=>k.startsWith(path+'/')&&db.get(k)[key]===value).map(snapshot)})})};}
  const store={collection,runTransaction:async callback=>callback({get:r=>r.get(),create:(r,d)=>{assert.equal(db.has(r.path),false);write(r.path,d);},update:(r,d)=>write(r.path,d),set:(r,d)=>write(r.path,d)})};
- const price=id=>({id,active:true,currency:'czk',unit_amount:id==='price_month'?29900:299000,recurring:{interval:id==='price_month'?'month':'year',interval_count:1,usage_type:'licensed'}});
+ const catalog=Object.fromEntries(['monthly_eur','yearly_eur','monthly_usd','yearly_usd'].map(key=>[key,'price_'+key]));
+ const {PRICES}=require('../functions/entitlements');
+ const price=id=>{const key=Object.keys(catalog).find(k=>catalog[k]===id)||(id==='price_month'?'monthly':'yearly'),p=PRICES[key];return {id,active:true,currency:p.currency||'czk',unit_amount:p.amount,recurring:{interval:p.interval,interval_count:1,usage_type:'licensed'},tax_behavior:'inclusive'};};
  const listSessions=opts=>{const rows=opts.customer?sessions.filter(s=>s.metadata.firebaseUid==='owner'):sessions;const p=Promise.resolve({data:rows});p[Symbol.asyncIterator]=async function*(){yield* rows;};return p;};
  const stripe={
   invoices:{list:async function*(){if(scanFail)throw Error('scan inaccessible');yield* accountInvoices;}},
@@ -38,7 +40,9 @@ function fixture(liveMode=false,managedReady=false,checkoutReady=false){
   stripe:function Stripe(){return stripe;},
   './entitlements':require('../functions/entitlements'),
   './marketing':{...ad,service:opts=>ad.service({...opts,loadToken:async()=>'mock-only-token',fetchFn:async(url,params)=>{assert.match(url,/1527817699220058\/events$/);const body=JSON.parse(params.body);assert.equal(body.access_token,'mock-only-token');if(failPurchase&&body.data.some(e=>e.event_name==='Purchase'))return {ok:false,status:503,json:async()=>({error:{code:2}})};sentEvents.push(...body.data);return {ok:true,json:async()=>({events_received:1})};}})},
-  './country-policy':require('../functions/country-policy')
+  './country-policy':require('../functions/country-policy'),
+  './fixed-catalog.json':fixed?{live:liveMode?catalog:{},test:liveMode?{}:catalog}:{live:{},test:{}},
+  './fx-rates':{loadFxRates:async()=>({source:'CNB',asOf:Date.now(),toCzk:(n,c)=>fxUnavailable?null:Math.ceil(n*({eur:27,usd:26,czk:1}[c]||NaN))})}
  };
  const exports={};
  vm.runInNewContext(source,{require:name=>mocks[name]??require(name),exports,console});
@@ -52,7 +56,7 @@ function fixture(liveMode=false,managedReady=false,checkoutReady=false){
  const expire=()=>write((liveMode?'billing':'billingSandbox')+'/owner',{trialEndsAt:ts(Date.now()-1000),accessUntil:ts(Date.now()-1000)});
  const paid=(over={})=>({customer:'cus_mock',metadata:{firebaseUid:'owner'},status:'active',latest_invoice:{id:'in_mock',status:'paid'},items:{data:[{price:price('price_month'),quantity:1,current_period_end:Math.floor(Date.now()/1000)+86400}]},...over});
  const hook=async(type='invoice.paid',livemode=false,signature='mock-valid',invoice={})=>{event={type,livemode,data:{object:{customer:'cus_mock',...invoice}}};return request('webhook',{headers:{'Stripe-Signature':signature}});};
- return {request,expire,paid,hook,db,sentEvents,failPurchase:v=>{failPurchase=v;},counts:()=>({customerCalls,checkoutCalls}),setSubs:v=>{subs=v;},setInvoices:v=>{accountInvoices=v;},failScan:()=>{scanFail=true;},lastCheckout:()=>lastCheckout,lastPortal:()=>lastPortal};
+ return {request,expire,paid,hook,db,sentEvents,failPurchase:v=>{failPurchase=v;},counts:()=>({customerCalls,checkoutCalls}),setSubs:v=>{subs=v;},setInvoices:v=>{accountInvoices=v;},failScan:()=>{scanFail=true;},lastCheckout:()=>lastCheckout,lastPortal:()=>lastPortal,failFx:()=>{fxUnavailable=true;},price};
 }
 test('routing rejects unauthenticated, unverified, wrong origin and non-POST requests',async()=>{
  const f=fixture();
@@ -321,4 +325,65 @@ test('Google first paid conversion requires real verified invoice, excludes chec
  const paid=(await f.request('access',{headers,body})).body;assert.equal(paid.kind,'paid');assert.equal(paid.googleAdsEvents.length,1);assert.equal(paid.googleAdsEvents[0].name,'FirstPurchase');assert.equal(paid.googleAdsEvents[0].value,299);assert.equal(paid.googleAdsEvents[0].currency,'CZK');
  await f.hook('invoice.paid',true,'mock-valid',inv);
  assert.equal((await f.request('access',{headers,body})).body.googleAdsEvents[0].id,paid.googleAdsEvents[0].id);assert.equal(f.sentEvents.length,0);
+});
+
+test('fixed-price checkout assigns currency by real billing country, both tiers, explicit selection and no Adaptive Pricing for direct routes',async()=>{
+ for(const [country,state,currency,group] of [['CZ','','czk','direct-cz'],['SK','','eur','direct-eu'],['DE','','eur','direct-eu'],['PL','','eur','direct-eu'],['US','CA','usd','direct-us'],['CH','','usd','direct-international']]){
+  for(const tier of ['monthly','yearly']){
+   const f=fixture(false,true,true,true);const a=await f.request('access');f.expire();
+   assert.equal(a.body.fixedCurrenciesEnabled,true);assert.equal(a.body.billingCurrencies[country],currency);
+   const r=await f.request('checkout',{body:{tier,billingCountry:country,billingState:state,currency:'jpy'}});
+   assert.equal(r.status,200,country+' '+tier);
+   const c=f.lastCheckout();assert.equal(c.currency,currency);assert.equal(c.adaptive_pricing.enabled,false);
+   assert.equal(c.metadata.billingRoute,group);assert.equal(c.metadata.billingCurrency,currency);
+   const p=f.price(c.line_items[0].price);assert.equal(p.currency,currency);assert.equal(p.unit_amount,({czk:[29900,299000],eur:[1199,11999],usd:[1299,12999]})[currency][tier==='monthly'?0:1]);
+   assert.equal(c.subscription_data.metadata.billingCurrency,currency);
+   assert.equal((await f.request('checkout',{body:{tier:'monthly_usd',billingCountry:'CZ'}})).status,400);
+  }
+ }
+});
+test('fixed EU checkout fails closed when official exchange rates are unavailable or combined EUR/CZK exposure is high',async()=>{
+ const f=fixture(false,true,true,true);await f.request('access');f.expire();f.failFx();
+ assert.equal((await f.request('checkout',{body:{tier:'monthly',billingCountry:'DE'}})).status,503);
+ assert.equal(f.counts().checkoutCalls,0);
+ const g=fixture(false,true,true,true);await g.request('access');g.expire();
+ g.setInvoices([{status:'paid',currency:'eur',total:660000,created:Math.floor(Date.now()/1000),customer_address:{country:'SK'}}]);
+ assert.equal((await g.request('checkout',{body:{tier:'monthly',billingCountry:'DE'}})).status,503);
+ assert.equal(g.counts().checkoutCalls,0);
+ assert.equal((await g.request('checkout',{body:{tier:'monthly',billingCountry:'US',billingState:'CA'}})).status,200);
+});
+test('fixed or historical price grants the same entitlement with a paid invoice and USD/EUR amount, wrong currency holds access',async()=>{
+ for(const [country,state,currency] of [['US','NY','usd'],['DE','','eur'],['CZ','','czk']]){
+  const f=fixture(false,true,true,true);await f.request('access');f.expire();
+  const r=await f.request('checkout',{body:{tier:'monthly',billingCountry:country,billingState:state}});
+  assert.equal(r.status,200);
+  const c=f.lastCheckout(),p=f.price(c.line_items[0].price),invoice={id:'in_fixed',status:'paid',currency,customer_address:{country,state}};
+  const sub=f.paid({metadata:c.subscription_data.metadata,currency,latest_invoice:invoice,items:{data:[{price:p,quantity:1,current_period_end:Math.floor(Date.now()/1000)+86400}]}});
+  f.setSubs([sub]);await f.hook();assert.equal((await f.request('access')).body.kind,'paid');
+  f.setSubs([{...sub,latest_invoice:{...invoice,id:'in_wrong_currency',currency:currency==='czk'?'usd':'czk'}}]);await f.hook();
+  assert.equal((await f.request('access')).body.kind,'expired');
+ }
+});
+
+test('fixed native currency purchases are reported once to Google or Meta with original amount and currency, never from checkout or renewals',async()=>{
+ for(const [country,state,currency,amount] of [['CZ','','czk',29900],['DE','','eur',1199],['US','CA','usd',1299]]){
+  for(const source of ['meta','google']){
+   const f=fixture(true,false,true,true),headers={Origin:ad.ORIGIN,'User-Agent':'mock-browser'},body=source==='meta'?{marketing:marketingConsent()}:{googleMarketing:googleConsent()};
+   await f.request('access',{headers,body});
+   const key='marketingAttribution/'+ad.accountKey(source==='google'?'google:owner':'owner'),d=f.db.get(key);
+   f.db.set(key,{...d,firstTrialAt:Date.now()-TRIAL_MS-10000,checkedAt:0});f.expire();
+   assert.equal((await f.request('checkout',{headers,body:{...body,tier:'monthly',billingCountry:country,billingState:state}})).status,200);
+   const c=f.lastCheckout(),p=f.price(c.line_items[0].price),inv={id:'in_fixed',status:'paid',billing_reason:'subscription_create',amount_paid:amount,currency,customer_address:{country,state},subscription:'sub_fixed',status_transitions:{paid_at:Math.floor(Date.now()/1000)}};
+   f.setSubs([f.paid({id:'sub_fixed',metadata:c.subscription_data.metadata,currency,latest_invoice:inv,items:{data:[{price:p,quantity:1,current_period_end:Math.floor(Date.now()/1000)+86400}]}})]);
+   await f.hook('invoice.paid',true,'mock-valid',{...inv,billing_reason:'subscription_cycle'});
+   assert.equal(f.sentEvents.filter(e=>e.event_name==='Purchase').length,0);
+   await f.hook('invoice.paid',true,'mock-valid',inv);await f.hook('invoice.paid',true,'mock-valid',inv);
+   if(source==='meta'){
+    const purchases=f.sentEvents.filter(e=>e.event_name==='Purchase');assert.equal(purchases.length,1);assert.deepEqual(purchases[0].custom_data,{value:amount/100,currency:currency.toUpperCase()});
+   }else{
+    const access=await f.request('access',{headers,body});const first=access.body.googleAdsEvents.find(e=>e.name==='FirstPurchase');
+    assert.equal(first?.value,amount/100);assert.equal(first?.currency,currency.toUpperCase());assert.equal(f.sentEvents.length,0);
+   }
+  }
+ }
 });

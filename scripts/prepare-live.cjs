@@ -18,7 +18,7 @@ code=code.replaceAll("metadata:{firebaseUid:uid,tier,billingRoute,billingCountry
 code=code.replaceAll("metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState}","metadata:{firebaseUid:uid,tier,billingRoute,billingCountry:country,billingState,termsVersion:'2026-12-30-v6'}");
 
 fs.writeFileSync(path.join(dir,'functions','index.js'),code);
-for(const f of ['entitlements.js','country-policy.js','country-policy.json','marketing.js'])fs.copyFileSync(path.join(root,'functions',f),path.join(dir,'functions',f));
+for(const f of ['entitlements.js','country-policy.js','country-policy.json','marketing.js','fx-rates.js','fixed-catalog.json'])fs.copyFileSync(path.join(root,'functions',f),path.join(dir,'functions',f));
 const policy=require('../functions/country-policy').policy;
 const pkg=JSON.parse(fs.readFileSync(path.join(root,'functions','package.json'),'utf8'));delete pkg.scripts;
 fs.writeFileSync(path.join(dir,'functions','package.json'),JSON.stringify(pkg,null,2)+'\n');

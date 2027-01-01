@@ -56,3 +56,31 @@ test('incomplete account signals fail closed and address mismatches require revi
  assert.equal(billingMismatch({billingRoute:'direct-us',billingCountry:'US',billingState:'CA'},'US','California'),false);
  assert.equal(billingMismatch({billingRoute:'direct-cz',billingCountry:'CZ'},'SK'),true);
 });
+
+test('all supported direct countries map to the approved fixed currencies, managed and legacy routing unchanged',()=>{
+ const {currencyFor}=require('../functions/country-policy');
+ assert.equal(currencyFor('CZ'),'czk');
+ for(const c of policy.euCountries)assert.equal(currencyFor(c),'eur',c);
+ for(const c of ['US','AU','NZ','CH','IS','NO'])assert.equal(currencyFor(c),'usd',c);
+ for(const c of ['GB','KR','TR','MX','CA','CN'])assert.equal(currencyFor(c),'czk',c);
+ assert.equal(currencyFor('DE',policy,null,false),'czk');
+});
+test('cross-currency historical gross invoices, conservative annual forecast and open checkout reserve share one EU safety cap',()=>{
+ const t=freshTotals(),fx={toCzk:(amount,currency,date)=>Math.ceil(amount*(date?24.5:27))};
+ const inv={...invoice('SK',10000),currency:'eur',created:Math.floor(Date.now()/1000)};
+ recordInvoice(t,inv,fx);recordInvoice(t,invoice('DE',30000),fx);
+ recordSubscription(t,{status:'active',metadata:{tier:'monthly',billingCountry:'DE',billingCurrency:'eur',billingRoute:'direct-eu'},currency:'eur',items:{data:[{price:{unit_amount:1199,currency:'eur',recurring:{interval:'month',interval_count:1}},quantity:1}]}},fx);
+ recordSession(t,{mode:'subscription',currency:'eur',metadata:{tier:'yearly',billingCountry:'SK',billingCurrency:'eur',billingRoute:'direct-eu'}},fx);
+ assert.equal(t.eu.amount,245000+30000+12*1199*27+11999*27);
+ assert.equal(t.eu.count,15);
+ assert.equal(decision(t,'eu','monthly',policy,null,'eur',fx).allow,true);
+ recordInvoice(t,{...inv,total:700000},fx);
+ assert.equal(decision(t,'eu','monthly',policy,null,'eur',fx).allow,false);
+});
+test('unknown or missing currency rates are never interpreted as zero; USD uncertainty does not contaminate the EU',()=>{
+ const t=freshTotals();
+ recordInvoice(t,{...invoice('US',1299,'CA'),currency:'usd',created:1700000000});
+ assert.equal(decision(t,'eu','monthly').allow,true);
+ recordInvoice(t,{...invoice('FR',1199),currency:'eur',created:1700000000});
+ assert.equal(decision(t,'eu','monthly').allow,false);
+});

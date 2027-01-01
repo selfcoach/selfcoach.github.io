@@ -25,7 +25,7 @@ test('Public sync page announces future Garmin and Strava integrations without c
 test('Production build keeps imported-data terms only on legal page, with visible navigation and common translations',()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'selfcoach-sync-test-'));
  try{
-  for(const name of ['scripts/prepare-live.cjs','firebase.json','firestore.rules','index.html','i18n.js','sync.template.html','functions/index.js','functions/entitlements.js','functions/country-policy.js','functions/country-policy.json','functions/marketing.js','functions/package.json']){
+  for(const name of ['scripts/prepare-live.cjs','firebase.json','firestore.rules','index.html','i18n.js','sync.template.html','functions/index.js','functions/entitlements.js','functions/country-policy.js','functions/country-policy.json','functions/marketing.js','functions/fx-rates.js','functions/fixed-catalog.json','functions/package.json']){
    const dst=path.join(tmp,name);fs.mkdirSync(path.dirname(dst),{recursive:true});fs.copyFileSync(path.join(root,name),dst);
   }
   fs.writeFileSync(path.join(tmp,'legal.html'),src('legal.template.html').replace(/__(?:MERCHANT_[A-Z_]+|SUPPORT_PHONE)__/g,'TEST FIXTURE'));
