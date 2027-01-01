@@ -25,13 +25,14 @@ test('Public sync page announces future Garmin and Strava integrations without c
 test('Production build keeps imported-data terms only on legal page, with visible navigation and common translations',()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'selfcoach-sync-test-'));
  try{
-  for(const name of ['scripts/prepare-live.cjs','firebase.json','firestore.rules','index.html','i18n.js','sync.template.html','functions/index.js','functions/entitlements.js','functions/country-policy.js','functions/country-policy.json','functions/marketing.js','functions/fx-rates.js','functions/fixed-catalog.json','functions/package.json']){
+  for(const name of ['scripts/prepare-live.cjs','firebase.json','firestore.rules','index.html','i18n.js','sync.template.html','philosophy.html','en/philosophy.html','philosophy.css','sitemap.xml','robots.txt','functions/index.js','functions/entitlements.js','functions/country-policy.js','functions/country-policy.json','functions/marketing.js','functions/fx-rates.js','functions/fixed-catalog.json','functions/package.json']){
    const dst=path.join(tmp,name);fs.mkdirSync(path.dirname(dst),{recursive:true});fs.copyFileSync(path.join(root,name),dst);
   }
   fs.writeFileSync(path.join(tmp,'legal.html'),src('legal.template.html').replace(/__(?:MERCHANT_[A-Z_]+|SUPPORT_PHONE)__/g,'TEST FIXTURE'));
   execFileSync(process.execPath,[path.join(tmp,'scripts/prepare-live.cjs'),path.join(tmp,'out'),'access-update']);
   const built=f=>fs.readFileSync(path.join(tmp,'out','public',f),'utf8');
   const sync=built('sync.html'),legal=built('legal.html'),index=built('index.html');
+  for(const file of ['philosophy.html','en/philosophy.html','philosophy.css','sitemap.xml','robots.txt'])assert.equal(built(file),src(file));
   const section=s=>s.match(/<section id="importovana-data"[^>]*>[\s\S]*?<\/section>/)?.[0];
   assert.ok(section(legal));
   assert.equal(section(sync),undefined);
