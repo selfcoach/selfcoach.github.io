@@ -1,0 +1,61 @@
+:root {
+  color-scheme: dark;
+  --bg: #070708;
+  --panel: #0f0f13;
+  --border: #ffffff20;
+  --red: #d81a14;
+  --red-hover: #b91c1c;
+  --text: #f5f5f5;
+  --body: #d4d4d8;
+  --muted: #a1a1aa;
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 12% 0%, #e1060012 0%, transparent 36%), var(--bg); }
+a { color: inherit; text-decoration: none; }
+a:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+.skip-link { position: absolute; left: 16px; top: -100px; padding: 12px; background: var(--panel); z-index: 20; }
+.skip-link:focus { top: 16px; }
+.site-header { border-bottom: 1px solid var(--border); background: #070708; }
+.header-inner { max-width: 1440px; margin: auto; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.brand { display: inline-flex; gap: 12px; align-items: center; font-family: "Barlow Condensed", system-ui, sans-serif; font-size: 24px; font-weight: 800; letter-spacing: .025em; }
+.brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: #e10600; color: white; font-size: 20px; box-shadow: 0 5px 16px #e1060030; }
+.header-actions, .language-links { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.nav-link, .language-links a, .button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; font-weight: 600; font-size: 14px; text-align: center; line-height: 1.25; background: #17171d; }
+.nav-link:hover, .language-links a:hover { background: #24242b; border-color: #ffffff55; }
+.nav-link[aria-current="page"] { color: #fff; background: #24242b; border-color: #ffffff40; }
+.language-links a { min-width: 44px; padding: 10px; }
+.language-links a[aria-current="page"] { border-color: #ef4444; background: #991b1b; }
+.button { background: var(--red); border-color: #ef4444; color: #fff; box-shadow: 0 6px 20px #e1060025; }
+.button:hover { background: var(--red-hover); }
+main { max-width: 880px; padding: 0 24px; margin: 0 auto; }
+.article-intro { padding: clamp(52px, 7vw, 94px) 0 38px; border-bottom: 1px solid var(--border); }
+h1, h2, .closing-line { font-family: "Barlow Condensed", system-ui, sans-serif; font-weight: 800; margin: 0; line-height: 1.08; letter-spacing: .005em; text-wrap: balance; }
+h1 { font-size: clamp(42px, 7vw, 76px); }
+h1 span { color: #ff514c; }
+.lead { font-size: clamp(20px, 2.8vw, 25px); line-height: 1.5; font-weight: 600; color: var(--text); margin-top: 24px; }
+p { color: var(--body); font-size: 16px; line-height: 1.8; margin: 18px 0 0; max-width: 73ch; }
+article section { border-bottom: 1px solid var(--border); padding: 38px 0; }
+h2 { font-size: clamp(29px, 4vw, 39px); }
+.closing { margin: 40px 0 64px; padding: clamp(25px, 5vw, 44px); border: 1px solid var(--border); border-top: 3px solid #e10600; background: var(--panel); border-radius: 14px; text-align: center; }
+.closing-line { color: var(--text); font-size: clamp(30px, 4.8vw, 46px); margin: 0 auto 25px; }
+.closing .button { min-height: 48px; padding: 13px 24px; }
+.trial-note { font-size: 13px; color: var(--muted); margin: 13px auto 0; line-height: 1.5; }
+.site-footer { border-top: 1px solid var(--border); padding: 24px; text-align: center; font-size: 13px; color: var(--muted); }
+.site-footer nav { display: flex; align-items: center; justify-content: center; gap: 14px 24px; flex-wrap: wrap; }
+.site-footer a { text-decoration: underline; text-underline-offset: 3px; padding-block: 4px; }
+.site-footer a:hover { color: var(--text); }
+@media (max-width: 760px) {
+  .header-inner { padding: 12px; gap: 10px 8px; }
+  .header-actions { order: 3; width: 100%; gap: 6px; flex-wrap: nowrap; }
+  .header-actions a { flex: 1 1 0; min-width: 0; padding: 8px 5px; font-size: 13px; overflow-wrap: anywhere; }
+  .language-links { gap: 6px; }
+  main { padding-inline: 18px; }
+  .article-intro { padding-top: 45px; }
+  article section { padding: 29px 0; }
+  p { line-height: 1.72; }
+  .closing { margin-bottom: 42px; }
+}

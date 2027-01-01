@@ -72,6 +72,9 @@ if(fs.existsSync(legalPath)){
  html=replaceOne(html,'<button id="guest-login"','<p class="text-xs text-doksy-secondary"><a class="underline" href="/legal.html#soukromi">Informace o ochraně soukromí</a> · <a class="underline" href="/legal.html#platby">Podmínky zkušební doby</a></p><button id="guest-login"');
 
 }else if(['hosting','enable','rules','hosting-update','access-update'].includes(mode))throw Error('Before public hosting/activation, add approved legal.html with actual seller identity, consumer terms and privacy information.');
+for(const f of ['philosophy.html','en/philosophy.html','philosophy.css','sitemap.xml','robots.txt']){
+ const dest=path.join(dir,'public',f);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(path.join(root,f),dest);
+}
 fs.writeFileSync(path.join(dir,'public','index.html'),html);
 fs.writeFileSync(path.join(dir,'public','i18n.js'),translations);
 fs.writeFileSync(path.join(dir,'public',translationAsset),translations);

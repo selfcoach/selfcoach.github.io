@@ -313,6 +313,7 @@
     #site-header [hidden],#lc-banner[hidden],#billing-banner[hidden]{display:none!important}
     #plan-page[data-life-paused="true"]>section:not(#lc-banner){display:none!important}
     #header-actions[data-locked="true"] #plan-nav,#header-actions[data-locked="true"] #plan-setup-open,#header-actions[data-locked="true"] #lc-manage{display:none!important}
+    #header-actions:not([data-guest="true"]) #philosophy-nav{display:none!important}
     #header-actions #plan-nav[aria-current="page"],#header-actions[data-has-plan="true"] #plan-setup-open{display:none!important}
     #btn-export:disabled,#setup-backup:disabled{opacity:.45;cursor:not-allowed}
     #legacy-race-link[hidden],#header-countdown[hidden],#guest-welcome[hidden],#guest-demo-note[hidden],#guest-demo-label[hidden]{display:none!important}
@@ -607,6 +608,7 @@
       <nav id="header-actions" data-guest="true" data-has-plan="false" aria-label="Hlavní navigace">
         <a id="plan-nav" href="#plan" class="nav-action" aria-current="page">Můj plán</a>
         <button id="lc-manage" hidden type="button" class="nav-action">Správa plánu</button>
+        <a id="philosophy-nav" href="/philosophy.html" class="nav-action">Náš systém</a>
         <button id="plan-setup-open" type="button" class="nav-action">Vytvořit účet</button>
         <button id="account-open" type="button" class="nav-action">Přihlásit se</button>
       </nav>
@@ -993,6 +995,7 @@
   </main>
 
   <footer class="border-t border-white/10 py-6 text-center text-xs text-doksy-muted">
+    <p class="mb-3 text-sm"><a class="font-semibold text-white underline hover:text-doksy-red" href="/philosophy.html">Náš systém</a></p>
     selfcoach · Osobní tréninkový plán · Bez přihlášení se data ukládají lokálně do tvého prohlížeče (<code class="text-doksy-secondary">localStorage</code>).
     <button id="sc-ad-settings" data-no-i18n type="button" hidden></button>
   </footer>

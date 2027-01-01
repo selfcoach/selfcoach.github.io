@@ -1247,6 +1247,7 @@ Další možnosti předplatného|More subscription options
 Původní cílové datum není v rozmezí 6–52 týdnů od dneška. Pro nový plán zvol nové datum.|Your previous goal date is outside the 6–52 week range from today. Choose a new date for the new plan.
 Další nastavení|More settings
 Můj plán|My plan
+Náš systém|Our System
 Ukázkový plán|Sample plan
 Účet|Account
 Jazyk|Language
@@ -1515,13 +1516,18 @@ function translateText(node){
  if(node.data!==next)node.data=next;
 }
 const names=['title','aria-label','placeholder','label','content','href'];
-const localPageHref=url=>/^\/(?:index\.html|legal\.html|sync\.html)?(?:[?#]|$)/.test(url);
+const philosophyPageHref=url=>/^\/(?:en\/)?philosophy\.html(?:[?#]|$)/.test(url);
+const localPageHref=url=>philosophyPageHref(url)||/^\/(?:index\.html|legal\.html|sync\.html)?(?:[?#]|$)/.test(url);
 function localizedHref(url){
  // Preserve route, query (withdrawal / advertising preferences) and anchor.
  // Explicit language travels with navigation even if localStorage is unavailable.
  if(localPageHref(url)){
   const hashAt=url.indexOf('#'),hash=hashAt<0?'':url.slice(hashAt),base=hashAt<0?url:url.slice(0,hashAt);
   const qAt=base.indexOf('?'),path=qAt<0?base:base.slice(0,qAt),params=new URLSearchParams(qAt<0?'':base.slice(qAt+1));
+  if(philosophyPageHref(path)){
+   params.delete('lang');const query=params.toString();
+   return (language==='en'?'/en/philosophy.html':'/philosophy.html')+(query?'?'+query:'')+hash;
+  }
   params.set('lang',language);return path+'?'+params.toString()+hash;
  }
  if(language!=='en'||!/^mailto:vlastikdesign@gmail\.com\?subject=/.test(url))return url;
